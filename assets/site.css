@@ -401,8 +401,7 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 8
 .success__icon svg { width: 28px; height: 28px; }
 .success h3 { font-size: clamp(30px, 3vw, 44px); letter-spacing: -0.045em; }
 .success p { color: rgba(245, 244, 240, 0.72); font-size: 18px; }
-.success .success__call { font-size: 15px; color: rgba(245, 244, 240, 0.62); }
-.success__call a { color: var(--chalk); }
+@media (max-width: 1000px) { .success { min-height: 320px; } }
 @keyframes pop { from { transform: scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (max-width: 560px) { .form__row { grid-template-columns: 1fr; } }
 
