@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="ru" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tennis ID — расписание и абонемент клуба</title>
+  <meta name="description" content="Tennis ID — приложение теннисного клуба для игроков и тренеров: расписание на неделю, отмена и отработки, абонемент, чат с клубом и напоминания.">
+  <meta name="theme-color" content="#050506" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Tennis ID — расписание и абонемент клуба">
+  <meta property="og:description" content="Расписание тренировок, абонемент и чат с клубом в одном приложении для iPhone.">
+  <meta property="og:locale" content="ru_RU">
+  <link rel="icon" href="favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="preload" as="image" href="assets/img/02-schedule.webp">
+</head>
+<body>
+  <div class="aura" aria-hidden="true"></div>
+
+  <header class="nav wrap">
+    <nav class="nav__bar" aria-label="Основное меню">
+      <a class="brand" href="./"><img src="assets/img/icon.png" alt="" width="34" height="34">Tennis ID</a>
+      <div class="nav__links">
+        <a href="#player">Игроку</a>
+        <a href="#club">Клубу</a>
+        <a href="support/">Поддержка</a>
+        <a class="nav__cta" href="#download">Скачать</a>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <!-- Главный экран -->
+    <div class="wrap">
+      <section class="hero stage" aria-labelledby="hero-title">
+        <div class="hero__photo" aria-hidden="true"><img src="assets/img/welcome.webp" alt="" width="735" height="1244"></div>
+        <div class="hero__grid">
+          <div class="hero__text">
+            <span class="eyebrow"><span class="dot" aria-hidden="true"></span>Приложение теннисного клуба</span>
+            <h1 id="hero-title">Расписание, абонемент и&nbsp;чат <span class="glow">вашего клуба</span></h1>
+            <p class="hero__lead">Тренировки на неделю вперёд, отмена в пару касаний и связь с клубом — для игроков и тренеров.</p>
+            <div class="btn-row">
+              <a class="btn btn--primary" href="#" data-soon aria-disabled="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>
+                Скачать в App Store <span class="soon">скоро</span>
+              </a>
+            </div>
+            <p class="hero__note">Для iPhone · бесплатно · на русском</p>
+          </div>
+
+          <div class="hero__phones" aria-hidden="true">
+            <div class="phone phone--back">
+              <span class="phone__btn phone__btn--a"></span><span class="phone__btn phone__btn--b"></span><span class="phone__btn phone__btn--c"></span>
+              <div class="phone__screen"><img src="assets/img/03-membership.webp" alt="" width="660" height="1434"></div>
+              <span class="phone__island"></span>
+            </div>
+            <div class="phone phone--front">
+              <span class="phone__btn phone__btn--a"></span><span class="phone__btn phone__btn--b"></span><span class="phone__btn phone__btn--c"></span>
+              <div class="phone__screen"><img src="assets/img/02-schedule.webp" alt="" width="660" height="1434"></div>
+              <span class="phone__island"></span>
+            </div>
+            <div class="float-card float-card--b">
+              <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></span>
+              <div><b>Напомним за сутки</b><span>и за два часа до начала</span></div>
+            </div>
+            <div class="float-card float-card--a">
+              <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+              <div><b>Занятие сохранено</b><span>для отработки</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="facts">
+        <div class="fact reveal"><b>7 дней</b><span>расписание группы вперёд</span></div>
+        <div class="fact reveal"><b>2 касания</b><span>чтобы отменить тренировку</span></div>
+        <div class="fact reveal"><b>24 ч · 2 ч</b><span>напоминания до начала</span></div>
+        <div class="fact reveal"><b>0 ₽</b><span>приложение бесплатно</span></div>
+      </div>
+    </div>
+
+    <!-- Игроку -->
+    <section class="section wrap" id="player" aria-labelledby="player-title">
+      <div class="section__head reveal">
+        <span class="kicker">Игроку</span>
+        <h2 id="player-title">Всё о ваших тренировках — под рукой</h2>
+        <p>Не нужно писать в мессенджер, чтобы узнать время, отменить занятие или продлить абонемент.</p>
+      </div>
+
+      <div class="showcase" data-showcase>
+        <div class="showcase__stage stage reveal">
+          <div class="bg" aria-hidden="true"><img src="assets/img/hero.webp" alt="" loading="lazy" width="1200" height="1600"></div>
+          <div class="phone">
+            <span class="phone__btn phone__btn--a"></span><span class="phone__btn phone__btn--b"></span><span class="phone__btn phone__btn--c"></span>
+            <div class="phone__screen">
+              <div class="screens">
+                <img class="is-active" data-key="schedule" src="assets/img/02-schedule.webp" alt="Экран «Расписание»: ближайшая тренировка, адрес корта и кнопка отмены" width="660" height="1434">
+                <img data-key="membership" src="assets/img/03-membership.webp" alt="Экран «Абонемент»: сколько занятий осталось и оплата" width="660" height="1434" loading="lazy">
+                <img data-key="chat" src="assets/img/04-chat.webp" alt="Экран чата с клубом" width="660" height="1434" loading="lazy">
+              </div>
+            </div>
+            <span class="phone__island"></span>
+          </div>
+        </div>
+
+        <div class="features">
+          <button class="feature is-active reveal" type="button" data-screen="schedule" aria-pressed="true">
+            <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="4"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>
+            <span><b class="ft">Расписание на неделю</b><span class="fd">Тренировки своей группы на неделю вперёд: день, время, корт и адрес с маршрутом.</span></span>
+          </button>
+          <button class="feature reveal" type="button" data-screen="schedule" aria-pressed="false">
+            <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.7M20 4v4.7h-4.7M20 12a8 8 0 0 1-13.7 5.6L4 15.3M4 20v-4.7h4.7"/></svg></span>
+            <span><b class="ft">Отмена и отработка</b><span class="fd">Отмените тренировку в пару касаний — если заранее, занятие сохранится, и можно записаться на отработку.</span></span>
+          </button>
+          <button class="feature reveal" type="button" data-screen="membership" aria-pressed="false">
+            <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="3.5"/><path d="M3 10h18M7 15h4"/></svg></span>
+            <span><b class="ft">Абонемент</b><span class="fd">Сколько занятий осталось, оплата и продление — без походов на ресепшен.</span></span>
+          </button>
+          <button class="feature reveal" type="button" data-screen="chat" aria-pressed="false">
+            <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5c0 4.1-3.6 7.5-8 7.5-1.2 0-2.4-.2-3.4-.7L4 19.5l1.2-3.6A7.2 7.2 0 0 1 4 11.5C4 7.4 7.6 4 12 4s8 3.4 8 7.5Z"/></svg></span>
+            <span><b class="ft">Чат с клубом</b><span class="fd">Вопросы тренеру и администратору прямо в приложении — с фото и файлами.</span></span>
+          </button>
+          <button class="feature reveal" type="button" data-screen="schedule" aria-pressed="false">
+            <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></span>
+            <span><b class="ft">Напоминания</b><span class="fd">Уведомление за сутки и за два часа до тренировки, чтобы ничего не пропустить.</span></span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Клубу -->
+    <section class="section wrap" id="club" aria-labelledby="club-title">
+      <div class="section__head reveal">
+        <span class="kicker">Клубу</span>
+        <h2 id="club-title">Группы, корты и оплаты — в одном окне</h2>
+        <p>Администратор и тренеры видят весь клуб сразу и меньше переписываются вручную.</p>
+      </div>
+
+      <div class="showcase showcase--club" data-showcase>
+        <div class="showcase__stage stage reveal">
+          <div class="bg" aria-hidden="true"><img src="assets/img/court.webp" alt="" loading="lazy" width="768" height="516"></div>
+          <div class="phone">
+            <span class="phone__btn phone__btn--a"></span><span class="phone__btn phone__btn--b"></span><span class="phone__btn phone__btn--c"></span>
+            <div class="phone__screen">
+              <div class="screens">
+                <img class="is-active" data-key="club-schedule" src="assets/img/05-club-schedule.webp" alt="Расписание всех групп и кортов клуба" width="660" height="1434" loading="lazy">
+                <img data-key="club-players" src="assets/img/06-club-players.webp" alt="Список игроков клуба" width="660" height="1434" loading="lazy">
+                <img data-key="club-chats" src="assets/img/07-club-chats.webp" alt="Чаты клуба с игроками" width="660" height="1434" loading="lazy">
+              </div>
+            </div>
+            <span class="phone__island"></span>
+          </div>
+        </div>
+
+        <div class="features">
+          <button class="feature is-active reveal" type="button" data-screen="club-schedule" aria-pressed="true">
+            <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg></span>
+            <span><b class="ft">Расписание всех групп и кортов</b><span class="fd">Неделя клуба целиком: кто, где и когда тренируется. Отмена дня — и игроки сразу узнают.</span></span>
+          </button>
+          <button class="feature reveal" type="button" data-screen="club-players" aria-pressed="false">
+            <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5.5 6.5-5.5s5.7 2.1 6.5 5.5"/><path d="M15.5 5.2a3.5 3.5 0 0 1 0 6.6M18 14.8c1.8.8 3 2.6 3.5 5.2"/></svg></span>
+            <span><b class="ft">Игроки и лист ожидания</b><span class="fd">Все игроки, новые заявки, лист ожидания и неоплаченные абонементы.</span></span>
+          </button>
+          <button class="feature reveal" type="button" data-screen="club-chats" aria-pressed="false">
+            <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5c0 4.1-3.6 7.5-8 7.5-1.2 0-2.4-.2-3.4-.7L4 19.5l1.2-3.6A7.2 7.2 0 0 1 4 11.5C4 7.4 7.6 4 12 4s8 3.4 8 7.5Z"/></svg></span>
+            <span><b class="ft">Чаты с игроками</b><span class="fd">Переписка с каждым игроком в одном месте, с фото и файлами.</span></span>
+          </button>
+          <button class="feature reveal" type="button" data-screen="club-players" aria-pressed="false">
+            <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2v-17Z"/><path d="M9 9.5l2 2 4-4"/></svg></span>
+            <span><b class="ft">Отметка оплат и реквизиты</b><span class="fd">Игрок отмечает перевод, клуб подтверждает — абонемент появляется сам.</span></span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Оплата -->
+    <section class="section wrap" aria-labelledby="pay-title">
+      <div class="pay stage reveal">
+        <div class="bg" aria-hidden="true"><img src="assets/img/court2.webp" alt="" loading="lazy" width="736" height="981"></div>
+        <div>
+          <span class="kicker">Оплата</span>
+          <h2 id="pay-title">Абонемент — напрямую клубу</h2>
+          <p>Абонемент — услуга клуба. Его оплачивают переводом по реквизитам клуба или через ЮKassa, а не через App Store. Само приложение бесплатное.</p>
+        </div>
+        <div class="pay__list">
+          <div class="pay__item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 4l9 5.5M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20.5h18"/></svg>Перевод по СБП по реквизитам клуба</div>
+          <div class="pay__item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2v-17Z"/><path d="M9 9.5l2 2 4-4"/></svg>Клуб подтверждает — абонемент появляется сам</div>
+          <div class="pay__item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5.5c0 4.5-3 8-7 9.5-4-1.5-7-5-7-9.5V6l7-3Z"/></svg>Данные карт приложение не получает</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Скриншоты -->
+    <section class="section wrap" id="screens" aria-labelledby="screens-title" data-strip>
+      <div class="strip-head section__head reveal" style="max-width:none">
+        <div style="display:grid;gap:16px">
+          <span class="kicker">Экраны</span>
+          <h2 id="screens-title">Как это выглядит</h2>
+        </div>
+        <div class="strip-nav">
+          <button type="button" data-dir="-1" aria-label="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <button type="button" data-dir="1" aria-label="Вперёд"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+        </div>
+      </div>
+      <div class="strip" tabindex="0" aria-label="Скриншоты приложения">
+        <figure><div class="phone"><div class="phone__screen"><img src="assets/img/01-welcome.webp" alt="Экран входа Tennis ID" width="660" height="1434" loading="lazy"></div><span class="phone__island"></span></div><figcaption>Вход</figcaption></figure>
+        <figure><div class="phone"><div class="phone__screen"><img src="assets/img/02-schedule.webp" alt="Расписание игрока" width="660" height="1434" loading="lazy"></div><span class="phone__island"></span></div><figcaption>Расписание</figcaption></figure>
+        <figure><div class="phone"><div class="phone__screen"><img src="assets/img/03-membership.webp" alt="Абонемент игрока" width="660" height="1434" loading="lazy"></div><span class="phone__island"></span></div><figcaption>Абонемент</figcaption></figure>
+        <figure><div class="phone"><div class="phone__screen"><img src="assets/img/04-chat.webp" alt="Чат с клубом" width="660" height="1434" loading="lazy"></div><span class="phone__island"></span></div><figcaption>Чат с клубом</figcaption></figure>
+        <figure><div class="phone"><div class="phone__screen"><img src="assets/img/05-club-schedule.webp" alt="Расписание клуба" width="660" height="1434" loading="lazy"></div><span class="phone__island"></span></div><figcaption>Расписание клуба</figcaption></figure>
+        <figure><div class="phone"><div class="phone__screen"><img src="assets/img/06-club-players.webp" alt="Игроки клуба" width="660" height="1434" loading="lazy"></div><span class="phone__island"></span></div><figcaption>Игроки</figcaption></figure>
+        <figure><div class="phone"><div class="phone__screen"><img src="assets/img/07-club-chats.webp" alt="Чаты клуба" width="660" height="1434" loading="lazy"></div><span class="phone__island"></span></div><figcaption>Чаты клуба</figcaption></figure>
+      </div>
+    </section>
+
+    <!-- Скачать -->
+    <section class="section wrap" id="download" aria-labelledby="download-title">
+      <div class="cta stage reveal">
+        <img class="cta__icon" src="assets/img/icon.png" alt="Иконка Tennis ID" width="112" height="112" loading="lazy">
+        <h2 id="download-title">Скоро в App Store</h2>
+        <p>Приложение проходит проверку Apple. Как только оно появится, кнопка ниже заработает.</p>
+        <a class="btn btn--primary" href="#" data-soon aria-disabled="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>
+          Скачать в App Store <span class="soon">скоро</span>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer__grid">
+      <a class="brand" href="./"><img src="assets/img/icon.png" alt="" width="34" height="34">Tennis ID</a>
+      <nav class="footer__links" aria-label="Документы">
+        <a href="support/">Поддержка</a>
+        <a href="privacy/">Политика конфиденциальности</a>
+        <a href="delete-account/">Удаление аккаунта</a>
+        <a href="mailto:tennisid@yandex.ru">tennisid@yandex.ru</a>
+      </nav>
+      <span>© 2026 Tennis ID</span>
+    </div>
+  </footer>
+
+  <script src="assets/site.js" defer></script>
+</body>
+</html>
