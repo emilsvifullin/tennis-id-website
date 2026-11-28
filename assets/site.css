@@ -992,3 +992,8 @@ mark.todo {
 .toast.is-on { opacity: 1; transform: translate(-50%, 0); }
 
 :focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 3px; border-radius: 12px; }
+
+@media (max-width: 560px) {
+  .btn { white-space: nowrap; }
+  .cta .btn, .mail-card .btn { padding: 0 18px; font-size: 16px; }
+}
