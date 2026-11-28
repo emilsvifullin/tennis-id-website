@@ -119,7 +119,10 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 .menu-btn[aria-expanded="true"] span { background: transparent; }
 .menu-btn[aria-expanded="true"] span::before { transform: translateY(5px) rotate(45deg); }
 .menu-btn[aria-expanded="true"] span::after { transform: translateY(-5px) rotate(-45deg); }
-.menu { display: grid; padding: 8px 0 20px; border-top: 1px solid rgba(245, 244, 240, 0.08); background: rgba(8, 8, 8, 0.96); max-height: calc(100svh - 72px); overflow-y: auto; }
+.menu { display: grid; align-content: start; padding: 16px 0 32px; border-top: 1px solid rgba(245, 244, 240, 0.08); background: var(--black); height: calc(100vh - 72px); height: calc(100svh - 72px); overflow-y: auto; animation: menu-in 0.35s var(--ease); }
+@keyframes menu-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+.nav.is-open { background: var(--black); border-bottom-color: rgba(245, 244, 240, 0.08); }
+html.menu-open { overflow: hidden; }
 .menu[hidden] { display: none; }
 .menu a { padding: 14px var(--gutter); font-size: 26px; font-weight: 500; letter-spacing: -0.04em; text-decoration: none; color: var(--chalk); }
 .menu a:hover { color: var(--clay-text); }

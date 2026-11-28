@@ -40,6 +40,8 @@
   function closeMenu(focusBtn) {
     if (!menu || menu.hidden) return;
     menu.hidden = true;
+    nav.classList.remove("is-open");
+    document.documentElement.classList.remove("menu-open");
     menuBtn.setAttribute("aria-expanded", "false");
     menuBtn.setAttribute("aria-label", "Открыть меню");
     if (focusBtn) menuBtn.focus();
@@ -48,6 +50,8 @@
     menuBtn.addEventListener("click", function () {
       var open = menu.hidden;
       menu.hidden = !open;
+      nav.classList.toggle("is-open", open);
+      document.documentElement.classList.toggle("menu-open", open);
       menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
       menuBtn.setAttribute("aria-label", open ? "Закрыть меню" : "Открыть меню");
       if (open) { var first = menu.querySelector("a"); if (first) first.focus(); }
