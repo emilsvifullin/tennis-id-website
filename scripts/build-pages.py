@@ -25,7 +25,7 @@ def head(title, desc, path, base="../", robots=None, extra_head=""):
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 {extra_head}  <title>{title}</title>
   <meta name="description" content="{desc}">
-{canon}{rob}  <meta name="theme-color" content="#050507">
+{canon}{rob}  <meta name="theme-color" content="#161316">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Tennis ID · школа тенниса Match Point">
   <meta property="og:title" content="{title}">
@@ -34,8 +34,7 @@ def head(title, desc, path, base="../", robots=None, extra_head=""):
   <meta property="og:locale" content="ru_RU">
   <link rel="icon" href="{base}favicon.png" type="image/png">
   <link rel="apple-touch-icon" href="{base}assets/img/apple-touch-icon.png">
-  <link rel="preload" href="{base}assets/fonts/unbounded-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="{base}assets/fonts/onest-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="{base}assets/fonts/intertight-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{base}assets/site.css">
   <script>document.documentElement.classList.add("js")</script>
 </head>
@@ -45,15 +44,15 @@ def head(title, desc, path, base="../", robots=None, extra_head=""):
   <header class="nav" id="nav">
     <div class="wrap">
       <div class="nav__bar">
-        <a class="brand" href="{base}" aria-label="Tennis ID · школа тенниса Match Point — на главную">
-          <img src="{base}assets/img/icon.png" alt="" width="34" height="34">
-          <span><b>Tennis ID</b><small>школа тенниса Match Point</small></span>
+        <a class="brand" href="{base}" aria-label="Match Point и Tennis ID — на главную">
+          <span class="brand__mark" aria-hidden="true"></span>
+          <span class="brand__text"><b>Match Point</b><span>× Tennis ID</span></span>
         </a>
         <nav class="nav__links" aria-label="Разделы">
 {links}
         </nav>
         <div class="nav__right">
-          <a class="btn btn--lime btn--sm" href="{base}#trial">Записаться</a>
+          <a class="btn btn--white btn--sm" href="{base}#trial">Записаться</a>
           <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu" aria-label="Открыть меню"><span></span></button>
         </div>
       </div>
@@ -73,13 +72,13 @@ def foot(base="../", current=None):
     return f'''
   <footer class="footer">
     <div class="wrap footer__grid">
-      <a class="brand" href="{base}"><img src="{base}assets/img/icon.png" alt="" width="34" height="34"><span><b>Tennis ID</b><small>школа тенниса Match Point</small></span></a>
+      <a class="brand" href="{base}"><span class="brand__mark" aria-hidden="true"></span><span class="brand__text"><b>Match Point</b><span>× Tennis ID</span></span></a>
       <nav aria-label="Документы">
         {a("support/", "Поддержка приложения", "support")}
         {a("privacy/", "Политика конфиденциальности", "privacy")}
         {a("delete-account/", "Удаление аккаунта", "delete")}
       </nav>
-      <span>© 2026 Tennis ID</span>
+      <span class="mono">© 2026 Tennis ID</span>
     </div>
   </footer>
 
@@ -90,7 +89,7 @@ def foot(base="../", current=None):
 '''
 
 
-PLUS = '<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>'
+PLUS = '<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>'
 MAIL_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="m4 7 8 6 8-6"/></svg>'
 
 FAQ = [
@@ -126,18 +125,18 @@ def support():
 ''' for q, ans in FAQ)
     body = f'''  <main id="main" class="page wrap">
     <section class="page-hero reveal">
-      <span class="eyebrow"><span class="ball" aria-hidden="true"></span>Поддержка приложения</span>
-      <h1>Чем помочь?</h1>
+      <span class="label mono">Поддержка приложения</span>
+      <h1>Чем <span class="dim">помочь?</span></h1>
       <p>Ответы на частые вопросы о приложении Tennis ID — ниже. Не нашли свой — напишите нам.</p>
     </section>
 
     <div class="mail-card reveal">
       <div>
-        <div class="label">Почта поддержки приложения</div>
+        <div class="label mono">Почта поддержки</div>
         <div class="addr">tennisid@yandex.ru</div>
         <div class="hint">Укажите почту аккаунта и опишите, что случилось. Скриншот поможет разобраться быстрее.</div>
       </div>
-      <a class="btn btn--lime" href="mailto:tennisid@yandex.ru?subject=Tennis%20ID%3A%20%D0%B2%D0%BE%D0%BF%D1%80%D0%BE%D1%81">{MAIL_SVG}Написать</a>
+      <a class="btn btn--white" href="mailto:tennisid@yandex.ru?subject=Tennis%20ID%3A%20%D0%B2%D0%BE%D0%BF%D1%80%D0%BE%D1%81">{MAIL_SVG}Написать</a>
     </div>
 
     <section class="block" aria-labelledby="faq-title">
@@ -165,8 +164,8 @@ def support():
 def delete_account():
     body = f'''  <main id="main" class="page wrap">
     <section class="page-hero reveal">
-      <span class="eyebrow"><span class="ball" aria-hidden="true"></span>Аккаунт</span>
-      <h1>Как удалить аккаунт</h1>
+      <span class="label mono">Аккаунт</span>
+      <h1>Как удалить <span class="dim">аккаунт</span></h1>
       <p>Аккаунт Tennis ID можно удалить в самом приложении за минуту или попросить нас по почте. Вместе с аккаунтом удаляются ваши данные.</p>
     </section>
 
@@ -181,11 +180,11 @@ def delete_account():
       <h2 id="mail-title" class="reveal">Нет доступа к приложению?</h2>
       <div class="mail-card reveal">
         <div>
-          <div class="label">Напишите с почты, на которую зарегистрирован аккаунт</div>
+          <div class="label mono">С почты аккаунта</div>
           <div class="addr">tennisid@yandex.ru</div>
           <div class="hint">Тема — «Удаление аккаунта». Мы удалим аккаунт и сообщим об этом в ответном письме.</div>
         </div>
-        <a class="btn btn--lime" href="mailto:tennisid@yandex.ru?subject=%D0%A3%D0%B4%D0%B0%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%B0%D0%BA%D0%BA%D0%B0%D1%83%D0%BD%D1%82%D0%B0">{MAIL_SVG}Написать письмо</a>
+        <a class="btn btn--white" href="mailto:tennisid@yandex.ru?subject=%D0%A3%D0%B4%D0%B0%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%B0%D0%BA%D0%BA%D0%B0%D1%83%D0%BD%D1%82%D0%B0">{MAIL_SVG}Написать письмо</a>
       </div>
     </section>
 
@@ -210,8 +209,8 @@ def delete_account():
 def privacy():
     body = '''  <main id="main" class="page wrap">
     <section class="page-hero reveal">
-      <span class="eyebrow"><span class="ball" aria-hidden="true"></span>Документ</span>
-      <h1>Политика конфиденциальности</h1>
+      <span class="label mono">Документ</span>
+      <h1>Политика <span class="dim">конфиденциальности</span></h1>
       <p>Какие данные собирают приложение Tennis ID и этот сайт, зачем и как вы можете ими управлять.</p>
     </section>
 
@@ -235,7 +234,7 @@ def not_found():
       <h1>Такой страницы нет</h1>
       <p>Возможно, ссылка устарела или в адресе опечатка.</p>
       <div class="btns">
-        <a class="btn btn--lime" href="./">На главную</a>
+        <a class="btn btn--white" href="./">На главную</a>
         <a class="btn btn--glass" href="./#trial">Записаться на пробное</a>
       </div>
     </div>

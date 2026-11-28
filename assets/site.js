@@ -77,11 +77,11 @@
   if (basesList) {
     basesList.innerHTML = bases.map(function (b, i) {
       var url = "https://yandex.ru/maps/?text=" + encodeURIComponent("Москва, " + b.address);
-      return '<article class="base reveal" style="--d:' + (i * 0.06) + 's">' +
-        '<span class="pin" aria-hidden="true">' + pinSvg + "</span>" +
+      return '<article class="base reveal" style="--d:' + (i * 0.05) + 's">' +
+        '<span class="base__n mono">0' + (i + 1) + "</span>" +
         "<h3>" + escapeHtml(b.title) + "</h3>" +
         "<p>" + escapeHtml(typo(b.address)) + (b.note ? "<br>" + escapeHtml(typo(b.note)) : "") + "</p>" +
-        '<a href="' + url + '" target="_blank" rel="noopener" aria-label="' + escapeHtml("Открыть площадку " + b.title + " в Яндекс Картах (в новой вкладке)") + '">Открыть в Яндекс Картах' + extSvg + "</a>" +
+        '<a href="' + url + '" target="_blank" rel="noopener" aria-label="' + escapeHtml("Площадка " + b.title + ": открыть в Яндекс Картах, в новой вкладке") + '">Яндекс' + NBSP + "Карты" + extSvg + "</a>" +
         "</article>";
     }).join("");
   }
@@ -103,45 +103,45 @@
 
   // ---------- Параллакс героя ----------
   var heroImg = $(".hero__bg img");
-  var chips = $(".chips");
   if (heroImg && !reduceMotion) {
     var ticking = false;
     var update = function () {
       ticking = false;
       var y = window.scrollY;
       if (y > window.innerHeight * 1.2) return;
-      heroImg.style.transform = "translate3d(0," + (y * 0.22).toFixed(1) + "px,0) scale(1.06)";
-      if (chips && window.innerWidth > 1120) chips.style.transform = "translate3d(0," + (-y * 0.08).toFixed(1) + "px,0)";
+      heroImg.style.transform = "translate3d(0," + (y * 0.18).toFixed(1) + "px,0) scale(1.04)";
     };
     window.addEventListener("scroll", function () { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
   }
 
-  // ---------- Приложение: экран меняется по мере прокрутки ----------
-  var steps = $all(".app-step");
-  var stickyScreens = $all(".app__sticky .phone__screen > img");
-  var stickyNotif = $(".app__sticky .notif");
-  function setStep(step) {
-    steps.forEach(function (s) { s.classList.toggle("is-current", s === step); });
-    var key = step.getAttribute("data-screen");
-    stickyScreens.forEach(function (img) { img.classList.toggle("is-active", img.getAttribute("data-key") === key); });
-    if (stickyNotif) stickyNotif.classList.toggle("is-on", step.hasAttribute("data-notif"));
-  }
-  if (steps.length && "IntersectionObserver" in window) {
-    var stepIO = new IntersectionObserver(function (entries) {
-      if (window.innerWidth <= 1120) return;
-      entries.forEach(function (e) { if (e.isIntersecting) setStep(e.target); });
-    }, { rootMargin: "-45% 0px -45% 0px" });
-    steps.forEach(function (s) { stepIO.observe(s); });
-  }
-  // На телефоне шаги — карусель; точки показывают текущий
-  var stepsBox = $(".app__steps");
-  var dots = $all(".app-dots span");
-  if (stepsBox && dots.length) {
-    stepsBox.addEventListener("scroll", function () {
-      var w = steps[0].getBoundingClientRect().width + 14;
-      var i = Math.min(dots.length - 1, Math.max(0, Math.round(stepsBox.scrollLeft / w)));
-      dots.forEach(function (d, j) { d.classList.toggle("is-on", j === i); });
-    }, { passive: true });
+  // ---------- Приложение: карточки переключают экран, сами листаются, пока блок на экране ----------
+  var app = $("[data-app]");
+  if (app) {
+    var feats = $all(".feat", app);
+    var screens = $all(".phone__screen > img", app);
+    var notif = $(".notif", app);
+    var current = 0, timer = null, userTouched = false;
+    var show = function (i) {
+      current = i;
+      var f = feats[i], key = f.getAttribute("data-screen");
+      feats.forEach(function (b, j) { b.classList.toggle("is-active", j === i); b.setAttribute("aria-pressed", j === i ? "true" : "false"); });
+      screens.forEach(function (img) { img.classList.toggle("is-active", img.getAttribute("data-key") === key); });
+      if (notif) notif.classList.toggle("is-on", f.hasAttribute("data-notif"));
+    };
+    feats.forEach(function (f, i) {
+      f.addEventListener("click", function () { userTouched = true; stop(); show(i); });
+    });
+    var stop = function () { if (timer) { clearInterval(timer); timer = null; } };
+    var start = function () {
+      if (reduceMotion || userTouched || timer) return;
+      timer = setInterval(function () { show((current + 1) % feats.length); }, 3200);
+    };
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) { if (e.isIntersecting) start(); else stop(); });
+      }, { threshold: 0.35 }).observe(app);
+    }
+    app.addEventListener("focusin", function () { userTouched = true; stop(); });
   }
 
   // ---------- «Скоро в App Store» ----------
