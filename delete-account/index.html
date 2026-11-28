@@ -1,100 +1,114 @@
 <!doctype html>
-<html lang="ru" class="no-js">
+<html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Удаление аккаунта — Tennis ID</title>
+  <title>Удаление аккаунта&nbsp;— Tennis ID</title>
   <meta name="description" content="Как удалить аккаунт Tennis ID: в приложении (Настройки → Конфиденциальность → Удалить аккаунт) или письмом на tennisid@yandex.ru.">
-  <meta name="theme-color" content="#050506" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+  <link rel="canonical" href="https://emilsvifullin.github.io/tennis-id-site/delete-account/">
+  <meta name="theme-color" content="#050507">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Tennis ID · школа тенниса Match Point">
+  <meta property="og:title" content="Удаление аккаунта — Tennis ID">
+  <meta property="og:description" content="Как удалить аккаунт Tennis ID: в приложении (Настройки → Конфиденциальность → Удалить аккаунт) или письмом на tennisid@yandex.ru.">
+  <meta property="og:image" content="https://emilsvifullin.github.io/tennis-id-site/assets/og.jpg">
+  <meta property="og:locale" content="ru_RU">
   <link rel="icon" href="../favicon.png" type="image/png">
   <link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;600;700&display=swap">
+  <link rel="preload" href="../assets/fonts/unbounded-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../assets/fonts/onest-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../assets/site.css">
+  <script>document.documentElement.classList.add("js")</script>
 </head>
 <body>
-  <div class="aura" aria-hidden="true"></div>
+  <a class="skip" href="#main">Перейти к&nbsp;содержимому</a>
 
-  <header class="nav wrap">
-    <nav class="nav__bar" aria-label="Основное меню">
-      <a class="brand" href="../"><img src="../assets/img/icon.png" alt="" width="34" height="34">Tennis ID</a>
-      <div class="nav__links">
-        <a href="../">Главная</a>
-        <a href="../support/">Поддержка</a>
-        <a href="../privacy/">Конфиденциальность</a>
-        <a class="nav__cta" href="../#download">Скачать</a>
+  <header class="nav" id="nav">
+    <div class="wrap">
+      <div class="nav__bar">
+        <a class="brand" href="../" aria-label="Tennis ID · школа тенниса Match Point — на главную">
+          <img src="../assets/img/icon.png" alt="" width="34" height="34">
+          <span><b>Tennis ID</b><small>школа тенниса Match Point</small></span>
+        </a>
+        <nav class="nav__links" aria-label="Разделы">
+          <a href="../#programs">Программы</a>
+          <a href="../#app">Приложение</a>
+          <a href="../#coaches">Тренеры</a>
+          <a href="../#prices">Цены</a>
+          <a href="../#bases">Площадки</a>
+          <a href="../#faq">Вопросы</a>
+          <a href="../#contacts">Контакты</a>
+        </nav>
+        <div class="nav__right">
+          <a class="btn btn--lime btn--sm" href="../#trial">Записаться</a>
+          <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu" aria-label="Открыть меню"><span></span></button>
+        </div>
       </div>
-    </nav>
+      <nav class="menu" id="menu" aria-label="Разделы сайта" hidden>
+        <a href="../#programs">Программы</a>
+        <a href="../#app">Приложение</a>
+        <a href="../#coaches">Тренеры</a>
+        <a href="../#prices">Цены</a>
+        <a href="../#bases">Площадки</a>
+        <a href="../#faq">Вопросы</a>
+        <a href="../#contacts">Контакты</a>
+      </nav>
+    </div>
   </header>
 
-  <main class="wrap">
+  <main id="main" class="page wrap">
     <section class="page-hero reveal">
-      <span class="eyebrow"><span class="dot" aria-hidden="true"></span>Аккаунт</span>
+      <span class="eyebrow"><span class="ball" aria-hidden="true"></span>Аккаунт</span>
       <h1>Как удалить аккаунт</h1>
-      <p>Аккаунт Tennis ID можно удалить в самом приложении за минуту или попросить нас по почте. Вместе с аккаунтом удаляются ваши данные.</p>
+      <p>Аккаунт Tennis ID&nbsp;можно удалить в&nbsp;самом приложении за&nbsp;минуту или попросить нас по&nbsp;почте. Вместе с&nbsp;аккаунтом удаляются ваши данные.</p>
     </section>
 
-    <div class="steps">
-      <div class="step reveal">
-        <h3>Откройте «Настройки»</h3>
-        <p>Войдите в Tennis ID и перейдите на вкладку «Настройки» внизу экрана.</p>
-      </div>
-      <div class="step reveal">
-        <h3>Выберите «Конфиденциальность»</h3>
-        <p>В этом разделе собраны настройки данных и аккаунта.</p>
-      </div>
-      <div class="step reveal">
-        <h3>Нажмите «Удалить аккаунт»</h3>
-        <p>Подтвердите удаление. Аккаунт и данные удалятся с сервера, приложение выйдет из аккаунта.</p>
-      </div>
+    <div class="del-steps">
+      <div class="del-step reveal"><h3>Откройте «Настройки»</h3><p>Войдите в&nbsp;Tennis ID&nbsp;и&nbsp;перейдите на&nbsp;вкладку «Настройки» внизу экрана.</p></div>
+      <div class="del-step reveal" style="--d:.06s"><h3>Выберите «Конфиденциальность»</h3><p>В&nbsp;этом разделе собраны настройки данных и&nbsp;аккаунта.</p></div>
+      <div class="del-step reveal" style="--d:.12s"><h3>Нажмите «Удалить аккаунт»</h3><p>Подтвердите удаление. Аккаунт и&nbsp;данные удалятся с&nbsp;сервера, приложение выйдет из&nbsp;аккаунта.</p></div>
     </div>
-
-    <p class="reveal" style="margin-top:20px"><span class="path">Настройки <span>→</span> Конфиденциальность <span>→</span> Удалить аккаунт</span></p>
+    <p class="path reveal">Настройки <span aria-hidden="true">→</span> Конфиденциальность <span aria-hidden="true">→</span> Удалить аккаунт</p>
 
     <section class="block" aria-labelledby="mail-title">
-      <h2 id="mail-title" class="reveal">Нет доступа к приложению?</h2>
-      <div class="mail-card stage reveal">
+      <h2 id="mail-title" class="reveal">Нет доступа к&nbsp;приложению?</h2>
+      <div class="mail-card reveal">
         <div>
-          <div class="label">Напишите с почты, на которую зарегистрирован аккаунт</div>
+          <div class="label">Напишите с&nbsp;почты, на&nbsp;которую зарегистрирован аккаунт</div>
           <div class="addr">tennisid@yandex.ru</div>
-          <div class="hint">Тема — «Удаление аккаунта». Мы удалим аккаунт и сообщим об этом в ответном письме.</div>
+          <div class="hint">Тема&nbsp;— «Удаление аккаунта». Мы&nbsp;удалим аккаунт и&nbsp;сообщим об&nbsp;этом в&nbsp;ответном письме.</div>
         </div>
-        <a class="btn btn--primary" href="mailto:tennisid@yandex.ru?subject=%D0%A3%D0%B4%D0%B0%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%B0%D0%BA%D0%BA%D0%B0%D1%83%D0%BD%D1%82%D0%B0">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="m4 7 8 6 8-6"/></svg>
-          Написать письмо
-        </a>
+        <a class="btn btn--lime" href="mailto:tennisid@yandex.ru?subject=%D0%A3%D0%B4%D0%B0%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%B0%D0%BA%D0%BA%D0%B0%D1%83%D0%BD%D1%82%D0%B0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="m4 7 8 6 8-6"/></svg>Написать письмо</a>
       </div>
     </section>
 
-    <section class="block info-grid">
+    <section class="block info-grid" aria-label="Подробности">
       <div class="info reveal">
         <h3>Что удаляется</h3>
-        <p>Профиль (почта, имя, фамилия, телефон), сообщения, фото и файлы в чате, запись на тренировки, история посещений и отработок.</p>
-        <p>Сведения, которые закон обязывает хранить дольше, хранятся только в течение установленного срока.</p>
+        <p>Профиль (почта, имя, фамилия, телефон), сообщения, фото и&nbsp;файлы в&nbsp;чате, запись на&nbsp;тренировки, история посещений и&nbsp;отработок.</p>
+        <p>Сведения, которые закон обязывает хранить дольше, хранятся только в&nbsp;течение установленного срока.</p>
       </div>
       <div class="info reveal">
         <h3>Важно знать</h3>
-        <p>Удаление нельзя отменить. Оставшиеся занятия по абонементу обсудите с клубом заранее.</p>
-        <p>Если вы единственный администратор клуба, сначала назначьте другого администратора — потом аккаунт можно будет удалить.</p>
+        <p>Удаление нельзя отменить. Оставшиеся занятия по&nbsp;абонементу обсудите с&nbsp;клубом заранее.</p>
+        <p>Если вы&nbsp;единственный администратор клуба, сначала назначьте другого администратора&nbsp;— потом аккаунт можно будет удалить.</p>
       </div>
     </section>
   </main>
 
   <footer class="footer">
     <div class="wrap footer__grid">
-      <a class="brand" href="../"><img src="../assets/img/icon.png" alt="" width="34" height="34">Tennis ID</a>
-      <nav class="footer__links" aria-label="Документы">
-        <a href="../support/">Поддержка</a>
+      <a class="brand" href="../"><img src="../assets/img/icon.png" alt="" width="34" height="34"><span><b>Tennis ID</b><small>школа тенниса Match Point</small></span></a>
+      <nav aria-label="Документы">
+        <a href="../support/">Поддержка приложения</a>
         <a href="../privacy/">Политика конфиденциальности</a>
-        <a href="../delete-account/">Удаление аккаунта</a>
-        <a href="mailto:tennisid@yandex.ru">tennisid@yandex.ru</a>
+        <a href="../delete-account/" aria-current="page">Удаление аккаунта</a>
       </nav>
       <span>© 2026 Tennis ID</span>
     </div>
   </footer>
 
+  <script src="../assets/config.js" defer></script>
   <script src="../assets/site.js" defer></script>
 </body>
 </html>

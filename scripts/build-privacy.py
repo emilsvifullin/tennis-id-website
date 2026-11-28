@@ -4,6 +4,7 @@
 Запуск: python3 scripts/build-privacy.py путь/к/PrivacyPolicy.md [название оператора]
 
 Без второго аргумента {{OPERATOR}} заменяется заметной пометкой «[название клуба и ИНН]».
+Раздел из privacy/site-requests.md добавляется перед «Изменениями».
 Понимает то, что есть в PrivacyPolicy.md: заголовки #/##, абзацы, списки «- », **жирный**.
 """
 import html
@@ -60,6 +61,11 @@ def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     md = Path(sys.argv[1]).read_text(encoding="utf-8")
+    # Раздел о заявках с сайта — перед «Изменениями»
+    extra = ROOT / "privacy" / "site-requests.md"
+    if extra.exists():
+        add = extra.read_text(encoding="utf-8").strip() + "\n\n"
+        md = md.replace("## Изменения", add + "## Изменения") if "## Изменения" in md else md + "\n\n" + add
     if len(sys.argv) > 2:
         operator = html.escape(sys.argv[2], quote=False)
     else:
