@@ -373,7 +373,7 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 8
 @keyframes spin { to { transform: rotate(360deg); } }
 .form__legal { font-size: 13px; color: rgba(245, 244, 240, 0.5); }
 .success { display: grid; gap: 16px; justify-items: start; align-content: center; min-height: 460px; }
-.success[hidden] { display: none; }
+.success[hidden], .form[hidden] { display: none; }
 .success:focus { outline: none; }
 .success__icon { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; background: var(--clay); color: var(--black); animation: pop 0.6s var(--ease); }
 .success__icon svg { width: 28px; height: 28px; }
