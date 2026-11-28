@@ -81,9 +81,9 @@
   if (basesList) {
     basesList.innerHTML = bases.map(function (b, i) {
       var url = "https://yandex.ru/maps/?text=" + encodeURIComponent("Москва, " + b.address);
-      return '<article class="base reveal" style="--d:' + (i * 0.05) + 's">' +
-        '<span class="base__n mono">0' + (i + 1) + "</span>" +
-        "<h3>" + escapeHtml(b.title) + "</h3>" +
+      return '<article class="venue reveal" style="--d:' + (i * 0.06) + 's">' +
+        '<span class="venue__n mono">0' + (i + 1) + "</span>" +
+        "<h3>" + escapeHtml(b.short || b.title) + "</h3>" +
         "<p>" + escapeHtml(typo(b.address)) + (b.note ? "<br>" + escapeHtml(typo(b.note)) : "") + "</p>" +
         '<a href="' + url + '" target="_blank" rel="noopener" aria-label="' + escapeHtml("Площадка " + b.title + ": открыть в Яндекс Картах, в новой вкладке") + '">Яндекс' + NBSP + "Карты" + extSvg + "</a>" +
         "</article>";

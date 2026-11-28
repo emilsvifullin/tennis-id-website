@@ -22,7 +22,7 @@
   <link rel="preload" href="assets/fonts/intertight-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" as="image" type="image/avif" media="(max-width: 760px)" imagesrcset="assets/photos/hero-tall-480.avif 480w, assets/photos/hero-tall-735.avif 735w" imagesizes="100vw" fetchpriority="high">
   <link rel="preload" as="image" type="image/avif" media="(min-width: 761px)" imagesrcset="assets/photos/hero-wide-1280.avif 1280w, assets/photos/hero-wide-1920.avif 1920w" imagesizes="100vw" fetchpriority="high">
-  <link rel="stylesheet" href="assets/site.css?v=f961e8ef">
+  <link rel="stylesheet" href="assets/site.css?v=a204c2dd">
   <script>document.documentElement.classList.add("js")</script>
   <script type="application/ld+json">
   {
@@ -318,16 +318,17 @@
     </section>
 
     <!-- 09 Площадки -->
-    <section class="section t-chalk" id="bases" aria-labelledby="bases-title">
-      <div class="wrap">
-        <div class="head head--split">
+    <section class="venues" id="bases" aria-labelledby="bases-title">
+      <div class="venues__img" aria-hidden="true"><picture><source type="image/avif" srcset="assets/photos/venues-800.avif 800w, assets/photos/venues-1200.avif 1200w" sizes="100vw"><img src="assets/photos/venues-1200.webp" srcset="assets/photos/venues-800.webp 800w, assets/photos/venues-1200.webp 1200w" sizes="100vw" alt="" width="1200" height="800" loading="lazy" decoding="async"></picture></div>
+      <div class="wrap venues__wrap">
+        <div class="head head--split venues__head">
           <div style="display:grid;gap:22px">
             <span class="label mono reveal">09&nbsp;— Площадки</span>
-            <h2 id="bases-title" class="h2"><span class="line-reveal" style="display:block">Четыре площадки</span> <span class="line-reveal dim" style="display:block;--d:.1s">в&nbsp;Москве.</span></h2>
+            <h2 id="bases-title" class="h2"><span class="line-reveal" style="display:block">Четыре площадки</span> <span class="line-reveal clay" style="display:block;--d:.1s">в&nbsp;Москве.</span></h2>
           </div>
           <p class="lead reveal">Выберите ту, что ближе к&nbsp;дому или работе,&nbsp;— администратор подберёт группу там.</p>
         </div>
-        <div class="bases" id="bases-list"></div>
+        <div class="venues__list" id="bases-list"></div>
         <noscript><p>Живописная, 21&nbsp;стр.&nbsp;5 · Маршала Катукова, 26 · Лодочная, 15&nbsp;стр.&nbsp;1А · Крылатская, 2&nbsp;стр.&nbsp;31</p></noscript>
       </div>
     </section>
@@ -353,10 +354,12 @@
     <!-- 11 Запись на пробное -->
     <section class="final" id="trial" aria-labelledby="trial-title">
       <div class="final__img" aria-hidden="true"><picture><source type="image/avif" srcset="assets/photos/trial-560.avif 560w, assets/photos/trial-1080.avif 1080w" sizes="100vw"><img src="assets/photos/trial-1080.webp" srcset="assets/photos/trial-560.webp 560w, assets/photos/trial-1080.webp 1080w" sizes="100vw" alt="" width="1080" height="1187" loading="lazy" decoding="async"></picture></div>
+      <div class="wrap final__top">
+        <span class="label mono reveal" style="color:rgba(245,244,240,.74)">11&nbsp;— Пробное занятие</span>
+        <h2 id="trial-title" class="final__title"><span class="line-reveal">Следующий ход&nbsp;—</span> <span class="line-reveal clay" style="--d:.1s">за&nbsp;вами.</span></h2>
+      </div>
       <div class="wrap final__grid">
         <div class="final__text">
-          <span class="label mono reveal" style="color:rgba(245,244,240,.7)">11&nbsp;— Пробное занятие</span>
-          <h2 id="trial-title" class="display" style="font-size:clamp(36px,min(4.6vw,7.4vh),72px)"><span class="line-reveal" style="display:block">Следующий ход&nbsp;—</span> <span class="line-reveal clay" style="display:block;--d:.1s">за&nbsp;вами.</span></h2>
           <p class="lead reveal" style="color:rgba(245,244,240,.84)">Ваш теннис начинается с&nbsp;пробного занятия&nbsp;— <b data-price="trial.amount" style="color:var(--chalk);font-weight:500">3&nbsp;000&nbsp;₽</b>.</p>
           <ol class="steps reveal">
             <li><span><b>Оставьте заявку</b>Это займёт минуту.</span></li>
@@ -503,7 +506,7 @@
     </div>
   </footer>
 
-  <script src="assets/config.js?v=85c1ac31" defer></script>
-  <script src="assets/site.js?v=5f03dfe5" defer></script>
+  <script src="assets/config.js?v=d600f86a" defer></script>
+  <script src="assets/site.js?v=ac00703b" defer></script>
 </body>
 </html>
