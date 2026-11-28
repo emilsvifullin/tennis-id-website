@@ -198,12 +198,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .glass-card b em { font-style: normal; color: var(--lime); }
 .glass-card span { display: block; margin-top: 4px; font-size: 14px; line-height: 1.35; color: var(--muted); }
 @media (min-width: 1121px) {
-  .chips { position: absolute; inset: 0 0 0 auto; width: 44%; margin: 0; display: block; pointer-events: none; }
-  .chips .glass-card { position: absolute; width: 228px; animation: hover 9s ease-in-out infinite; }
-  .chips .glass-card:nth-child(1) { left: 6%; top: -2%; animation-delay: -1s; }
-  .chips .glass-card:nth-child(2) { right: 0; top: 14%; animation-delay: -4s; }
-  .chips .glass-card:nth-child(3) { left: 0; bottom: 26%; animation-delay: -2.5s; }
-  .chips .glass-card:nth-child(4) { right: 4%; bottom: 2%; animation-delay: -6s; }
+  .hero__bg { left: 16%; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 26%); mask-image: linear-gradient(90deg, transparent 0, #000 26%); }
+  .chips { position: absolute; inset: 0 0 0 auto; width: 34%; margin: 0; display: block; pointer-events: none; }
+  .chips .glass-card { position: absolute; width: 224px; animation: hover 9s ease-in-out infinite; }
+  .chips .glass-card:nth-child(1) { right: 0; top: 0; animation-delay: -1s; }
+  .chips .glass-card:nth-child(2) { left: 18%; top: 30%; animation-delay: -4s; }
+  .chips .glass-card:nth-child(3) { right: 2%; bottom: 28%; animation-delay: -2.5s; }
+  .chips .glass-card:nth-child(4) { left: 14%; bottom: 0; animation-delay: -6s; }
 }
 @keyframes hover { 0%, 100% { translate: 0 0; } 50% { translate: 0 -12px; } }
 @media (max-width: 1120px) {
@@ -326,27 +327,30 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* ---------- Цены ---------- */
 .prices { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
-.price { grid-column: span 3; display: flex; flex-direction: column; gap: 10px; padding: 26px; border-radius: var(--radius); background: var(--glass); border: 1px solid var(--line); }
+.price { grid-column: span 3; min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 26px; border-radius: var(--radius); background: var(--glass); border: 1px solid var(--line); }
 .price h3 { font: 600 17px/1.3 var(--body); letter-spacing: 0; color: var(--muted); }
 .price .amount { font: 700 clamp(28px, 2.8vw, 38px)/1.05 var(--display); letter-spacing: -0.03em; white-space: nowrap; }
 .price .amount small { font-size: 0.48em; font-weight: 600; letter-spacing: 0; color: var(--muted); }
 .price .note { font-size: 15px; color: var(--faint); }
 .price .btn { margin-top: auto; align-self: flex-start; }
 .price--main {
-  grid-column: span 6; grid-row: span 2; position: relative; overflow: hidden; isolation: isolate; justify-content: space-between; gap: 20px;
+  grid-column: span 7; position: relative; overflow: hidden; isolation: isolate; justify-content: space-between; gap: 20px;
   background: linear-gradient(160deg, rgba(216, 255, 62, 0.16), rgba(107, 141, 255, 0.08) 55%, rgba(255, 255, 255, 0.03));
   border-color: rgba(216, 255, 62, 0.35); padding: 32px;
 }
 .price--main::before { content: ""; position: absolute; z-index: -1; width: 380px; height: 380px; right: -120px; top: -140px; border-radius: 50%; background: radial-gradient(circle, rgba(216, 255, 62, 0.35), transparent 65%); filter: blur(20px); }
-.price--main .amount { font-size: clamp(44px, 6vw, 84px); }
+.price--main .amount { font-size: clamp(44px, 5.4vw, 76px); white-space: normal; }
+.price--main .amount > span { white-space: nowrap; }
+.price--trial { grid-column: span 5; justify-content: center; }
+.price--trial .amount { font-size: clamp(36px, 4vw, 56px); }
 .price--main h3 { color: var(--text); font-size: 19px; }
 .price--main .note { font-size: 17px; color: var(--muted); }
 .price--trial { border-color: rgba(216, 255, 62, 0.45); }
 .price--trial .amount { color: var(--lime); }
 .price-notes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .price-notes .pill { font-size: 14px; padding: 9px 14px; white-space: normal; }
-@media (max-width: 1120px) { .price--main { grid-column: span 12; grid-row: auto; } .price { grid-column: span 6; } }
-@media (max-width: 560px) { .price { grid-column: span 12; padding: 22px 20px; } .price--main { padding: 24px 20px; } }
+@media (max-width: 1120px) { .price--main, .price--trial { grid-column: span 12; } .price { grid-column: span 6; } }
+@media (max-width: 560px) { .price, .price--trial { grid-column: span 12; padding: 22px 20px; } .price--main { padding: 24px 20px; } }
 
 /* ---------- Площадки ---------- */
 .bases { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
