@@ -11,7 +11,12 @@ FILES = ["index.html", "404.html", "support/index.html", "delete-account/index.h
 SHORT = r"(?<![\wА-Яа-яЁё&;-])([А-Яа-яЁёA-Za-z]{1,2}|для|без|над|под|при|про|ул\.|стр\.)[ \t]+(?=[^\s<])"
 
 
+NAMES = ["Tennis ID", "Match Point", "App Store", "Яндекс Картах", "University of Arkansas", "Fed Cup", "Кубке Дэвиса"]
+
+
 def fix(text):
+    for n in NAMES:
+        text = text.replace(n, n.replace(" ", "&nbsp;"))
     for _ in range(2):
         text = re.sub(SHORT, r"\1&nbsp;", text)
     text = re.sub(r"[ \t]+—", "&nbsp;—", text)

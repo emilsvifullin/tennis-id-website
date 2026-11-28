@@ -21,7 +21,7 @@
   }
   // Неразрывный пробел после коротких слов, чтобы предлоги не висели в конце строки
   function typo(s) {
-    return String(s).replace(/(^|[\s(«])([А-Яа-яЁёA-Za-z]{1,2}|для|без|над|под|при|про|ул\.)\s/g, "$1$2" + NBSP)
+    return String(s).replace(/Tennis ID/g, "Tennis" + NBSP + "ID").replace(/App Store/g, "App" + NBSP + "Store").replace(/(^|[\s(«])([А-Яа-яЁёA-Za-z]{1,2}|для|без|над|под|при|про|ул\.)\s/g, "$1$2" + NBSP)
       .replace(/(^|[\s(«])([А-Яа-яЁёA-Za-z]{1,2})\s/g, "$1$2" + NBSP)
       .replace(/\s—/g, NBSP + "—");
   }
@@ -161,7 +161,7 @@
   $all("[data-soon]").forEach(function (a) {
     a.addEventListener("click", function (e) {
       e.preventDefault();
-      showToast("Tennis ID скоро появится в App Store");
+      showToast(typo("Tennis ID скоро появится в App Store"));
     });
   });
 

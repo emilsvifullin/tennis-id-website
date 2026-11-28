@@ -349,7 +349,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .price--trial { border-color: rgba(216, 255, 62, 0.45); }
 .price--trial .amount { color: var(--lime); }
 .price-notes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-.price-notes .pill { font-size: 14px; padding: 9px 14px; white-space: normal; }
+.price-notes .pill { display: inline-block; font-size: 14px; padding: 9px 14px; white-space: normal; line-height: 1.35; }
 @media (max-width: 1120px) { .price--main, .price--trial { grid-column: span 12; } .price { grid-column: span 6; } }
 @media (max-width: 560px) { .price, .price--trial { grid-column: span 12; padding: 22px 20px; } .price--main { padding: 24px 20px; } }
 
@@ -478,7 +478,8 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 8
 .success p { color: var(--muted); font-size: 18px; }
 .success:focus { outline: none; }
 @keyframes pop { from { transform: scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (max-width: 1120px) { .trial { grid-template-columns: 1fr; } }
+@media (max-width: 1120px) { .trial { grid-template-columns: minmax(0, 1fr); } }
+.trial > * { min-width: 0; }
 @media (max-width: 560px) {
   .form__row { grid-template-columns: 1fr; }
   .trial { border-radius: 28px; }
