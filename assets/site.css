@@ -341,6 +341,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .price--main::before { content: ""; position: absolute; z-index: -1; width: 380px; height: 380px; right: -120px; top: -140px; border-radius: 50%; background: radial-gradient(circle, rgba(216, 255, 62, 0.35), transparent 65%); filter: blur(20px); }
 .price--main .amount { font-size: clamp(44px, 5.4vw, 76px); white-space: normal; }
 .price--main .amount > span { white-space: nowrap; }
+.price--main .amount small { font-size: 0.3em; }
 .price--trial { grid-column: span 5; justify-content: center; }
 .price--trial .amount { font-size: clamp(36px, 4vw, 56px); }
 .price--main h3 { color: var(--text); font-size: 19px; }
