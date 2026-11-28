@@ -135,8 +135,7 @@ html.menu-open { overflow: hidden; }
 /* ---------- Герой ---------- */
 .hero { position: relative; isolation: isolate; overflow: hidden; min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; justify-content: flex-end; background: #2b1408; color: var(--chalk); }
 .hero__img { position: absolute; inset: 0; z-index: -2; }
-.hero__img img { width: 100%; height: 100%; object-fit: cover; object-position: 60% 40%; transform: scale(1.08); transition: transform 2.4s var(--ease); }
-.hero.is-ready .hero__img img { transform: scale(1.02); }
+.hero__img img { width: 100%; height: 100%; object-fit: cover; object-position: 60% 40%; }
 .hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(8, 8, 8, 0.55) 0%, rgba(8, 8, 8, 0.12) 22%, rgba(8, 8, 8, 0.28) 48%, rgba(8, 8, 8, 0.5) 68%, rgba(8, 8, 8, 0.88) 100%), linear-gradient(90deg, rgba(8, 8, 8, 0.35) 0%, rgba(8, 8, 8, 0) 45%); }
 .hero__wrap { display: grid; gap: clamp(48px, 12vh, 140px); padding-top: 120px; padding-bottom: 28px; }
 /* Три слова на всю ширину, подпись под каждым */
@@ -356,7 +355,7 @@ html.menu-open { overflow: hidden; }
 .showcase { overflow: hidden; padding-bottom: clamp(72px, 7vw, 110px); }
 .devices { position: relative; height: clamp(480px, min(50vw, 76vh), 720px); margin-top: 20px; }
 .devices .phone { position: absolute; left: 50%; top: 0; }
-.devices::before { content: ""; position: absolute; left: 50%; top: 4%; width: min(900px, 80%); aspect-ratio: 1.4; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 214, 170, 0.8), rgba(255, 150, 90, 0.42) 42%, rgba(185, 77, 34, 0) 76%); filter: blur(6px); pointer-events: none; }
+.devices::before { content: ""; position: absolute; left: 50%; top: 4%; width: min(900px, 80%); aspect-ratio: 1.4; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 214, 170, 0.8), rgba(255, 150, 90, 0.42) 42%, rgba(185, 77, 34, 0) 76%); pointer-events: none; }
 .devices .d1 { --w: clamp(210px, min(22vw, 32vh), 310px); transform: translateX(-50%); z-index: 3; }
 .devices .d2 { --w: clamp(180px, min(18.5vw, 27vh), 262px); transform: translateX(-150%) translateY(10%) rotate(-6deg); z-index: 2; }
 .devices .d3 { --w: clamp(180px, min(18.5vw, 27vh), 262px); transform: translateX(50%) translateY(10%) rotate(6deg); z-index: 2; }
@@ -549,7 +548,6 @@ mark.todo { background: #ffe1c9; color: #3b1d0c; font-weight: 600; padding: 1px 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
   .js .reveal, .js .fade, .js .line-reveal, .js .img-reveal { opacity: 1; transform: none; clip-path: none; filter: none; }
-  .hero__img img { transform: none !important; }
 }
 
 /* Плавное раскрытие вопросов (где браузер умеет) */
