@@ -20,8 +20,7 @@
   <link rel="icon" href="favicon.png" type="image/png">
   <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
   <link rel="preload" href="assets/fonts/intertight-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" as="image" type="image/avif" media="(max-width: 760px)" imagesrcset="assets/photos/hero-m-520.avif 520w, assets/photos/hero-m-760.avif 760w" imagesizes="100vw" fetchpriority="high">
-  <link rel="preload" as="image" type="image/avif" media="(min-width: 761px)" imagesrcset="assets/photos/hero-960.avif 960w, assets/photos/hero-1800.avif 1800w" imagesizes="100vw" fetchpriority="high">
+  <link rel="preload" as="image" type="image/avif" imagesrcset="assets/photos/hero-480.avif 480w, assets/photos/hero-735.avif 735w" imagesizes="(max-width: 1080px) 100vw, 45vw" fetchpriority="high">
   <link rel="stylesheet" href="assets/site.css">
   <script>document.documentElement.classList.add("js")</script>
   <script type="application/ld+json">
@@ -86,23 +85,7 @@
     <!-- 1. Герой -->
     <div class="hero-frame">
       <section class="hero" aria-labelledby="hero-title">
-        <div class="hero__bg" aria-hidden="true">
-          <picture>
-            <source media="(max-width: 760px)" type="image/avif" srcset="assets/photos/hero-m-520.avif 520w, assets/photos/hero-m-760.avif 760w" sizes="100vw">
-            <source media="(max-width: 760px)" type="image/webp" srcset="assets/photos/hero-m-520.webp 520w, assets/photos/hero-m-760.webp 760w" sizes="100vw">
-            <source type="image/avif" srcset="assets/photos/hero-960.avif 960w, assets/photos/hero-1800.avif 1800w" sizes="100vw">
-            <source type="image/webp" srcset="assets/photos/hero-960.webp 960w, assets/photos/hero-1800.webp 1800w" sizes="100vw">
-            <img src="assets/photos/hero-1800.webp" alt="" width="1800" height="1200" fetchpriority="high">
-          </picture>
-        </div>
-
-        <div class="badge-ring" aria-hidden="true">
-          <svg viewBox="0 0 120 120"><defs><path id="ring" d="M60,60 m-46,0 a46,46 0 1,1 92,0 a46,46 0 1,1 -92,0"/></defs><text font-family="JetBrains Mono, monospace" font-size="8.6" letter-spacing="2.2" fill="currentColor"><textPath href="#ring">MATCH POINT · ШКОЛА ТЕННИСА · МОСКВА ·</textPath></text></svg>
-        </div>
-        <div class="float float--a" aria-hidden="true"><img src="assets/img/icon.png" alt="" width="38" height="38"><div><b>Tennis&nbsp;ID</b><span>Завтра тренировка в&nbsp;18:00</span></div></div>
-        <div class="float float--b" aria-hidden="true"><span class="dot">1:1</span><div><b>Пробное занятие</b><span>с&nbsp;тренером школы</span></div></div>
-
-        <div class="wrap hero__inner">
+        <div class="wrap hero__grid">
           <div class="hero__text">
             <span class="mono hero__eyebrow reveal">Школа тенниса Match&nbsp;Point · Москва</span>
             <h1 id="hero-title" class="reveal" style="--d:.08s">Каждый удар&nbsp;— <span class="dim">точнее, чем вчера.</span></h1>
@@ -116,10 +99,21 @@
               <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Группы&nbsp;— 1&nbsp;час, 2&nbsp;раза в&nbsp;неделю</li>
               <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Отмена и&nbsp;отработка&nbsp;— в&nbsp;пару касаний</li>
             </ul>
+            <div class="hero__facts mono reveal" style="--d:.4s"><span><b>36&nbsp;лет</b> в&nbsp;теннисе</span><span><b>4</b> тренера</span><span><b>4</b> площадки</span><span><b>с&nbsp;5</b> лет</span></div>
           </div>
-          <div class="hero__bottom mono reveal" style="--d:.4s">
-            <div class="hero__facts"><span><b>36&nbsp;лет</b> в&nbsp;теннисе</span><span><b>4</b> тренера</span><span><b>4</b> площадки</span><span><b>с&nbsp;5</b> лет</span></div>
-            <a class="hero__scroll" href="#about">Листайте <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></a>
+
+          <div class="hero__media reveal" style="--d:.12s">
+            <div class="hero__photo">
+              <picture>
+                <source type="image/avif" srcset="assets/photos/hero-480.avif 480w, assets/photos/hero-735.avif 735w" sizes="(max-width: 1080px) 100vw, 45vw">
+                <img src="assets/photos/hero-735.webp" srcset="assets/photos/hero-480.webp 480w, assets/photos/hero-735.webp 735w" sizes="(max-width: 1080px) 100vw, 45vw" alt="Теннисист в движении бьёт по мячу" width="735" height="919" fetchpriority="high">
+              </picture>
+              <div class="badge-ring" aria-hidden="true">
+                <svg viewBox="0 0 120 120"><defs><path id="ring" d="M60,60 m-46,0 a46,46 0 1,1 92,0 a46,46 0 1,1 -92,0"/></defs><text font-family="JetBrains Mono, monospace" font-size="8.6" letter-spacing="2.2" fill="currentColor"><textPath href="#ring">MATCH POINT · ШКОЛА ТЕННИСА · МОСКВА ·</textPath></text></svg>
+              </div>
+            </div>
+            <div class="float float--a" aria-hidden="true"><img src="assets/img/icon.png" alt="" width="38" height="38"><div><b>Tennis&nbsp;ID</b><span>Завтра тренировка в&nbsp;18:00</span></div></div>
+            <div class="float float--b" aria-hidden="true"><span class="dot">1:1</span><div><b>Пробное занятие</b><span>с&nbsp;тренером школы</span></div></div>
           </div>
         </div>
       </section>
@@ -360,7 +354,7 @@
     <section class="section wrap" id="trial" aria-labelledby="trial-title">
       <div class="trial">
         <div class="trial__visual reveal">
-          <picture><source type="image/avif" srcset="assets/photos/stadium-960.avif"><img src="assets/photos/stadium-960.webp" alt="" width="960" height="640" loading="lazy" decoding="async"></picture>
+          <picture><source type="image/avif" srcset="assets/photos/clay-560.avif 560w, assets/photos/clay-1025.avif 1025w" sizes="(max-width: 1080px) 100vw, 45vw"><img src="assets/photos/clay-1025.webp" srcset="assets/photos/clay-560.webp 560w, assets/photos/clay-1025.webp 1025w" sizes="(max-width: 1080px) 100vw, 45vw" alt="" width="1025" height="1440" loading="lazy" decoding="async"></picture>
           <div>
             <span class="label mono" style="color:rgba(255,255,255,.8)">Пробное занятие</span>
             <h2 id="trial-title" style="margin-top:18px">Начните <span class="dim">с&nbsp;пробного.</span></h2>

@@ -101,19 +101,6 @@
   }
   observeReveal($all(".reveal"));
 
-  // ---------- Параллакс героя ----------
-  var heroImg = $(".hero__bg img");
-  if (heroImg && !reduceMotion) {
-    var ticking = false;
-    var update = function () {
-      ticking = false;
-      var y = window.scrollY;
-      if (y > window.innerHeight * 1.2) return;
-      heroImg.style.transform = "translate3d(0," + (y * 0.18).toFixed(1) + "px,0) scale(1.04)";
-    };
-    window.addEventListener("scroll", function () { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
-  }
-
   // ---------- Приложение: карточки переключают экран, сами листаются, пока блок на экране ----------
   var app = $("[data-app]");
   if (app) {

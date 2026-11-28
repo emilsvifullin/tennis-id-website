@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Фото для сайта: тёплая «грунтовая» цветокоррекция, размытие скорости, AVIF + WebP.
 
-Запуск: python3 scripts/process-photos.py <папка с исходниками со старого сайта>
+Запуск: python3 scripts/process-photos.py <папка с исходниками со старого сайта> [папка с референсами: hero.png, clay.webp]
 Исходники — файлы с shkola-tennisa-mp.ru/images/… (имя = путь с «_» вместо «/»).
 Результат — assets/photos/*.avif|webp. Палитра: #161316 → #453027 → #FF6D29 → белый.
 """
@@ -14,8 +14,6 @@ from PIL import Image, ImageFilter
 SRC = Path(sys.argv[1])
 OUT = Path(__file__).resolve().parent.parent / "assets" / "photos"
 OUT.mkdir(parents=True, exist_ok=True)
-for old in OUT.glob("*"):
-    old.unlink()
 
 STOPS = [(0.0, (14, 11, 12)), (0.22, (40, 26, 22)), (0.42, (92, 46, 26)), (0.6, (196, 82, 30)),
          (0.76, (255, 109, 41)), (0.9, (255, 196, 160)), (1.0, (255, 244, 236))]
@@ -101,18 +99,17 @@ def speed_photo(name, spots, length, angle=0.0, keep=0.12, contrast=1.15, gamma=
     return grain(blend(graded, moved, sharp_mask(graded.size, spots)))
 
 
-# Ночной стадион: фон блока записи
-hero = speed_photo("Fotogallereya_2021_sh-t-9.jpg",
-                   spots=[(0.5, 0.42, 0.08, 0.14), (0.455, 0.17, 0.035, 0.05), (0.44, 0.5, 0.06, 0.07)],
-                   length=110, angle=0, keep=0.1, contrast=1.25, gamma=0.95)
-save(hero.resize((1600, 1067), Image.LANCZOS), "stadium", [960, 1600])
-
-# Герой: удар с лёта, резкие только лицо и мяч с ракеткой
-volley = speed_photo("Fotogallereya_2021_sh-t-7.jpg",
-                     spots=[(0.43, 0.36, 0.08, 0.13), (0.84, 0.56, 0.1, 0.13)],
-                     length=80, angle=-8, keep=0.12, contrast=1.2)
-save(volley.resize((1800, 1200), Image.LANCZOS), "hero", [960, 1800])
-save(crop_ratio(volley, 0.7, 0.625, 0.5).resize((760, 1086), Image.LANCZOS), "hero-m", [520, 760])
+# Главный экран и блок записи — снимки из референсов владельца (папка со вторым аргументом)
+REFS = Path(sys.argv[2]) if len(sys.argv) > 2 else None
+if REFS:
+    hero = Image.open(REFS / "hero.png").convert("RGB")      # оранжевое размытие, мяч
+    for w in (480, 735):
+        r = hero if hero.width == w else hero.resize((w, round(hero.height * w / hero.width)), Image.LANCZOS)
+        r.save(OUT / f"hero-{w}.webp", "WEBP", quality=80, method=6); r.save(OUT / f"hero-{w}.avif", "AVIF", quality=58)
+    clay = Image.open(REFS / "clay.webp").convert("RGB")      # бег по грунту
+    for w in (560, 1025):
+        r = clay if clay.width == w else clay.resize((w, round(clay.height * w / clay.width)), Image.LANCZOS)
+        r.save(OUT / f"clay-{w}.webp", "WEBP", quality=80, method=6); r.save(OUT / f"clay-{w}.avif", "AVIF", quality=58)
 
 # Программы: реальные фото школы в тёплой гамме, лёгкое движение по краям
 progs = {
@@ -123,7 +120,7 @@ progs = {
 }
 for key, (f, cx, cy, spots) in progs.items():
     im = crop_ratio(load(f), 0.8, cx, cy)
-    g = grain(gradient_map(im, STOPS, keep=0.22, contrast=1.08), 4)
+    g = grain(gradient_map(im, STOPS, keep=0.55, contrast=1.05), 3)
     save(g, f"prog-{key}", [480, 800] if im.width >= 800 else [480, im.width])
 
 # Тренеры: тёплый монохром, единый для разных по качеству снимков
