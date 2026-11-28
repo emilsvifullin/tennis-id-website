@@ -74,7 +74,7 @@
 *::before,
 *::after { box-sizing: border-box; }
 
-html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; overflow-x: clip; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 
 body {
@@ -399,7 +399,7 @@ p { margin: 0; text-wrap: pretty; }
 }
 .hero__text { display: grid; gap: 26px; justify-items: start; }
 .hero h1 {
-  font-size: clamp(40px, 5.6vw, 72px);
+  font-size: clamp(36px, 5vw, 64px);
   font-weight: 600;
   letter-spacing: -0.035em;
 }
@@ -488,7 +488,7 @@ p { margin: 0; text-wrap: pretty; }
   .float-card .ico { width: 32px; height: 32px; border-radius: 10px; }
   .float-card--a { left: 0; bottom: 8%; }
   .float-card--b { right: 0; top: 4%; }
-  .hero .btn { width: 100%; }
+  .hero .btn { width: 100%; padding: 0 18px; font-size: 16px; white-space: nowrap; }
   .hero .btn-row { width: 100%; }
 }
 
@@ -517,10 +517,10 @@ p { margin: 0; text-wrap: pretty; }
 }
 .fact span { color: var(--muted); font-size: 15px; }
 @media (max-width: 860px) { .facts { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 400px) { .fact { padding: 18px 16px; } .fact b { font-size: 22px; } }
+@media (max-width: 400px) { .fact { padding: 18px 16px; } .fact b { font-size: 19px; white-space: nowrap; } .fact span { font-size: 14px; } }
 
 /* ---------- Секции ---------- */
-.section { padding: 120px 0 0; }
+.section { padding-top: 120px; }
 .section__head { display: grid; gap: 16px; max-width: 720px; margin-bottom: 48px; }
 .section__head h2 { font-size: clamp(32px, 4.4vw, 54px); }
 .section__head p { font-size: 19px; color: var(--muted); }
