@@ -73,7 +73,7 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 .display { font-size: clamp(44px, 7.4vw, 112px); letter-spacing: -0.055em; line-height: 0.92; font-weight: 500; }
 .h2 { font-size: clamp(38px, 5.6vw, 80px); letter-spacing: -0.05em; line-height: 0.95; }
 .h3 { font-size: clamp(24px, 2.4vw, 34px); letter-spacing: -0.035em; line-height: 1.05; }
-.lead { font-size: clamp(18px, 1.5vw, 21px); line-height: 1.45; color: var(--fg-2); letter-spacing: -0.015em; }
+.lead { font-size: clamp(18px, 1.5vw, 21px); line-height: 1.45; color: var(--fg-2); letter-spacing: -0.015em; max-width: 52ch; }
 .body { font-size: 16px; color: var(--fg-2); }
 .section { padding-block: clamp(96px, 12vw, 176px); }
 .head { display: grid; gap: 22px; margin-bottom: clamp(44px, 6vw, 88px); }
@@ -457,7 +457,7 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 8
 @media (max-width: 560px) { .doc h2 { font-size: 20px; margin-top: 32px; } }
 mark.todo { background: #ffe1c9; color: #3b1d0c; font-weight: 600; padding: 1px 6px; border-radius: 5px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .mail-card { max-width: 860px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px; padding: 30px; border-radius: var(--r-lg); background: var(--clay); color: var(--black); }
-.mail-card .label { color: rgba(8, 8, 8, 0.66); margin-bottom: 8px; }
+.mail-card .label { color: rgba(8, 8, 8, 0.8); margin-bottom: 8px; }
 .mail-card .addr { font-size: clamp(26px, 3.6vw, 44px); letter-spacing: -0.045em; font-weight: 500; overflow-wrap: anywhere; }
 .mail-card .hint { font-size: 15px; color: rgba(8, 8, 8, 0.72); margin-top: 6px; max-width: 46ch; }
 .mail-card .btn { background: var(--black); color: var(--chalk); }
