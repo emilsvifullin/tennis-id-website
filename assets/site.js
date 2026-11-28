@@ -33,6 +33,12 @@
         screens.forEach(function (img) {
           img.classList.toggle("is-active", img.getAttribute("data-key") === key);
         });
+        // На телефоне экран стоит над списком — показываем его, если он ушёл из виду
+        var stage = root.querySelector(".showcase__stage");
+        var r = stage.getBoundingClientRect();
+        if (window.innerWidth < 980 && (r.bottom < 80 || r.top > window.innerHeight - 120)) {
+          stage.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
       });
     });
   });
