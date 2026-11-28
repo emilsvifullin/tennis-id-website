@@ -1,4 +1,4 @@
-// Tennis ID · школа тенниса Match Point — интерактив сайта.
+// Tennis ID — интерактив сайта.
 (function () {
   "use strict";
 
@@ -99,7 +99,7 @@
     }
     els.forEach(function (el) { revealIO.observe(el); });
   }
-  observeReveal($all(".reveal, .line-reveal, .img-reveal"));
+  observeReveal($all(".reveal, .fade, .line-reveal, .img-reveal"));
   var heroEl = $(".hero");
   if (heroEl) requestAnimationFrame(function () { heroEl.classList.add("is-ready"); });
 
