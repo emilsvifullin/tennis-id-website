@@ -336,7 +336,7 @@ select.input { padding-right: 44px; cursor: pointer; background-image: url("data
 select.input option { background: #1a1a1a; color: var(--chalk); }
 .input[aria-invalid="true"] { border-color: var(--danger); box-shadow: 0 0 0 4px rgba(255, 155, 133, 0.14); }
 .field__foot { display: flex; align-items: baseline; gap: 12px; }
-.counter { font: 400 12px/1 var(--mono); color: rgba(245, 244, 240, 0.46); margin-left: auto; white-space: nowrap; }
+.counter { font: 400 12px/1 var(--mono); color: rgba(245, 244, 240, 0.6); margin-left: auto; white-space: nowrap; }
 .error { font-size: 14px; color: var(--danger); font-weight: 500; }
 .error:empty { display: none; }
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 8px; }
@@ -371,7 +371,7 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 8
 .is-sending .spinner { display: block; }
 .is-sending .arrow { display: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.form__legal { font-size: 13px; color: rgba(245, 244, 240, 0.5); }
+.form__legal { font-size: 13px; color: rgba(245, 244, 240, 0.62); }
 .success { display: grid; gap: 16px; justify-items: start; align-content: center; min-height: 460px; }
 .success[hidden], .form[hidden] { display: none; }
 .success:focus { outline: none; }
@@ -402,13 +402,13 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 8
 .footer { background: var(--black); color: var(--chalk); padding: clamp(72px, 9vw, 120px) 0 36px; border-top: 1px solid rgba(245, 244, 240, 0.08); }
 .footer__top { display: grid; grid-template-columns: minmax(0, 1.2fr) repeat(3, minmax(0, 0.6fr)); gap: 40px; }
 .footer__col { display: grid; gap: 10px; align-content: start; font-size: 15px; }
-.footer__col .mono { color: rgba(245, 244, 240, 0.46); margin-bottom: 6px; }
+.footer__col .mono { color: rgba(245, 244, 240, 0.62); margin-bottom: 6px; }
 .footer a { color: rgba(245, 244, 240, 0.78); text-decoration: none; transition: color 0.2s; }
 .footer a:hover, .footer a[aria-current="page"] { color: var(--chalk); }
 .footer__lead { font-size: clamp(22px, 2.2vw, 30px); letter-spacing: -0.035em; line-height: 1.15; max-width: 18ch; }
 .footer__word { margin-top: clamp(56px, 8vw, 110px); font-size: clamp(64px, 17vw, 280px); font-weight: 600; letter-spacing: -0.07em; line-height: 0.8; text-transform: uppercase; white-space: nowrap; color: var(--chalk); }
 .footer__word i { font-style: normal; color: var(--clay); }
-.footer__bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; margin-top: 28px; padding-top: 20px; border-top: 1px solid rgba(245, 244, 240, 0.1); color: rgba(245, 244, 240, 0.46); }
+.footer__bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; margin-top: 28px; padding-top: 20px; border-top: 1px solid rgba(245, 244, 240, 0.1); color: rgba(245, 244, 240, 0.62); }
 .footer__grid { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; }
 .footer__grid nav { display: flex; flex-wrap: wrap; gap: 8px 22px; }
 @media (max-width: 860px) { .footer__top { grid-template-columns: 1fr 1fr; } .footer__top > :first-child { grid-column: 1 / -1; } }
