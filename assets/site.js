@@ -125,6 +125,17 @@
     }
   }
 
+  // ---------- Программы: фото следует за курсором ----------
+  if (window.matchMedia("(hover: hover)").matches) {
+    $all(".prog-row").forEach(function (row) {
+      row.addEventListener("mousemove", function (e) {
+        var r = row.getBoundingClientRect();
+        row.style.setProperty("--mx", (e.clientX - r.left + 130) + "px");
+        row.style.setProperty("--my", (e.clientY - r.top) + "px");
+      });
+    });
+  }
+
   // ---------- «Скоро в App Store» ----------
   var toast;
   function showToast(text) {
