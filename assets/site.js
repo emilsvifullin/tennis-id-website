@@ -103,9 +103,22 @@
     }
     els.forEach(function (el) { revealIO.observe(el); });
   }
-  observeReveal($all(".reveal, .fade, .line-reveal, .img-reveal"));
+  // Первый экран появляется сразу, не дожидаясь прокрутки (иначе нижняя строка героя на невысоких экранах не видна)
   var heroEl = $(".hero");
-  if (heroEl) requestAnimationFrame(function () { heroEl.classList.add("is-ready"); });
+  var heroEls = heroEl ? $all(".reveal, .line-reveal", heroEl) : [];
+  observeReveal($all(".reveal, .fade, .line-reveal, .img-reveal").filter(function (el) { return heroEls.indexOf(el) < 0; }));
+  if (heroEl) requestAnimationFrame(function () {
+    heroEl.classList.add("is-ready");
+    heroEls.forEach(function (el) { el.classList.add("is-in"); });
+  });
+
+  // Кнопка «Пробное занятие» в шапке не нужна, когда форма записи уже на экране
+  var trialSection = $("#trial");
+  if (nav && trialSection && "IntersectionObserver" in window) {
+    new IntersectionObserver(function (entries) {
+      nav.classList.toggle("is-at-trial", entries[0].isIntersecting);
+    }, { rootMargin: "-30% 0px -30% 0px" }).observe(trialSection);
+  }
 
   // ---------- Сезон: строки переключают экран телефона (клик и прокрутка) ----------
   var season = $("[data-season]");
@@ -297,6 +310,7 @@
     consent: "Чтобы отправить заявку, нужно согласие на обработку персональных данных.",
     tooMany: "Слишком много заявок с этого устройства. Попробуйте через час или позвоните " + phoneText + ".",
     network: "Проверьте подключение к интернету.",
+    timeout: "Сервер не ответил. Попробуйте ещё раз или позвоните " + phoneText + ".",
     unknown: "Не получилось отправить заявку. Попробуйте ещё раз или позвоните " + phoneText + "."
   };
   function validateField(key) {
@@ -402,10 +416,10 @@
       else if (/invalid_age/.test(m)) { setError("age", MSG.ageBad); focusField(child ? "age" : "for"); }
       else if (/consent_required/.test(m)) { setError("consent", MSG.consent); focusField("consent"); }
       else showAlert(MSG.unknown);
-    }).catch(function () {
+    }).catch(function (err) {
       clearTimeout(timer);
       setSending(false);
-      showAlert(MSG.network);
+      showAlert(err && err.name === "AbortError" && navigator.onLine !== false ? MSG.timeout : MSG.network);
     });
   });
 })();

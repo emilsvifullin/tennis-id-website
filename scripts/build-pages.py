@@ -75,19 +75,22 @@ def foot(base="../", current=None):
         <div class="footer__col">
           <span class="mono">Приложение</span>
           <a href="{base}#app">О приложении</a>
+          <a href="#" data-soon>App Store — скоро</a>
           {a("support/", "Поддержка", "support")}
           {a("delete-account/", "Удаление аккаунта", "delete")}
         </div>
         <div class="footer__col">
           <span class="mono">Школа</span>
           <a href="{base}#school">Программы</a>
+          <a href="{base}#coaches">Тренеры</a>
           <a href="{base}#prices">Цены</a>
-          <a href="{base}#trial">Пробное занятие</a>
+          <a href="{base}#bases">Площадки</a>
         </div>
         <div class="footer__col">
           <span class="mono">Контакты</span>
           <a class="nowrap" href="tel:+79099438888">+7 (909) 943-88-88</a>
-          <a href="mailto:tennisid@yandex.ru">tennisid@yandex.ru</a>
+          <a href="https://t.me/tennis_matchpoint" target="_blank" rel="noopener">Telegram</a>
+          <a href="mailto:tennis@tennismp.ru">tennis@tennismp.ru</a>
         </div>
       </div>
       <div class="footer__bottom mono">

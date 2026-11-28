@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Фото для сайта: тёплая «грунтовая» цветокоррекция, размытие скорости, AVIF + WebP.
 
-Запуск: python3 scripts/process-photos.py <папка с исходниками со старого сайта> [папка с референсами: hero.png, clay.webp]
+Запуск: python3 scripts/process-photos.py <папка с исходниками со старого сайта> [папка с референсами: hero.png, clay.webp, trial.webp]
 Исходники — файлы с shkola-tennisa-mp.ru/images/… (имя = путь с «_» вместо «/»).
 Результат — assets/photos/*.avif|webp. Палитра: #161316 → #453027 → #FF6D29 → белый.
 """
@@ -110,6 +110,11 @@ if REFS:
     for w in (560, 1025):
         r = clay if clay.width == w else clay.resize((w, round(clay.height * w / clay.width)), Image.LANCZOS)
         r.save(OUT / f"clay-{w}.webp", "WEBP", quality=80, method=6); r.save(OUT / f"clay-{w}.avif", "AVIF", quality=58)
+    trial = Image.open(REFS / "trial.webp").convert("RGB")    # игрок на грунте сверху, блок записи
+    trial = trial.crop((0, 0, trial.width, round(trial.height * 0.88)))  # без водяного знака внизу
+    for w in (560, 1080):
+        r = trial if trial.width == w else trial.resize((w, round(trial.height * w / trial.width)), Image.LANCZOS)
+        r.save(OUT / f"trial-{w}.webp", "WEBP", quality=78, method=6); r.save(OUT / f"trial-{w}.avif", "AVIF", quality=56)
 
 # Программы: реальные фото школы в тёплой гамме, лёгкое движение по краям
 progs = {
