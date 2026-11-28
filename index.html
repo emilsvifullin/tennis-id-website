@@ -22,7 +22,7 @@
   <link rel="preload" href="assets/fonts/intertight-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" as="image" type="image/avif" media="(max-width: 760px)" imagesrcset="assets/photos/hero-tall-480.avif 480w, assets/photos/hero-tall-735.avif 735w" imagesizes="100vw" fetchpriority="high">
   <link rel="preload" as="image" type="image/avif" media="(min-width: 761px)" imagesrcset="assets/photos/hero-wide-1280.avif 1280w, assets/photos/hero-wide-1920.avif 1920w" imagesizes="100vw" fetchpriority="high">
-  <link rel="stylesheet" href="assets/site.css?v=3b1966d3">
+  <link rel="stylesheet" href="assets/site.css?v=708bf3a2">
   <script>document.documentElement.classList.add("js")</script>
   <script type="application/ld+json">
   {
@@ -78,22 +78,24 @@
           <img src="assets/photos/hero-wide-1920.webp" alt="" width="1920" height="1079" fetchpriority="high">
         </picture>
       </div>
-      <div class="wrap">
-        <div class="hero__content">
-          <h1 id="hero-title" class="display"><span class="line-reveal" style="display:block">Каждый удар</span> <span class="line-reveal clay" style="display:block;--d:.12s">на&nbsp;счету.</span></h1>
-          <p class="hero__sub reveal" style="--d:.3s">Теннисная школа для&nbsp;детей и&nbsp;взрослых и&nbsp;приложение, в&nbsp;котором всегда под&nbsp;рукой расписание, абонемент и&nbsp;связь с&nbsp;тренером.</p>
-          <div class="hero__cta reveal" style="--d:.4s">
-            <a class="btn btn--chalk" href="#trial">Записаться на&nbsp;пробное <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
-            <a class="btn btn--line" href="#app">Узнать о&nbsp;Tennis&nbsp;ID</a>
+      <div class="wrap hero__wrap">
+        <h1 id="hero-title" class="hero__words"><span class="sr-only">Tennis&nbsp;ID&nbsp;— теннисная школа и&nbsp;приложение в&nbsp;Москве. </span><span class="w reveal"><b>Техника.</b><small>Тренеры с&nbsp;турнирным прошлым</small></span> <span class="w w--accent reveal" style="--d:.1s"><b>Ритм.</b><small>1–2&nbsp;тренировки в&nbsp;неделю в&nbsp;группе</small></span> <span class="w reveal" style="--d:.2s"><b>Игра.</b><small>Расписание и&nbsp;абонемент&nbsp;— в&nbsp;Tennis&nbsp;ID</small></span></h1>
+        <div class="hero__bottom">
+          <a class="hero-card reveal" href="#trial" style="--d:.35s">
+            <span class="mono">Пробное занятие</span>
+            <b data-price="trial.amount">3&nbsp;000&nbsp;₽</b>
+            <small>Тренер оценит уровень и&nbsp;подберёт группу</small>
+          </a>
+          <p class="hero__sub reveal" style="--d:.4s">Теннисная школа для&nbsp;детей с&nbsp;5–6&nbsp;лет и&nbsp;взрослых в&nbsp;Москве&nbsp;— и&nbsp;приложение, в&nbsp;котором всегда под&nbsp;рукой расписание и&nbsp;абонемент.</p>
+          <div class="hero__cta reveal" style="--d:.45s">
+            <a class="hero__go" href="#trial">Записаться на&nbsp;пробное <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
+            <a class="hero__more" href="#app">Узнать о&nbsp;Tennis&nbsp;ID</a>
           </div>
-        </div>
-        <div class="hero__foot mono reveal" style="--d:.5s">
-          <span>01&nbsp;— Школа и&nbsp;приложение</span>
-          <span>Москва · дети с&nbsp;5–6&nbsp;лет и&nbsp;взрослые</span>
-          <a href="#about">Листайте <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></a>
         </div>
       </div>
     </section>
+
+    <div class="marquee" aria-hidden="true"><div class="marquee__track"><span>Tennis&nbsp;ID</span><span>Теннисная школа</span><span>Москва</span><span>Дети с&nbsp;5–6&nbsp;лет</span><span>Взрослые с&nbsp;нуля</span><span>Группы по&nbsp;уровню</span><span>Приложение для&nbsp;учеников</span><span>Tennis&nbsp;ID</span><span>Теннисная школа</span><span>Москва</span><span>Дети с&nbsp;5–6&nbsp;лет</span><span>Взрослые с&nbsp;нуля</span><span>Группы по&nbsp;уровню</span><span>Приложение для&nbsp;учеников</span></div></div>
 
     <!-- 02 Манифест -->
     <section class="section t-chalk" id="about" aria-labelledby="about-title">
@@ -237,28 +239,48 @@
         </div>
         <div class="coaches">
           <article class="coach reveal">
-            <div class="coach__photo"><picture><source type="image/avif" srcset="assets/photos/coach-makukhina-480.avif"><img src="assets/photos/coach-makukhina-480.webp" alt="Елена Макухина на корте" width="480" height="600" loading="lazy" decoding="async"></picture></div>
-            <span class="role mono">Главный тренер</span>
-            <h3>Елена Макухина</h3>
-            <ul><li>Генеральный директор школы</li><li>36&nbsp;лет в&nbsp;теннисе, 26&nbsp;лет тренерского стажа</li><li>Высшая категория, КМС; ЦСКА и&nbsp;«Спартак»</li></ul>
+            <div class="coach__card">
+              <picture><source type="image/avif" srcset="assets/photos/coach-makukhina-480.avif"><img src="assets/photos/coach-makukhina-480.webp" alt="Елена Макухина на корте" width="480" height="600" loading="lazy" decoding="async"></picture>
+              <span class="role mono role--main">Главный тренер</span>
+              <div class="coach__bottom">
+                <div class="coach__stats"><div><b>36</b><span>лет в&nbsp;теннисе</span></div><div><b>26</b><span>лет тренерского стажа</span></div></div>
+                <h3>Елена Макухина</h3>
+              </div>
+            </div>
+            <ul><li>Генеральный директор школы</li><li>Высшая категория, КМС</li><li>Играла за&nbsp;ЦСКА и&nbsp;«Спартак»</li></ul>
           </article>
           <article class="coach reveal" style="--d:.06s">
-            <div class="coach__photo"><picture><source type="image/avif" srcset="assets/photos/coach-kozyrskaya-480.avif"><img src="assets/photos/coach-kozyrskaya-480.webp" alt="Станислава Козырская у сетки" width="480" height="600" loading="lazy" decoding="async"></picture></div>
-            <span class="role mono">Тренер</span>
-            <h3>Станислава Козырская</h3>
-            <ul><li>КМС, сборная Молдовы в&nbsp;Fed&nbsp;Cup 2006</li><li>Выступала за&nbsp;University&nbsp;of&nbsp;Arkansas (США)</li><li>Говорит по-английски и&nbsp;по-польски</li></ul>
+            <div class="coach__card">
+              <picture><source type="image/avif" srcset="assets/photos/coach-kozyrskaya-480.avif"><img src="assets/photos/coach-kozyrskaya-480.webp" alt="Станислава Козырская у сетки" width="480" height="600" loading="lazy" decoding="async"></picture>
+              <span class="role mono">Тренер</span>
+              <div class="coach__bottom">
+                <div class="coach__stats"><div><b>КМС</b><span>кандидат в&nbsp;мастера спорта</span></div><div><b>2006</b><span>Fed&nbsp;Cup за&nbsp;сборную Молдовы</span></div></div>
+                <h3>Станислава Козырская</h3>
+              </div>
+            </div>
+            <ul><li>Выступала за&nbsp;University&nbsp;of&nbsp;Arkansas (США)</li><li>Говорит по-английски и&nbsp;по-польски</li></ul>
           </article>
           <article class="coach reveal" style="--d:.12s">
-            <div class="coach__photo"><picture><source type="image/avif" srcset="assets/photos/coach-tsomartov-480.avif"><img src="assets/photos/coach-tsomartov-480.webp" alt="Казбек Цомартов на корте" width="480" height="600" loading="lazy" decoding="async"></picture></div>
-            <span class="role mono">Тренер</span>
-            <h3>Казбек Цомартов</h3>
-            <ul><li>44&nbsp;года в&nbsp;теннисе, 28&nbsp;лет тренерского стажа</li><li>Высшая категория «А»</li><li>Помощник капитана сборной Молдовы в&nbsp;Кубке&nbsp;Дэвиса</li></ul>
+            <div class="coach__card">
+              <picture><source type="image/avif" srcset="assets/photos/coach-tsomartov-480.avif"><img src="assets/photos/coach-tsomartov-480.webp" alt="Казбек Цомартов на корте" width="480" height="600" loading="lazy" decoding="async"></picture>
+              <span class="role mono">Тренер</span>
+              <div class="coach__bottom">
+                <div class="coach__stats"><div><b>44</b><span>года в&nbsp;теннисе</span></div><div><b>28</b><span>лет тренерского стажа</span></div></div>
+                <h3>Казбек Цомартов</h3>
+              </div>
+            </div>
+            <ul><li>Высшая категория «А»</li><li>Помощник капитана сборной Молдовы в&nbsp;Кубке&nbsp;Дэвиса</li></ul>
           </article>
           <article class="coach reveal" style="--d:.18s">
-            <div class="coach__photo"><picture><source type="image/avif" srcset="assets/photos/coach-dulin-480.avif"><img src="assets/photos/coach-dulin-480.webp" alt="Сергей Дулин с ракеткой" width="480" height="600" loading="lazy" decoding="async"></picture></div>
-            <span class="role mono">Тренер</span>
-            <h3>Сергей Дулин</h3>
-            <ul><li>Мастер спорта, тренирует с&nbsp;2010&nbsp;года</li><li>Лучший рейтинг ITF&nbsp;— 287</li><li>Призёр турниров USTA, ITF и&nbsp;РТТ</li></ul>
+            <div class="coach__card">
+              <picture><source type="image/avif" srcset="assets/photos/coach-dulin-480.avif"><img src="assets/photos/coach-dulin-480.webp" alt="Сергей Дулин с ракеткой" width="480" height="600" loading="lazy" decoding="async"></picture>
+              <span class="role mono">Тренер</span>
+              <div class="coach__bottom">
+                <div class="coach__stats"><div><b>МС</b><span>мастер спорта</span></div><div><b>287</b><span>лучший рейтинг ITF</span></div></div>
+                <h3>Сергей Дулин</h3>
+              </div>
+            </div>
+            <ul><li>Тренирует с&nbsp;2010&nbsp;года</li><li>Призёр турниров USTA, ITF и&nbsp;РТТ</li></ul>
           </article>
         </div>
       </div>
