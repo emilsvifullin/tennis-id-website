@@ -267,7 +267,7 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 .prow__price small { font-size: 0.5em; color: var(--fg-3); font-weight: 400; letter-spacing: 0; }
 .prow--accent .prow__price { color: var(--clay-text); }
 .price-notes { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 22px; color: var(--fg-2); font-size: 15px; }
-.price-notes span::before { content: "— "; color: var(--clay-text); }
+.price-notes > span::before { content: "— "; color: var(--clay-text); }
 @media (max-width: 960px) { .prices { grid-template-columns: 1fr; } .price-main { min-height: 0; padding: 26px 22px; } }
 
 /* ---------- Площадки ---------- */
