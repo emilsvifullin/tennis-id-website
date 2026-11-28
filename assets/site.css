@@ -178,7 +178,8 @@ html.menu-open { overflow: hidden; }
   .hero-card .mono { grid-column: 1; }
   .hero-card b { grid-column: 2; grid-row: 1 / span 2; font-size: 30px; }
   .hero-card small { grid-column: 1; }
-  .hero__cta { grid-auto-flow: row; justify-items: stretch; }
+  .hero__cta { grid-auto-flow: row; justify-items: stretch; justify-content: stretch; }
+  .hero__go { width: 100%; }
   .hero__go { justify-content: center; min-height: 54px; padding: 0 24px; border: 0; border-radius: 999px; background: var(--chalk); color: var(--black); font-size: 17px; }
   .hero__go:hover { color: var(--black); background: #fff; }
   .hero__more { text-align: center; }
