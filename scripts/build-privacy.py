@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Вставляет политику конфиденциальности из Markdown в privacy/index.html.
 
-Запуск: python3 scripts/build-privacy.py путь/к/PrivacyPolicy.md [название оператора]
+Запуск: python3 scripts/build-privacy.py путь/к/PrivacyPolicy.md ["название клуба" "ИНН"]
 
 Без второго аргумента {{OPERATOR}} заменяется заметной пометкой «[название клуба и ИНН]».
 Раздел из privacy/site-requests.md добавляется перед «Изменениями».
@@ -22,7 +22,9 @@ def inline(text: str, operator: str) -> str:
     text = html.escape(text, quote=False)
     text = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", text)
     text = text.replace(EMAIL, f'<a href="mailto:{EMAIL}">{EMAIL}</a>')
-    return text.replace("{{OPERATOR}}", operator)
+    text = text.replace("{{OPERATOR}}", operator)
+    text = text.replace("{{OPERATOR_NAME}}", NAME or '<mark class="todo">[название клуба]</mark>')
+    return text.replace("{{OPERATOR_INN}}", INN or '<mark class="todo">[ИНН]</mark>')
 
 
 def convert(md: str, operator: str) -> str:
@@ -57,7 +59,11 @@ def convert(md: str, operator: str) -> str:
     return "\n".join("      " + x for x in out)
 
 
+NAME = INN = None
+
+
 def main():
+    global NAME, INN
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     md = Path(sys.argv[1]).read_text(encoding="utf-8")
@@ -66,6 +72,8 @@ def main():
     if extra.exists():
         add = extra.read_text(encoding="utf-8").strip() + "\n\n"
         md = md.replace("## Изменения", add + "## Изменения") if "## Изменения" in md else md + "\n\n" + add
+    if len(sys.argv) > 3:
+        NAME, INN = html.escape(sys.argv[2], quote=False), html.escape(sys.argv[3], quote=False)
     if len(sys.argv) > 2:
         operator = html.escape(sys.argv[2], quote=False)
     else:
