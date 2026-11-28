@@ -214,7 +214,7 @@ html.menu-open { overflow: hidden; }
 .ui--today { left: 0; bottom: 0; width: 52%; }
 .ui--next { right: -2%; top: 0; width: 24%; }
 .pill-note { position: absolute; left: 8%; top: 14%; display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 10px; border-radius: 999px; background: rgba(20, 20, 20, 0.62); border: 1px solid rgba(255, 255, 255, 0.14); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); font-size: 14px; color: var(--chalk); white-space: nowrap; }
-.pill-note i { width: 28px; height: 28px; border-radius: 50%; background: var(--clay); display: grid; place-items: center; font: normal 500 12px/1 var(--mono); color: var(--black); }
+.pill-note i { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--clay); display: grid; place-items: center; font: normal 600 13px/1 var(--sans); letter-spacing: 0; white-space: nowrap; color: var(--black); }
 .float-y { animation: floaty 9s ease-in-out infinite; }
 .float-y--2 { animation-delay: -4.5s; }
 @keyframes floaty { 0%, 100% { translate: 0 0; } 50% { translate: 0 -10px; } }
