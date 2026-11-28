@@ -395,7 +395,7 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 8
 .faq details[open] .plus { transform: rotate(45deg); background: var(--clay); color: var(--black); border-color: transparent; }
 .faq .answer { padding: 0 64px 26px 0; color: var(--fg-2); display: grid; gap: 10px; font-size: 16.5px; }
 .faq .answer b { color: var(--fg); font-weight: 500; }
-.faq .answer a { color: var(--fg); text-underline-offset: 3px; }
+.faq .answer a, .faq-wrap .lead a { color: var(--fg); text-underline-offset: 3px; text-decoration-color: var(--clay); }
 @media (max-width: 860px) { .faq-wrap { grid-template-columns: 1fr; } .faq-wrap .head { position: static; } .faq .answer { padding-right: 0; } }
 
 /* ---------- Подвал ---------- */

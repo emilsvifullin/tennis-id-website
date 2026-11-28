@@ -70,7 +70,7 @@ def foot(base="../", current=None):
       <div class="footer__top">
         <div class="footer__col">
           <a class="brand" href="{base}" aria-label="Tennis ID — на главную"><b>Tennis ID<i>.</i></b></a>
-          <p class="footer__lead" style="margin-top:14px">Теннисная школа и приложение для тех, кто играет всерьёз.</p>
+          <p class="footer__lead" style="margin-top:14px">Теннисная школа и приложение — для детей и взрослых, с нуля и с опытом.</p>
         </div>
         <div class="footer__col">
           <span class="mono">Приложение</span>
