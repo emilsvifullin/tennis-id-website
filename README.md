@@ -32,11 +32,13 @@
   python3 scripts/build-pages.py
   python3 scripts/build-privacy.py "../Tennis ID/ios/TennisID/Resources/PrivacyPolicy.md" "ИП Иванов Иван Иванович" "000000000000"
   python3 scripts/typograph.py
+  python3 scripts/bump-assets.py
   ```
 
   Без второго и третьего аргументов вместо оператора стоят заметные пометки «[название клуба]» и «[ИНН]». Раздел о заявках с сайта лежит в `privacy/site-requests.md`.
 - **Фото** — `scripts/process-photos.py <папка с исходниками> [папка с референсами: hero.png, clay.webp, trial.webp]`: кадрирование, цветокоррекция, AVIF + WebP в `assets/photos/`. Куски интерфейса — в `assets/ui/` (вырезаны из `design/app-store/`).
 - **Неразрывные пробелы** — `scripts/typograph.py` после любых правок текстов в HTML.
+- **Версии стилей и скриптов** — `scripts/bump-assets.py` после правок `site.css`, `site.js` или `config.js`: проставит `?v=…`, и браузеры не покажут старую версию из кеша.
 
 ## Форма записи на пробное
 
