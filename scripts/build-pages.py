@@ -9,13 +9,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SITE = "https://emilsvifullin.github.io/tennis-id-site/"
 
-SECTIONS = [("programs", "Программы"), ("app", "Приложение"), ("coaches", "Тренеры"), ("prices", "Цены"),
-            ("bases", "Площадки"), ("faq", "Вопросы"), ("contacts", "Контакты")]
+SECTIONS = [("app", "Приложение"), ("school", "Школа"), ("coaches", "Тренеры"), ("prices", "Цены"), ("faq", "Вопросы")]
+ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>'
 
 
 def head(title, desc, path, base="../", robots=None, extra_head=""):
-    links = "\n".join(f'          <a href="{base}#{k}">{v}</a>' for k, v in SECTIONS)
-    mlinks = "\n".join(f'        <a href="{base}#{k}">{v}</a>' for k, v in SECTIONS)
+    links = "\n".join(f'        <a href="{base}#{k}">{v}</a>' for k, v in SECTIONS)
+    mlinks = "\n".join(f'      <a href="{base}#{k}">{v}</a>' for k, v in SECTIONS + [("trial", "Записаться")])
     canon = f'  <link rel="canonical" href="{SITE}{path}">\n' if path is not None else ""
     rob = f'  <meta name="robots" content="{robots}">\n' if robots else ""
     return f'''<!doctype html>
@@ -25,9 +25,9 @@ def head(title, desc, path, base="../", robots=None, extra_head=""):
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 {extra_head}  <title>{title}</title>
   <meta name="description" content="{desc}">
-{canon}{rob}  <meta name="theme-color" content="#161316">
+{canon}{rob}  <meta name="theme-color" content="#080808">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Tennis ID · школа тенниса Match Point">
+  <meta property="og:site_name" content="Tennis ID">
   <meta property="og:title" content="{title}">
   <meta property="og:description" content="{desc}">
   <meta property="og:image" content="{SITE}assets/og.jpg">
@@ -41,25 +41,20 @@ def head(title, desc, path, base="../", robots=None, extra_head=""):
 <body>
   <a class="skip" href="#main">Перейти к содержимому</a>
 
-  <header class="nav" id="nav">
-    <div class="wrap">
-      <div class="nav__bar">
-        <a class="brand" href="{base}" aria-label="Match Point и Tennis ID — на главную">
-          <span class="brand__mark" aria-hidden="true"></span>
-          <span class="brand__text"><b>Match Point</b><span>× Tennis ID</span></span>
-        </a>
-        <nav class="nav__links" aria-label="Разделы">
+  <header class="nav is-scrolled" id="nav">
+    <div class="wrap nav__bar">
+      <a class="brand" href="{base}" aria-label="Tennis ID — на главную"><b>Tennis ID<i>.</i></b></a>
+      <nav class="nav__links" aria-label="Разделы">
 {links}
-        </nav>
-        <div class="nav__right">
-          <a class="btn btn--white btn--sm" href="{base}#trial">Записаться</a>
-          <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu" aria-label="Открыть меню"><span></span></button>
-        </div>
-      </div>
-      <nav class="menu" id="menu" aria-label="Разделы сайта" hidden>
-{mlinks}
       </nav>
+      <div class="nav__right">
+        <a class="btn btn--chalk btn--sm" href="{base}#trial">Пробное занятие</a>
+        <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu" aria-label="Открыть меню"><span></span></button>
+      </div>
     </div>
+    <nav class="menu" id="menu" aria-label="Разделы сайта" hidden>
+{mlinks}
+    </nav>
   </header>
 
 '''
@@ -71,14 +66,34 @@ def foot(base="../", current=None):
         return f'<a href="{base}{href}"{cur}>{text}</a>'
     return f'''
   <footer class="footer">
-    <div class="wrap footer__grid">
-      <a class="brand" href="{base}"><span class="brand__mark" aria-hidden="true"></span><span class="brand__text"><b>Match Point</b><span>× Tennis ID</span></span></a>
-      <nav aria-label="Документы">
-        {a("support/", "Поддержка приложения", "support")}
+    <div class="wrap">
+      <div class="footer__top">
+        <div class="footer__col">
+          <a class="brand" href="{base}" aria-label="Tennis ID — на главную"><b>Tennis ID<i>.</i></b></a>
+          <p class="footer__lead" style="margin-top:14px">Теннисная школа и приложение для тех, кто играет всерьёз.</p>
+        </div>
+        <div class="footer__col">
+          <span class="mono">Приложение</span>
+          <a href="{base}#app">О приложении</a>
+          {a("support/", "Поддержка", "support")}
+          {a("delete-account/", "Удаление аккаунта", "delete")}
+        </div>
+        <div class="footer__col">
+          <span class="mono">Школа</span>
+          <a href="{base}#school">Программы</a>
+          <a href="{base}#prices">Цены</a>
+          <a href="{base}#trial">Пробное занятие</a>
+        </div>
+        <div class="footer__col">
+          <span class="mono">Контакты</span>
+          <a class="nowrap" href="tel:+79099438888">+7 (909) 943-88-88</a>
+          <a href="mailto:tennisid@yandex.ru">tennisid@yandex.ru</a>
+        </div>
+      </div>
+      <div class="footer__bottom mono">
+        <span>© 2026 Tennis ID</span>
         {a("privacy/", "Политика конфиденциальности", "privacy")}
-        {a("delete-account/", "Удаление аккаунта", "delete")}
-      </nav>
-      <span class="mono">© 2026 Tennis ID</span>
+      </div>
     </div>
   </footer>
 
@@ -136,7 +151,7 @@ def support():
         <div class="addr">tennisid@yandex.ru</div>
         <div class="hint">Укажите почту аккаунта и опишите, что случилось. Скриншот поможет разобраться быстрее.</div>
       </div>
-      <a class="btn btn--white" href="mailto:tennisid@yandex.ru?subject=Tennis%20ID%3A%20%D0%B2%D0%BE%D0%BF%D1%80%D0%BE%D1%81">{MAIL_SVG}Написать</a>
+      <a class="btn" href="mailto:tennisid@yandex.ru?subject=Tennis%20ID%3A%20%D0%B2%D0%BE%D0%BF%D1%80%D0%BE%D1%81">{MAIL_SVG}Написать</a>
     </div>
 
     <section class="block" aria-labelledby="faq-title">
@@ -148,7 +163,7 @@ def support():
     <section class="block info-grid" aria-label="Ещё по теме">
       <div class="info reveal">
         <h3>Вопросы о тренировках</h3>
-        <p>Расписание групп, площадки и пробное занятие — к администратору школы: <a class="nowrap" href="tel:+79099438888">+7 (909) 943-88-88</a> или <a href="https://t.me/tennis_matchpoint" target="_blank" rel="noopener">Telegram</a>.</p>
+        <p>Расписание групп, площадки и пробное занятие — к администратору: <a class="nowrap" href="tel:+79099438888">+7 (909) 943-88-88</a> или <a href="https://t.me/tennis_matchpoint" target="_blank" rel="noopener">Telegram</a>.</p>
       </div>
       <div class="info reveal">
         <h3>Ваши данные и аккаунт</h3>
@@ -184,7 +199,7 @@ def delete_account():
           <div class="addr">tennisid@yandex.ru</div>
           <div class="hint">Тема — «Удаление аккаунта». Мы удалим аккаунт и сообщим об этом в ответном письме.</div>
         </div>
-        <a class="btn btn--white" href="mailto:tennisid@yandex.ru?subject=%D0%A3%D0%B4%D0%B0%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%B0%D0%BA%D0%BA%D0%B0%D1%83%D0%BD%D1%82%D0%B0">{MAIL_SVG}Написать письмо</a>
+        <a class="btn" href="mailto:tennisid@yandex.ru?subject=%D0%A3%D0%B4%D0%B0%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%B0%D0%BA%D0%BA%D0%B0%D1%83%D0%BD%D1%82%D0%B0">{MAIL_SVG}Написать письмо</a>
       </div>
     </section>
 
@@ -220,7 +235,7 @@ def privacy():
     </article>
   </main>
 '''
-    return (head("Политика конфиденциальности — Tennis ID", "Политика конфиденциальности приложения Tennis ID и сайта школы тенниса Match Point: какие данные собираются, зачем и как ими управлять.", "privacy/")
+    return (head("Политика конфиденциальности — Tennis ID", "Политика конфиденциальности приложения и сайта Tennis ID: какие данные собираются, зачем и как ими управлять.", "privacy/")
             + body + foot(current="privacy"))
 
 
@@ -234,13 +249,13 @@ def not_found():
       <h1>Такой страницы нет</h1>
       <p>Возможно, ссылка устарела или в адресе опечатка.</p>
       <div class="btns">
-        <a class="btn btn--white" href="./">На главную</a>
-        <a class="btn btn--glass" href="./#trial">Записаться на пробное</a>
+        <a class="btn btn--chalk" href="./">На главную</a>
+        <a class="btn btn--line" href="./#trial">Записаться на пробное</a>
       </div>
     </div>
   </main>
 '''
-    return (head("Страница не найдена — Tennis ID", "Страница не найдена. Вернитесь на главную школы тенниса Match Point.", None, base="", robots="noindex", extra_head=base_script)
+    return (head("Страница не найдена — Tennis ID", "Страница не найдена. Вернитесь на главную Tennis ID.", None, base="", robots="noindex", extra_head=base_script)
             + body + foot(base=""))
 
 

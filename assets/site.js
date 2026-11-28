@@ -99,36 +99,30 @@
     }
     els.forEach(function (el) { revealIO.observe(el); });
   }
-  observeReveal($all(".reveal"));
+  observeReveal($all(".reveal, .line-reveal, .img-reveal"));
+  var heroEl = $(".hero");
+  if (heroEl) requestAnimationFrame(function () { heroEl.classList.add("is-ready"); });
 
-  // ---------- Приложение: карточки переключают экран, сами листаются, пока блок на экране ----------
-  var app = $("[data-app]");
-  if (app) {
-    var feats = $all(".feat", app);
-    var screens = $all(".phone__screen > img", app);
-    var notif = $(".notif", app);
-    var current = 0, timer = null, userTouched = false;
-    var show = function (i) {
-      current = i;
-      var f = feats[i], key = f.getAttribute("data-screen");
-      feats.forEach(function (b, j) { b.classList.toggle("is-active", j === i); b.setAttribute("aria-pressed", j === i ? "true" : "false"); });
+  // ---------- Сезон: строки переключают экран телефона (клик и прокрутка) ----------
+  var season = $("[data-season]");
+  if (season) {
+    var rows = $all(".srow", season);
+    var screens = $all(".phone__screen > img", season);
+    var notif = $(".notif", season);
+    var show = function (row) {
+      var key = row.getAttribute("data-screen");
+      rows.forEach(function (r) { var on = r === row; r.classList.toggle("is-active", on); r.setAttribute("aria-pressed", on ? "true" : "false"); });
       screens.forEach(function (img) { img.classList.toggle("is-active", img.getAttribute("data-key") === key); });
-      if (notif) notif.classList.toggle("is-on", f.hasAttribute("data-notif"));
+      if (notif) notif.classList.toggle("is-on", row.hasAttribute("data-notif"));
     };
-    feats.forEach(function (f, i) {
-      f.addEventListener("click", function () { userTouched = true; stop(); show(i); });
-    });
-    var stop = function () { if (timer) { clearInterval(timer); timer = null; } };
-    var start = function () {
-      if (reduceMotion || userTouched || timer) return;
-      timer = setInterval(function () { show((current + 1) % feats.length); }, 3200);
-    };
+    rows.forEach(function (r) { r.addEventListener("click", function () { show(r); }); });
     if ("IntersectionObserver" in window) {
-      new IntersectionObserver(function (entries) {
-        entries.forEach(function (e) { if (e.isIntersecting) start(); else stop(); });
-      }, { threshold: 0.35 }).observe(app);
+      var rowIO = new IntersectionObserver(function (entries) {
+        if (window.innerWidth <= 960) return;
+        entries.forEach(function (e) { if (e.isIntersecting) show(e.target); });
+      }, { rootMargin: "-48% 0px -48% 0px" });
+      rows.forEach(function (r) { rowIO.observe(r); });
     }
-    app.addEventListener("focusin", function () { userTouched = true; stop(); });
   }
 
   // ---------- «Скоро в App Store» ----------
