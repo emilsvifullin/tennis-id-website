@@ -30,7 +30,7 @@
 
   ```bash
   python3 scripts/build-pages.py
-  python3 scripts/build-privacy.py "../Tennis ID/ios/TennisID/Resources/PrivacyPolicy.md" "ИП Иванов Иван Иванович" "000000000000"
+  python3 scripts/build-privacy.py "../Tennis ID App/ios/TennisID/Resources/PrivacyPolicy.md" "ИП Иванов Иван Иванович" "000000000000"
   python3 scripts/typograph.py
   python3 scripts/bump-assets.py
   ```
