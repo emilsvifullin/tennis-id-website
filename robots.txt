@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://emilsvifullin.github.io/tennis-id-site/sitemap.xml
+Sitemap: https://emilsvifullin.github.io/tennis-id-website/sitemap.xml

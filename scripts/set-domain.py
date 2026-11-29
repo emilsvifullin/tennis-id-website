@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OLD = "https://emilsvifullin.github.io/tennis-id-site/"
+OLD = "https://emilsvifullin.github.io/tennis-id-website/"
 domain = sys.argv[1].strip().removeprefix("https://").removeprefix("http://").strip("/")
 NEW = f"https://{domain}/"
 files = [p for p in ROOT.rglob("*") if p.suffix in {".html", ".xml", ".txt", ".py"} and ".git" not in p.parts and p.name != "set-domain.py"]

@@ -7,7 +7,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SITE = "https://emilsvifullin.github.io/tennis-id-site/"
+SITE = "https://emilsvifullin.github.io/tennis-id-website/"
 
 SECTIONS = [("app", "Приложение"), ("school", "Школа"), ("coaches", "Тренеры"), ("prices", "Цены"), ("faq", "Вопросы")]
 ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>'
@@ -244,7 +244,7 @@ def privacy():
 
 def not_found():
     # 404 отдаётся по любому адресу, поэтому базовый путь вычисляем на лету
-    base_script = ('  <script>(function(){var p=location.pathname,b=p.indexOf("/tennis-id-site/")===0?"/tennis-id-site/":"/";'
+    base_script = ('  <script>(function(){var p=location.pathname,b=p.indexOf("/tennis-id-website/")===0?"/tennis-id-website/":"/";'
                    'document.write(\'<base href="\'+b+\'">\')})()</script>\n')
     body = '''  <main id="main" class="nf">
     <div>
