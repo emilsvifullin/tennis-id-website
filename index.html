@@ -22,7 +22,7 @@
   <link rel="preload" href="assets/fonts/intertight-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" as="image" type="image/avif" media="(max-width: 760px)" imagesrcset="assets/photos/hero-tall-480.avif 480w, assets/photos/hero-tall-735.avif 735w" imagesizes="100vw" fetchpriority="high">
   <link rel="preload" as="image" type="image/avif" media="(min-width: 761px)" imagesrcset="assets/photos/hero-wide-1280.avif 1280w, assets/photos/hero-wide-1920.avif 1920w" imagesizes="100vw" fetchpriority="high">
-  <link rel="stylesheet" href="assets/site.css?v=6eebf8aa">
+  <link rel="stylesheet" href="assets/site.css?v=d7d2f280">
   <script>document.documentElement.classList.add("js")</script>
   <script type="application/ld+json">
   {
@@ -131,8 +131,8 @@
         </div>
         <div class="identity__media" aria-hidden="true">
           <div class="portrait img-reveal"><picture><source type="image/avif" srcset="assets/photos/portrait-600.avif"><img src="assets/photos/portrait-600.webp" alt="" width="600" height="478" loading="lazy" decoding="async"></picture></div>
-          <div class="ui ui--next float-y reveal" style="--d:.2s"><picture><source type="image/avif" srcset="assets/ui/next-day-420.avif"><img src="assets/ui/next-day-420.webp" alt="" width="420" height="568" loading="lazy" decoding="async"></picture></div>
-          <div class="ui ui--today float-y float-y--2 reveal" style="--d:.3s"><picture><source type="image/avif" srcset="assets/ui/today-640.avif"><img src="assets/ui/today-640.webp" alt="" width="640" height="420" loading="lazy" decoding="async"></picture></div>
+          <div class="ui ui--days float-y reveal" style="--d:.2s"><picture><source type="image/avif" srcset="assets/ui/days-960.avif"><img src="assets/ui/days-960.webp" alt="" width="960" height="248" loading="lazy" decoding="async"></picture></div>
+          <div class="ui ui--today float-y float-y--2 reveal" style="--d:.3s"><picture><source type="image/avif" srcset="assets/ui/today-960.avif"><img src="assets/ui/today-960.webp" alt="" width="960" height="749" loading="lazy" decoding="async"></picture></div>
           <div class="pill-note reveal" style="--d:.4s"><i>2 ч</i>Скоро тренировка&nbsp;— не&nbsp;опоздайте</div>
         </div>
       </div>
@@ -161,7 +161,7 @@
             </div>
           </div>
           <div class="srows" role="group" aria-label="Что умеет приложение">
-            <button class="srow is-active" type="button" data-screen="schedule" aria-pressed="true"><span class="n">01</span><b>Расписание группы</b><span>Тренировки на&nbsp;неделю вперёд: день, время, корт и&nbsp;маршрут до&nbsp;площадки.</span></button>
+            <button class="srow is-active" type="button" data-screen="schedule" aria-pressed="true"><span class="n">01</span><b>Расписание группы</b><span>Ближайшие тренировки лентой по&nbsp;дням: время, корт и&nbsp;маршрут до&nbsp;площадки.</span></button>
             <button class="srow" type="button" data-screen="schedule" aria-pressed="false"><span class="n">02</span><b>Отмена в&nbsp;пару касаний</b><span>Не&nbsp;получается прийти&nbsp;— отмените запись. Если заранее, занятие сохранится и&nbsp;его можно отработать.</span></button>
             <button class="srow" type="button" data-screen="membership" aria-pressed="false"><span class="n">03</span><b>Абонемент</b><span>Сколько занятий осталось и&nbsp;когда продлевать&nbsp;— видно сразу.</span></button>
             <button class="srow" type="button" data-screen="membership" aria-pressed="false"><span class="n">04</span><b>Оплата переводом</b><span>Реквизиты клуба уже в&nbsp;приложении: переведите по&nbsp;СБП, клуб подтвердит, и&nbsp;абонемент появится сам.</span></button>
@@ -177,7 +177,7 @@
       <div class="wrap progress__grid">
         <div class="progress__photo img-reveal">
           <picture><source type="image/avif" srcset="assets/photos/clay-560.avif 560w, assets/photos/clay-1025.avif 1025w" sizes="(max-width: 960px) 100vw, 50vw"><img src="assets/photos/clay-1025.webp" srcset="assets/photos/clay-560.webp 560w, assets/photos/clay-1025.webp 1025w" sizes="(max-width: 960px) 100vw, 50vw" alt="Теннисистка в движении на грунтовом корте" width="1025" height="1440" loading="lazy" decoding="async"></picture>
-          <div class="ui float-y reveal" style="--d:.3s" aria-hidden="true"><picture><source type="image/avif" srcset="assets/ui/membership-640.avif"><img src="assets/ui/membership-640.webp" alt="" width="640" height="361" loading="lazy" decoding="async"></picture></div>
+          <div class="ui float-y reveal" style="--d:.3s" aria-hidden="true"><picture><source type="image/avif" srcset="assets/ui/membership-960.avif"><img src="assets/ui/membership-960.webp" alt="" width="960" height="526" loading="lazy" decoding="async"></picture></div>
         </div>
         <div class="progress__text">
           <span class="label mono reveal">05&nbsp;— Прогресс</span>
@@ -463,7 +463,7 @@
           <details><summary>Что взять на&nbsp;пробное занятие?<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary><div class="answer"><p>Удобную спортивную одежду, кроссовки для&nbsp;корта и&nbsp;воду. Если своей ракетки нет, её&nbsp;можно взять в&nbsp;аренду за <span data-price="racketPerHour">500&nbsp;₽</span> в&nbsp;час.</p></div></details>
           <details><summary>Никогда не&nbsp;играли&nbsp;— получится?<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary><div class="answer"><p>Да. Тренер начнёт с&nbsp;основ: хватка, стойка, первые удары. После пробного занятия подберём группу вашего уровня.</p></div></details>
           <details><summary>Как оплатить занятия?<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary><div class="answer"><p>Переводом по&nbsp;реквизитам клуба&nbsp;— они есть в&nbsp;приложении Tennis&nbsp;ID&nbsp;— или на&nbsp;месте. После перевода отметьте оплату в&nbsp;приложении: клуб подтвердит её, и&nbsp;абонемент появится сам.</p></div></details>
-          <details><summary>Как отменить тренировку и&nbsp;отработать её?<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary><div class="answer"><p>В&nbsp;приложении: <b>Расписание → тренировка → «Отменить запись»</b>. Если отменить заранее, занятие сохранится в&nbsp;абонементе и&nbsp;его можно отработать. До&nbsp;какого времени это возможно, приложение показывает на&nbsp;карточке тренировки.</p></div></details>
+          <details><summary>Как отменить тренировку и&nbsp;отработать её?<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary><div class="answer"><p>В&nbsp;приложении: <b>Расписание → день тренировки → «Отменить запись»</b>. Если отменить заранее, занятие сохранится в&nbsp;абонементе и&nbsp;его можно отработать. До&nbsp;какого времени это возможно, приложение показывает на&nbsp;карточке тренировки.</p></div></details>
           <details><summary>Как получить приложение?<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary><div class="answer"><p>Tennis&nbsp;ID скоро появится в&nbsp;App&nbsp;Store. После записи в&nbsp;группу скачайте его и&nbsp;создайте аккаунт по&nbsp;почте&nbsp;— клуб добавит вас в&nbsp;группу, и&nbsp;расписание появится в&nbsp;приложении. Вопросы по&nbsp;приложению&nbsp;— в <a href="support/">поддержку Tennis&nbsp;ID</a>.</p></div></details>
         </div>
       </div>
