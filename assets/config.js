@@ -17,7 +17,7 @@ window.TENNIS_CONFIG = {
 
   // short — короткое имя для крупного набора на сайте (если нет, берётся title)
   bases: [
-    { id: "zhivopisnaya", title: "Живописная", address: "ул. Живописная, 21 стр. 5", note: "На базе школы Дмитрия Бузинного" },
+    { id: "zhivopisnaya", title: "Живописная", address: "ул. Живописная, 21 стр. 5", note: "" },
     { id: "katukova", title: "Маршала Катукова", short: "Катукова", address: "ул. Маршала Катукова, 26", note: "" },
     { id: "lodochnaya", title: "Лодочная", address: "ул. Лодочная, 15 стр. 1А", note: "" },
     { id: "krylatskaya", title: "Крылатская", address: "ул. Крылатская, 2 стр. 31", note: "" }
