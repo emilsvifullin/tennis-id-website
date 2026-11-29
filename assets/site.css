@@ -212,13 +212,13 @@ html.menu-open { overflow: hidden; }
 .ui { position: absolute; filter: drop-shadow(0 28px 36px rgba(0, 0, 0, 0.55)); }
 .ui img { width: 100%; height: auto; }
 .ui--today { left: 0; bottom: 0; width: 52%; }
-.ui--days { right: -3%; top: 0; width: 64%; }
+.ui--days { right: 0; top: 0; width: 64%; }
 .pill-note { position: absolute; left: 4%; top: 31%; display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 10px; border-radius: 999px; background: rgba(20, 20, 20, 0.62); border: 1px solid rgba(255, 255, 255, 0.14); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); font-size: 14px; color: var(--chalk); white-space: nowrap; }
 .pill-note i { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--clay); display: grid; place-items: center; font: normal 600 13px/1 var(--sans); letter-spacing: 0; white-space: nowrap; color: var(--black); }
 .float-y { animation: floaty 9s ease-in-out infinite; }
 .float-y--2 { animation-delay: -4.5s; }
 @keyframes floaty { 0%, 100% { translate: 0 0; } 50% { translate: 0 -10px; } }
-@media (max-width: 960px) { .identity__grid { grid-template-columns: 1fr; } .identity__media { order: -1; padding: 24px 0 40px; } .portrait { width: 86%; } .ui--today { width: 64%; } .ui--days { width: 74%; right: -2%; } .pill-note { display: none; } }
+@media (max-width: 960px) { .identity__grid { grid-template-columns: 1fr; } .identity__media { order: -1; padding: 24px 0 40px; } .portrait { width: 86%; } .ui--today { width: 64%; } .ui--days { width: 74%; right: 0; } .pill-note { display: none; } }
 
 /* ---------- Сезон: функции приложения ---------- */
 .season__grid { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 64px; align-items: start; }
