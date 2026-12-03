@@ -21,12 +21,200 @@
   }
   // Неразрывный пробел после коротких слов, чтобы предлоги не висели в конце строки
   function typo(s) {
-    return String(s).replace(/Tennis ID/g, "Tennis" + NBSP + "ID").replace(/App Store/g, "App" + NBSP + "Store").replace(/(^|[\s(«])([А-Яа-яЁёA-Za-z]{1,2}|для|без|над|под|при|про|ул\.)\s/g, "$1$2" + NBSP)
+    return String(s).replace(/Tennis ID/g, "Tennis" + NBSP + "ID").replace(/(^|[\s(«])([А-Яа-яЁёA-Za-z]{1,2}|для|без|над|под|при|про|ул\.)\s/g, "$1$2" + NBSP)
       .replace(/(^|[\s(«])([А-Яа-яЁёA-Za-z]{1,2})\s/g, "$1$2" + NBSP)
       .replace(/\s—/g, NBSP + "—");
   }
   function get(obj, path) {
     return path.split(".").reduce(function (o, k) { return o == null ? undefined : o[k]; }, obj);
+  }
+
+  // ---------- Выпадающий список в стиле сайта ----------
+  // Надстройка над настоящим <select>: он остаётся в форме скрытым и хранит значение, так что заявка уходит
+  // с теми же значениями. Шаблон ARIA «combobox только для выбора»: стрелки, Home/End, PageUp/PageDown,
+  // Enter и пробел выбирают, Esc закрывает без выбора, Tab выбирает и уходит дальше, буквы ищут пункт.
+  // Пункт списка может нести вторую строку (data-sub у <option>). <select data-placeholder>: первый пункт — подсказка.
+  var CHECK_SVG = '<svg class="lb__check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  var CHEV_SVG = '<svg class="lb__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  function listbox(select) {
+    var id = select.id;
+    var label = document.querySelector('label[for="' + id + '"]');
+    var hasPlaceholder = select.hasAttribute("data-placeholder");
+    var wrap = document.createElement("div");
+    var box = document.createElement("div");
+    var shown = document.createElement("span");
+    var list = document.createElement("ul");
+    var opts = [];
+    var active = -1;
+    var typed = "", typedTimer = 0;
+
+    wrap.className = "lb";
+    box.className = "input lb__box";
+    box.id = id + "-box";
+    box.setAttribute("role", "combobox");
+    box.setAttribute("aria-haspopup", "listbox");
+    box.setAttribute("aria-expanded", "false");
+    box.setAttribute("aria-controls", id + "-list");
+    if (select.getAttribute("aria-describedby")) box.setAttribute("aria-describedby", select.getAttribute("aria-describedby"));
+    shown.className = "lb__value";
+    box.appendChild(shown);
+    box.insertAdjacentHTML("beforeend", CHEV_SVG);
+    list.className = "lb__list";
+    list.id = id + "-list";
+    list.tabIndex = -1;
+    list.setAttribute("role", "listbox");
+    if (label) {
+      label.id = id + "-label";
+      label.removeAttribute("for");
+      box.setAttribute("aria-labelledby", label.id);
+      list.setAttribute("aria-labelledby", label.id);
+      label.addEventListener("click", function () { if (!select.disabled) box.focus(); });
+    }
+    Array.prototype.forEach.call(select.options, function (o, i) {
+      if (hasPlaceholder && i === 0) return;
+      var li = document.createElement("li");
+      var sub = o.getAttribute("data-sub");
+      li.id = id + "-opt-" + i;
+      li.className = "lb__opt";
+      li.setAttribute("role", "option");
+      li.innerHTML = '<span class="lb__name">' + escapeHtml(o.textContent) + "</span>" + (sub ? ' <span class="lb__sub">' + escapeHtml(sub) + "</span>" : "") + CHECK_SVG;
+      li._value = o.value;
+      opts.push(li);
+      list.appendChild(li);
+    });
+    select.parentNode.insertBefore(wrap, select);
+    wrap.appendChild(select);
+    wrap.appendChild(box);
+    wrap.appendChild(list);
+    select.className = "lb__native";
+    select.tabIndex = -1;
+    select.setAttribute("aria-hidden", "true");
+    select.inert = true;
+
+    function isOpen() { return wrap.classList.contains("is-open"); }
+    function selectedIndex() {
+      for (var i = 0; i < opts.length; i++) if (opts[i]._value === select.value) return i;
+      return -1;
+    }
+    function sync() {
+      var i = selectedIndex();
+      opts.forEach(function (li, k) { li.setAttribute("aria-selected", k === i ? "true" : "false"); });
+      var o = select.options[select.selectedIndex];
+      var empty = !o || (hasPlaceholder && select.selectedIndex === 0);
+      box.classList.toggle("is-placeholder", empty);
+      // В поле — только название: адрес целиком виден в списке, а в узком поле он обрезался бы
+      shown.textContent = o ? o.textContent : "";
+      box.tabIndex = select.disabled ? -1 : 0;
+      if (select.disabled) { box.setAttribute("aria-disabled", "true"); close(); } else box.removeAttribute("aria-disabled");
+      if (select.required) box.setAttribute("aria-required", "true"); else box.removeAttribute("aria-required");
+    }
+    function setActive(i, scroll) {
+      if (i < 0 || i >= opts.length) return;
+      if (opts[active]) opts[active].classList.remove("is-active");
+      active = i;
+      opts[i].classList.add("is-active");
+      box.setAttribute("aria-activedescendant", opts[i].id);
+      if (scroll) {
+        var li = opts[i], top = li.offsetTop - 6, bottom = li.offsetTop + li.offsetHeight + 6;
+        if (top < list.scrollTop) list.scrollTop = top;
+        else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+      }
+    }
+    // Список открывается вниз, а вверх — только если снизу совсем тесно; высота — сколько помещается на экране
+    function place() {
+      var r = box.getBoundingClientRect();
+      var below = window.innerHeight - r.bottom - 16;
+      var above = r.top - (nav ? nav.offsetHeight : 0) - 16;
+      list.style.maxHeight = "";
+      var need = Math.min(list.scrollHeight, 340);
+      var up = below < Math.min(need, 220) && above > below;
+      wrap.classList.toggle("lb--up", up);
+      list.style.maxHeight = Math.max(150, Math.min(340, up ? above : below)) + "px";
+    }
+    function open(at) {
+      if (select.disabled || isOpen()) return;
+      place();
+      wrap.classList.add("is-open");
+      box.setAttribute("aria-expanded", "true");
+      var i = selectedIndex();
+      setActive(at != null ? at : (i < 0 ? 0 : i), true);
+      document.addEventListener("pointerdown", onOutside, true);
+    }
+    function close() {
+      if (!isOpen()) return;
+      wrap.classList.remove("is-open");
+      box.setAttribute("aria-expanded", "false");
+      box.removeAttribute("aria-activedescendant");
+      document.removeEventListener("pointerdown", onOutside, true);
+    }
+    function choose(i) {
+      if (!opts[i] || opts[i]._value === select.value) return;
+      select.value = opts[i]._value;
+      sync();
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    function onOutside(e) { if (!wrap.contains(e.target)) close(); }
+    function find(ch) {
+      clearTimeout(typedTimer);
+      typedTimer = setTimeout(function () { typed = ""; }, 600);
+      typed += ch.toLowerCase();
+      // Одна и та же буква подряд листает пункты на неё, иначе ищем по набранному началу
+      var same = typed.split("").every(function (c) { return c === typed[0]; });
+      var q = same ? typed[0] : typed;
+      var start = same ? active + 1 : active;
+      for (var k = 0; k < opts.length; k++) {
+        var i = (start + k) % opts.length;
+        if (opts[i].querySelector(".lb__name").textContent.toLowerCase().indexOf(q) === 0) return i;
+      }
+      return -1;
+    }
+
+    box.addEventListener("click", function () { if (isOpen()) close(); else open(); });
+    box.addEventListener("keydown", function (e) {
+      if (select.disabled) return;
+      var k = e.key;
+      var printable = k.length === 1 && k !== " " && !e.ctrlKey && !e.metaKey && !e.altKey;
+      if (!isOpen()) {
+        if (k === "ArrowDown" || k === "ArrowUp" || k === "Enter" || k === " ") { e.preventDefault(); open(); }
+        else if (k === "Home") { e.preventDefault(); open(0); }
+        else if (k === "End") { e.preventDefault(); open(opts.length - 1); }
+        else if (printable) { var j = find(k); open(j < 0 ? null : j); }
+        return;
+      }
+      switch (k) {
+        case "ArrowDown": e.preventDefault(); if (e.altKey) { choose(active); close(); } else setActive(Math.min(opts.length - 1, active + 1), true); break;
+        case "ArrowUp": e.preventDefault(); if (e.altKey) { choose(active); close(); } else setActive(Math.max(0, active - 1), true); break;
+        case "Home": e.preventDefault(); setActive(0, true); break;
+        case "End": e.preventDefault(); setActive(opts.length - 1, true); break;
+        case "PageDown": e.preventDefault(); setActive(Math.min(opts.length - 1, active + 10), true); break;
+        case "PageUp": e.preventDefault(); setActive(Math.max(0, active - 10), true); break;
+        case " ":
+          if (typed) { e.preventDefault(); var s = find(" "); if (s >= 0) setActive(s, true); break; }
+          e.preventDefault(); choose(active); close(); break;
+        case "Enter": e.preventDefault(); choose(active); close(); break;
+        case "Escape": e.preventDefault(); e.stopPropagation(); close(); break;
+        case "Tab": choose(active); close(); break;
+        default: if (printable) { var t = find(k); if (t >= 0) setActive(t, true); }
+      }
+    });
+    list.addEventListener("pointermove", function (e) {
+      var li = e.target.closest(".lb__opt");
+      if (li && e.pointerType === "mouse") setActive(opts.indexOf(li), false);
+    });
+    list.addEventListener("click", function (e) {
+      var li = e.target.closest(".lb__opt");
+      if (!li) return;
+      choose(opts.indexOf(li));
+      close();
+      box.focus({ preventScroll: true });
+    });
+    // Фокус ушёл из списка (Tab, касание другого поля) — закрываем без выбора
+    wrap.addEventListener("focusout", function (e) { if (!e.relatedTarget || !wrap.contains(e.relatedTarget)) setTimeout(function () { if (!wrap.contains(document.activeElement)) close(); }, 0); });
+    window.addEventListener("resize", function () { if (isOpen()) place(); });
+    select.addEventListener("change", sync);
+
+    sync();
+    return { el: box, sync: sync };
   }
 
   // ---------- Шапка и меню ----------
@@ -37,30 +225,54 @@
   onScrollNav();
   window.addEventListener("scroll", onScrollNav, { passive: true });
 
+  // Меню: шапка сразу непрозрачная, панель разворачивается шторкой (CSS), остальная страница на это время inert.
+  // При закрытии панель скрывается только после анимации, а шапка остаётся тёмной до её конца.
+  var menuOpen = false;
+  var menuTimer = 0;
+  var outside = $all("body > *:not(header):not(script)");
+  function setMenuState(open) {
+    menuOpen = open;
+    menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    menuBtn.setAttribute("aria-label", open ? "Закрыть меню" : "Открыть меню");
+    document.documentElement.classList.toggle("menu-open", open);
+    outside.forEach(function (el) { el.inert = open; });
+  }
+  function openMenu() {
+    clearTimeout(menuTimer);
+    nav.classList.add("is-open");
+    menu.hidden = false;
+    menu.scrollTop = 0;
+    void menu.offsetHeight; // кадр с закрытой шторкой, чтобы переход сработал
+    menu.classList.add("is-open");
+    setMenuState(true);
+    var first = menu.querySelector("a");
+    if (first) first.focus({ preventScroll: true });
+  }
   function closeMenu(focusBtn) {
-    if (!menu || menu.hidden) return;
-    menu.hidden = true;
-    nav.classList.remove("is-open");
-    document.documentElement.classList.remove("menu-open");
-    menuBtn.setAttribute("aria-expanded", "false");
-    menuBtn.setAttribute("aria-label", "Открыть меню");
+    if (!menu || !menuOpen) return;
+    setMenuState(false);
+    menu.classList.remove("is-open");
+    clearTimeout(menuTimer);
+    menuTimer = setTimeout(function () { menu.hidden = true; nav.classList.remove("is-open"); }, reduceMotion ? 0 : 280);
     if (focusBtn) menuBtn.focus();
   }
   if (menuBtn && menu) {
-    menuBtn.addEventListener("click", function () {
-      var open = menu.hidden;
-      menu.hidden = !open;
-      nav.classList.toggle("is-open", open);
-      document.documentElement.classList.toggle("menu-open", open);
-      menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
-      menuBtn.setAttribute("aria-label", open ? "Закрыть меню" : "Открыть меню");
-      if (open) { var first = menu.querySelector("a"); if (first) first.focus(); }
+    $all(".menu__links a, .menu__foot > *", menu).forEach(function (el, i) { el.style.setProperty("--i", i); });
+    menuBtn.addEventListener("click", function () { if (menuOpen) closeMenu(false); else openMenu(); });
+    nav.addEventListener("click", function (e) { if (e.target.closest("a")) closeMenu(false); });
+    document.addEventListener("keydown", function (e) {
+      if (!menuOpen) return;
+      if (e.key === "Escape") { closeMenu(true); return; }
+      // Фокус не уходит за пределы шапки с открытым меню
+      if (e.key === "Tab") {
+        var items = $all("a, button", nav).filter(function (el) { return el.offsetParent !== null && !el.closest("[hidden]"); });
+        var i = items.indexOf(document.activeElement);
+        if (e.shiftKey && i <= 0) { e.preventDefault(); items[items.length - 1].focus(); }
+        else if (!e.shiftKey && i === items.length - 1) { e.preventDefault(); items[0].focus(); }
+      }
     });
-    menu.addEventListener("click", function (e) { if (e.target.closest("a")) closeMenu(false); });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeMenu(true); });
-    document.addEventListener("click", function (e) {
-      if (!menu.hidden && !menu.contains(e.target) && !menuBtn.contains(e.target)) closeMenu(false);
-    });
+    // Меню есть только на узких экранах: если окно расширили — закрываем
+    window.matchMedia("(min-width: 1001px)").addEventListener("change", function (m) { if (m.matches) closeMenu(false); });
   }
 
   // ---------- Цены из настроек ----------
@@ -103,14 +315,8 @@
     }
     els.forEach(function (el) { revealIO.observe(el); });
   }
-  // Первый экран появляется сразу, не дожидаясь прокрутки (иначе нижняя строка героя на невысоких экранах не видна)
-  var heroEl = $(".hero");
-  var heroEls = heroEl ? $all(".reveal, .line-reveal", heroEl) : [];
-  observeReveal($all(".reveal, .fade, .line-reveal, .img-reveal").filter(function (el) { return heroEls.indexOf(el) < 0; }));
-  if (heroEl) requestAnimationFrame(function () {
-    heroEl.classList.add("is-ready");
-    heroEls.forEach(function (el) { el.classList.add("is-in"); });
-  });
+  // Первый экран появляется анимацией CSS (.hero .reveal), без наблюдателя
+  observeReveal($all(".reveal, .fade, .line-reveal, .img-reveal").filter(function (el) { return !el.closest(".hero"); }));
 
   // Кнопка «Пробное занятие» в шапке не нужна, когда форма записи уже на экране
   var trialSection = $("#trial");
@@ -125,12 +331,10 @@
   if (season) {
     var rows = $all(".srow", season);
     var screens = $all(".phone__screen > img", season);
-    var notif = $(".notif", season);
     var show = function (row) {
       var key = row.getAttribute("data-screen");
       rows.forEach(function (r) { var on = r === row; r.classList.toggle("is-active", on); r.setAttribute("aria-pressed", on ? "true" : "false"); });
       screens.forEach(function (img) { img.classList.toggle("is-active", img.getAttribute("data-key") === key); });
-      if (notif) notif.classList.toggle("is-on", row.hasAttribute("data-notif"));
     };
     rows.forEach(function (r) { r.addEventListener("click", function () { show(r); }); });
     if ("IntersectionObserver" in window) {
@@ -153,27 +357,6 @@
     });
   }
 
-  // ---------- «Скоро в App Store» ----------
-  var toast;
-  function showToast(text) {
-    if (!toast) {
-      toast = document.createElement("div");
-      toast.className = "toast";
-      toast.setAttribute("role", "status");
-      document.body.appendChild(toast);
-    }
-    toast.textContent = text;
-    toast.classList.add("is-on");
-    clearTimeout(toast._t);
-    toast._t = setTimeout(function () { toast.classList.remove("is-on"); }, 2800);
-  }
-  $all("[data-soon]").forEach(function (a) {
-    a.addEventListener("click", function (e) {
-      e.preventDefault();
-      showToast(typo("Tennis ID скоро появится в App Store"));
-    });
-  });
-
   // ---------- Форма записи на пробное ----------
   var form = $("#trial-form");
   if (!form) return;
@@ -192,7 +375,7 @@
   var tried = false;
   var sending = false;
 
-  // Возраст 4–17 и список площадок
+  // Возраст 4–17 и список площадок. Значения те же, что уходят в заявку: «4»…«17» и «Название — адрес».
   for (var a = 4; a <= 17; a++) {
     var o = document.createElement("option");
     o.value = String(a);
@@ -202,9 +385,12 @@
   bases.forEach(function (b) {
     var o = document.createElement("option");
     o.value = b.title + " — " + b.address;
-    o.textContent = b.title + " (" + b.address + ")";
+    o.textContent = b.title;
+    o.setAttribute("data-sub", typo(b.address));
     f.base.appendChild(o);
   });
+  var ageBox = listbox(f.age);
+  listbox(f.base);
 
   // Счётчики символов
   $all(".counter", form).forEach(function (c) {
@@ -275,6 +461,7 @@
       f.age.disabled = !child;
       f.age.required = child;
       if (!child) { f.age.value = ""; setError("age", ""); }
+      ageBox.sync();
       if (tried) validateField("for");
     });
   });
@@ -284,7 +471,7 @@
     name: { input: function () { return f.name; }, box: "#e-name" },
     phone: { input: function () { return f.phone; }, box: "#e-phone" },
     "for": { input: function () { return form.querySelector('input[name="for"]'); }, box: "#e-for", group: forGroup },
-    age: { input: function () { return f.age; }, box: "#e-age" },
+    age: { input: function () { return ageBox.el; }, box: "#e-age" },
     consent: { input: function () { return f.consent; }, box: "#e-consent" }
   };
   function setError(key, msg) {

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Фото для сайта: тёплая «грунтовая» цветокоррекция, размытие скорости, AVIF + WebP.
 
-Запуск: python3 scripts/process-photos.py <папка с исходниками со старого сайта> [папка с референсами: hero.png, clay.webp, trial.webp]
+Запуск: python3 scripts/process-photos.py <папка с исходниками со старого сайта> [папка с референсами: clay.webp, trial.webp]
 Исходники — файлы с shkola-tennisa-mp.ru/images/… (имя = путь с «_» вместо «/»).
 Результат — assets/photos/*.avif|webp. Палитра: #161316 → #453027 → #FF6D29 → белый.
+Главный экран (hero-tall-*, hero-wide-*) и площадки (venues-*) этот скрипт не делает — они кадрированы отдельно.
 """
 import sys
 from pathlib import Path
@@ -99,13 +100,9 @@ def speed_photo(name, spots, length, angle=0.0, keep=0.12, contrast=1.15, gamma=
     return grain(blend(graded, moved, sharp_mask(graded.size, spots)))
 
 
-# Главный экран и блок записи — снимки из референсов владельца (папка со вторым аргументом)
+# Грунт и блок записи — снимки из референсов владельца (папка со вторым аргументом)
 REFS = Path(sys.argv[2]) if len(sys.argv) > 2 else None
 if REFS:
-    hero = Image.open(REFS / "hero.png").convert("RGB")      # оранжевое размытие, мяч
-    for w in (480, 735):
-        r = hero if hero.width == w else hero.resize((w, round(hero.height * w / hero.width)), Image.LANCZOS)
-        r.save(OUT / f"hero-{w}.webp", "WEBP", quality=80, method=6); r.save(OUT / f"hero-{w}.avif", "AVIF", quality=58)
     clay = Image.open(REFS / "clay.webp").convert("RGB")      # бег по грунту
     for w in (560, 1025):
         r = clay if clay.width == w else clay.resize((w, round(clay.height * w / clay.width)), Image.LANCZOS)
@@ -126,7 +123,7 @@ progs = {
 for key, (f, cx, cy, spots) in progs.items():
     im = crop_ratio(load(f), 0.8, cx, cy)
     g = grain(gradient_map(im, STOPS, keep=0.55, contrast=1.05), 3)
-    save(g, f"prog-{key}", [480, 800] if im.width >= 800 else [480, im.width])
+    save(g, f"prog-{key}", [480])  # миниатюры строк: 88 px на телефоне, 190 px при наведении
 
 # Тренеры: тёплый монохром, единый для разных по качеству снимков
 coaches = {
@@ -138,7 +135,3 @@ coaches = {
 for key, (f, cx, cy) in coaches.items():
     im = crop_ratio(load(f), 0.8, cx, cy).resize((480, 600), Image.LANCZOS)
     save(grain(gradient_map(im, MONO, keep=0.0, contrast=1.15), 5), f"coach-{key}", [480])
-
-# Жизнь школы: команда с кубками
-team = crop_ratio(load("Sloi_Foto-2025-2.jpg"), 1.25, 0.5, 0.5)
-save(grain(gradient_map(team, STOPS, keep=0.4, contrast=1.05), 4), "team", [600])

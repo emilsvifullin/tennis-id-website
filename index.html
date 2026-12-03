@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Tennis&nbsp;ID</title>
-  <meta name="description" content="Большой теннис для детей с 5–6 лет и взрослых в Москве: группы по уровню, индивидуальные тренировки, сплит. Расписание, абонемент и связь с тренером — в приложении Tennis ID. Запишитесь на пробное занятие.">
+  <meta name="description" content="Большой теннис для детей с 5–6 лет и взрослых в Москве: группы по уровню, индивидуальные тренировки, сплит. Расписание, абонемент и чат с клубом — в личном кабинете Tennis ID. Запишитесь на пробное занятие.">
   <link rel="canonical" href="https://emilsvifullin.github.io/tennis-id-website/">
   <meta name="theme-color" content="#080808">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Tennis ID">
   <meta property="og:title" content="Tennis ID — каждый удар на счету">
-  <meta property="og:description" content="Теннисная школа и приложение: группы для детей и взрослых, расписание и абонемент в телефоне. Запишитесь на пробное занятие.">
+  <meta property="og:description" content="Теннисная школа в Москве: группы для детей и взрослых, расписание и абонемент в личном кабинете. Запишитесь на пробное занятие.">
   <meta property="og:url" content="https://emilsvifullin.github.io/tennis-id-website/">
   <meta property="og:image" content="https://emilsvifullin.github.io/tennis-id-website/assets/og.jpg">
   <meta property="og:image:width" content="1200">
@@ -22,7 +22,7 @@
   <link rel="preload" href="assets/fonts/intertight-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" as="image" type="image/avif" media="(max-width: 760px)" imagesrcset="assets/photos/hero-tall-480.avif 480w, assets/photos/hero-tall-735.avif 735w" imagesizes="100vw" fetchpriority="high">
   <link rel="preload" as="image" type="image/avif" media="(min-width: 761px)" imagesrcset="assets/photos/hero-wide-1280.avif 1280w, assets/photos/hero-wide-1920.avif 1920w" imagesizes="100vw" fetchpriority="high">
-  <link rel="stylesheet" href="assets/site.css?v=45415231">
+  <link rel="stylesheet" href="assets/site.css?v=e3b05577">
   <script>document.documentElement.classList.add("js")</script>
   <script type="application/ld+json">
   {
@@ -51,19 +51,40 @@
         <a href="#faq">Вопросы</a>
       </nav>
       <div class="nav__right">
-        <a class="btn btn--chalk btn--sm" href="#trial">Пробное занятие</a>
+        <a class="nav__login" href="cabinet/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.4-3 4-4.5 7-4.5s5.6 1.5 7 4.5"/></svg>Войти</a>
+        <a class="btn btn--chalk btn--sm nav__trial" href="#trial">Пробное занятие</a>
         <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu" aria-label="Открыть меню"><span></span></button>
       </div>
     </div>
-    <nav class="menu" id="menu" aria-label="Разделы сайта" hidden>
-      <a href="#app">Приложение</a>
-      <a href="#school">Школа</a>
-      <a href="#coaches">Тренеры</a>
-      <a href="#prices">Цены</a>
-      <a href="#bases">Площадки</a>
-      <a href="#faq">Вопросы</a>
-      <a href="#trial">Записаться</a>
-    </nav>
+    <div class="menu" id="menu" hidden>
+      <div class="menu__in">
+        <nav class="menu__links" aria-label="Разделы сайта">
+          <a href="#app">Приложение</a>
+          <a href="#school">Школа</a>
+          <a href="#coaches">Тренеры</a>
+          <a href="#prices">Цены</a>
+          <a href="#bases">Площадки</a>
+          <a href="#faq">Вопросы</a>
+          <a href="#trial">Записаться</a>
+        </nav>
+        <div class="menu__foot">
+          <a class="menu__cabinet" href="cabinet/">
+            <span class="menu__cabinet-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.4-3 4-4.5 7-4.5s5.6 1.5 7 4.5"/></svg></span>
+            <span><b>Личный кабинет</b><small>Расписание, абонемент и&nbsp;чат с&nbsp;клубом</small></span>
+            <svg class="menu__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>
+          </a>
+          <div class="menu__contacts">
+            <span class="mono">Связаться с&nbsp;клубом</span>
+            <a class="menu__phone" href="tel:+79099438888">+7 (909) 943-88-88</a>
+            <div class="menu__row">
+              <a href="https://t.me/tennis_matchpoint" target="_blank" rel="noopener">Telegram</a>
+              <a href="mailto:tennis@tennismp.ru">tennis@tennismp.ru</a>
+            </div>
+            <p>Дети с&nbsp;5–6&nbsp;лет и&nbsp;взрослые · 4&nbsp;площадки в&nbsp;Москве</p>
+          </div>
+        </div>
+      </div>
+    </div>
   </header>
 
   <main id="main">
@@ -79,15 +100,15 @@
         </picture>
       </div>
       <div class="wrap hero__wrap">
-        <h1 id="hero-title" class="hero__words"><span class="sr-only">Tennis&nbsp;ID&nbsp;— теннисная школа и&nbsp;приложение в&nbsp;Москве. </span><span class="w reveal"><b>Техника.</b><small>Тренеры с&nbsp;турнирным прошлым</small></span> <span class="w w--accent reveal" style="--d:.1s"><b>Ритм.</b><small>1–2&nbsp;тренировки в&nbsp;неделю в&nbsp;группе</small></span> <span class="w reveal" style="--d:.2s"><b>Игра.</b><small>Расписание и&nbsp;абонемент&nbsp;— в&nbsp;Tennis&nbsp;ID</small></span></h1>
+        <h1 id="hero-title" class="hero__words"><span class="sr-only">Tennis&nbsp;ID&nbsp;— теннисная школа в&nbsp;Москве. </span><span class="w reveal"><b>Техника.</b><small>Тренеры с&nbsp;турнирным прошлым</small></span> <span class="w w--accent reveal" style="--d:.08s"><b>Ритм.</b><small>1–2&nbsp;тренировки в&nbsp;неделю в&nbsp;группе</small></span> <span class="w reveal" style="--d:.16s"><b>Игра.</b><small>Расписание и&nbsp;абонемент&nbsp;— в&nbsp;Tennis&nbsp;ID</small></span></h1>
         <div class="hero__bottom">
-          <a class="hero-card reveal" href="#trial" style="--d:.35s">
+          <a class="hero-card reveal" href="#trial" style="--d:.24s">
             <span class="mono">Пробное занятие</span>
             <b data-price="trial.amount">3&nbsp;000&nbsp;₽</b>
             <small>Тренер оценит уровень и&nbsp;подберёт группу</small>
           </a>
-          <p class="hero__sub reveal" style="--d:.4s">Теннисная школа для&nbsp;детей с&nbsp;5–6&nbsp;лет и&nbsp;взрослых в&nbsp;Москве&nbsp;— и&nbsp;приложение, в&nbsp;котором всегда под&nbsp;рукой расписание и&nbsp;абонемент.</p>
-          <div class="hero__cta reveal" style="--d:.45s">
+          <p class="hero__sub reveal" style="--d:.28s">Теннисная школа для&nbsp;детей с&nbsp;5–6&nbsp;лет и&nbsp;взрослых в&nbsp;Москве&nbsp;— и&nbsp;личный кабинет, где всегда под&nbsp;рукой расписание и&nbsp;абонемент.</p>
+          <div class="hero__cta reveal" style="--d:.32s">
             <a class="hero__go" href="#trial">Записаться на&nbsp;пробное <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
             <a class="hero__more" href="#app">Узнать о&nbsp;Tennis&nbsp;ID</a>
           </div>
@@ -95,7 +116,7 @@
       </div>
     </section>
 
-    <div class="marquee" aria-hidden="true"><div class="marquee__track"><span>Tennis&nbsp;ID</span><span>Теннисная школа</span><span>Москва</span><span>Дети с&nbsp;5–6&nbsp;лет</span><span>Взрослые с&nbsp;нуля</span><span>Группы по&nbsp;уровню</span><span>Приложение для&nbsp;учеников</span><span>Tennis&nbsp;ID</span><span>Теннисная школа</span><span>Москва</span><span>Дети с&nbsp;5–6&nbsp;лет</span><span>Взрослые с&nbsp;нуля</span><span>Группы по&nbsp;уровню</span><span>Приложение для&nbsp;учеников</span></div></div>
+    <div class="marquee" aria-hidden="true"><div class="marquee__track"><span>Tennis&nbsp;ID</span><span>Теннисная школа</span><span>Москва</span><span>Дети с&nbsp;5–6&nbsp;лет</span><span>Взрослые с&nbsp;нуля</span><span>Группы по&nbsp;уровню</span><span>Личный кабинет ученика</span><span>Tennis&nbsp;ID</span><span>Теннисная школа</span><span>Москва</span><span>Дети с&nbsp;5–6&nbsp;лет</span><span>Взрослые с&nbsp;нуля</span><span>Группы по&nbsp;уровню</span><span>Личный кабинет ученика</span></div></div>
 
     <!-- 02 Манифест -->
     <section class="section t-chalk" id="about" aria-labelledby="about-title">
@@ -105,7 +126,7 @@
             <span class="label mono reveal">02&nbsp;— О&nbsp;нас</span>
             <h2 id="about-title" class="display"><span class="line-reveal" style="display:block">Больше, чем игра.</span> <span class="line-reveal dim" style="display:block;--d:.1s">Это ваш теннис.</span></h2>
           </div>
-          <p class="lead reveal" style="--d:.15s">Учим играть детей с&nbsp;5–6&nbsp;лет и&nbsp;взрослых&nbsp;— с&nbsp;нуля и&nbsp;с&nbsp;опытом. На&nbsp;корте вашу игру ведёт тренер, а&nbsp;всё, что между тренировками,&nbsp;— в&nbsp;приложении Tennis&nbsp;ID.</p>
+          <p class="lead reveal" style="--d:.15s">Учим играть детей с&nbsp;5–6&nbsp;лет и&nbsp;взрослых&nbsp;— с&nbsp;нуля и&nbsp;с&nbsp;опытом. На&nbsp;корте вашу игру ведёт тренер, а&nbsp;всё, что между тренировками,&nbsp;— в&nbsp;личном кабинете Tennis&nbsp;ID.</p>
         </div>
         <div class="facts">
           <div class="fact reveal"><b>36&nbsp;лет</b><span>в&nbsp;теннисе у&nbsp;главного тренера</span></div>
@@ -122,18 +143,22 @@
         <div class="identity__text">
           <span class="label mono reveal">03&nbsp;— Приложение Tennis&nbsp;ID</span>
           <h2 id="identity-title" class="h2"><span class="line-reveal" style="display:block">Ваша игра.</span> <span class="line-reveal clay" style="display:block;--d:.1s">Ваш ритм.</span></h2>
-          <p class="lead reveal">Tennis&nbsp;ID знает вашу группу, тренера и&nbsp;площадку. Открыли&nbsp;— и&nbsp;сразу видно, когда следующая тренировка и&nbsp;сколько занятий осталось.</p>
+          <p class="lead reveal">Tennis&nbsp;ID знает вашу группу, площадку и&nbsp;абонемент. Открыли&nbsp;— и&nbsp;сразу видно, когда следующая тренировка и&nbsp;сколько занятий осталось.</p>
           <ul class="identity__list reveal">
             <li><span class="mono">01</span><span>Ближайшая тренировка и&nbsp;маршрут до&nbsp;корта</span></li>
             <li><span class="mono">02</span><span>Абонемент: остаток занятий и&nbsp;оплата</span></li>
-            <li><span class="mono">03</span><span>Чат с&nbsp;тренером и&nbsp;администратором</span></li>
+            <li><span class="mono">03</span><span>Чат с&nbsp;клубом: фото и&nbsp;файлы</span></li>
           </ul>
+          <div class="identity__cta reveal">
+            <a class="btn btn--chalk" href="cabinet/">Войти в&nbsp;кабинет <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
+            <p>Работает в&nbsp;браузере на&nbsp;телефоне и&nbsp;компьютере&nbsp;— ничего не&nbsp;нужно скачивать.</p>
+          </div>
         </div>
         <div class="identity__media" aria-hidden="true">
           <div class="portrait img-reveal"><picture><source type="image/avif" srcset="assets/photos/portrait-600.avif"><img src="assets/photos/portrait-600.webp" alt="" width="600" height="478" loading="lazy" decoding="async"></picture></div>
-          <div class="ui ui--days float-y reveal" style="--d:.2s"><picture><source type="image/avif" srcset="assets/ui/days-960.avif"><img src="assets/ui/days-960.webp" alt="" width="960" height="248" loading="lazy" decoding="async"></picture></div>
-          <div class="ui ui--today float-y float-y--2 reveal" style="--d:.3s"><picture><source type="image/avif" srcset="assets/ui/today-960.avif"><img src="assets/ui/today-960.webp" alt="" width="960" height="749" loading="lazy" decoding="async"></picture></div>
-          <div class="pill-note reveal" style="--d:.4s"><i>2 ч</i>Скоро тренировка&nbsp;— не&nbsp;опоздайте</div>
+          <div class="ui ui--days float-y reveal" style="--d:.2s"><picture><source type="image/avif" srcset="assets/ui/days-480.avif 480w, assets/ui/days-960.avif 960w" sizes="(max-width: 960px) 74vw, min(34vw, 490px)"><img src="assets/ui/days-960.webp" srcset="assets/ui/days-480.webp 480w, assets/ui/days-960.webp 960w" sizes="(max-width: 960px) 74vw, min(34vw, 490px)" alt="" width="960" height="248" loading="lazy" decoding="async"></picture></div>
+          <div class="ui ui--today float-y float-y--2 reveal" style="--d:.3s"><picture><source type="image/avif" srcset="assets/ui/today-480.avif 480w, assets/ui/today-960.avif 960w" sizes="(max-width: 960px) 64vw, min(28vw, 400px)"><img src="assets/ui/today-960.webp" srcset="assets/ui/today-480.webp 480w, assets/ui/today-960.webp 960w" sizes="(max-width: 960px) 64vw, min(28vw, 400px)" alt="" width="960" height="749" loading="lazy" decoding="async"></picture></div>
+          <div class="pill-note reveal" style="--d:.4s"><i>2 ч</i>Через два часа тренировка</div>
         </div>
       </div>
     </section>
@@ -146,27 +171,26 @@
             <span class="label mono reveal">04&nbsp;— Сезон</span>
             <h2 id="season-title" class="h2"><span class="line-reveal" style="display:block">Сезон</span> <span class="line-reveal dim" style="display:block;--d:.1s">под&nbsp;контролем.</span></h2>
           </div>
-          <p class="lead reveal">Всё, что нужно между тренировками,&nbsp;— в&nbsp;одном приложении. Без звонков и&nbsp;переписки в&nbsp;мессенджерах.</p>
+          <p class="lead reveal">Всё, что нужно между тренировками,&nbsp;— в&nbsp;личном кабинете. Без звонков и&nbsp;переписки в&nbsp;мессенджерах.</p>
         </div>
         <div class="season__grid" data-season>
           <div class="season__sticky" aria-hidden="true">
             <div class="phone phone--swap">
               <div class="phone__screen">
-                <img class="is-active" data-key="schedule" src="assets/img/02-schedule.webp" alt="" width="660" height="1434" loading="lazy" decoding="async">
-                <img data-key="membership" src="assets/img/03-membership.webp" alt="" width="660" height="1434" loading="lazy" decoding="async">
-                <img data-key="chat" src="assets/img/04-chat.webp" alt="" width="660" height="1434" loading="lazy" decoding="async">
-                <div class="notif"><img src="assets/img/icon.png" alt="" width="40" height="40"><div><b>Tennis&nbsp;ID</b><span>Через 2&nbsp;часа тренировка. Ждём вас на&nbsp;корте!</span></div></div>
+                <img class="is-active" data-key="schedule" src="assets/img/02-schedule.webp" srcset="assets/img/02-schedule-440.webp 440w, assets/img/02-schedule.webp 660w" sizes="(max-width: 960px) min(233px, 58vw), 280px" alt="" width="660" height="1434" loading="lazy" decoding="async">
+                <img data-key="membership" src="assets/img/03-membership.webp" srcset="assets/img/03-membership-440.webp 440w, assets/img/03-membership.webp 660w" sizes="(max-width: 960px) min(233px, 58vw), 280px" alt="" width="660" height="1434" loading="lazy" decoding="async">
+                <img data-key="chat" src="assets/img/04-chat.webp" srcset="assets/img/04-chat-440.webp 440w, assets/img/04-chat.webp 660w" sizes="(max-width: 960px) min(233px, 58vw), 280px" alt="" width="660" height="1434" loading="lazy" decoding="async">
               </div>
               <span class="phone__island"></span>
             </div>
           </div>
-          <div class="srows" role="group" aria-label="Что умеет приложение">
+          <div class="srows" role="group" aria-label="Что умеет личный кабинет">
             <button class="srow is-active" type="button" data-screen="schedule" aria-pressed="true"><span class="n">01</span><b>Расписание группы</b><span>Ближайшие тренировки лентой по&nbsp;дням: время, корт и&nbsp;маршрут до&nbsp;площадки.</span></button>
             <button class="srow" type="button" data-screen="schedule" aria-pressed="false"><span class="n">02</span><b>Отмена в&nbsp;пару касаний</b><span>Не&nbsp;получается прийти&nbsp;— отмените запись. Если заранее, занятие сохранится и&nbsp;его можно отработать.</span></button>
             <button class="srow" type="button" data-screen="membership" aria-pressed="false"><span class="n">03</span><b>Абонемент</b><span>Сколько занятий осталось и&nbsp;когда продлевать&nbsp;— видно сразу.</span></button>
-            <button class="srow" type="button" data-screen="membership" aria-pressed="false"><span class="n">04</span><b>Оплата переводом</b><span>Реквизиты клуба уже в&nbsp;приложении: переведите по&nbsp;СБП, клуб подтвердит, и&nbsp;абонемент появится сам.</span></button>
-            <button class="srow" type="button" data-screen="chat" aria-pressed="false"><span class="n">05</span><b>Чат с&nbsp;клубом</b><span>Тренер и&nbsp;администратор на&nbsp;связи, можно отправить фото и&nbsp;файлы.</span></button>
-            <button class="srow" type="button" data-screen="schedule" data-notif aria-pressed="false"><span class="n">06</span><b>Напоминания</b><span>За&nbsp;сутки и&nbsp;за&nbsp;2&nbsp;часа до&nbsp;тренировки&nbsp;— чтобы ничего не&nbsp;пропустить.</span></button>
+            <button class="srow" type="button" data-screen="membership" aria-pressed="false"><span class="n">04</span><b>Оплата переводом</b><span>Реквизиты клуба уже в&nbsp;кабинете: переведите по&nbsp;СБП и&nbsp;нажмите «Я&nbsp;перевёл»&nbsp;— клуб подтвердит, и&nbsp;абонемент появится сам.</span></button>
+            <button class="srow" type="button" data-screen="chat" aria-pressed="false"><span class="n">05</span><b>Чат с&nbsp;клубом</b><span>Администратор на&nbsp;связи: спросите про&nbsp;тренировку или оплату, отправьте фото и&nbsp;файлы.</span></button>
+            <button class="srow" type="button" data-screen="schedule" aria-pressed="false"><span class="n">06</span><b>Отработки</b><span>Сохранённое занятие можно отработать: выберите тренировку со&nbsp;свободным местом и&nbsp;нажмите «Записать на&nbsp;отработку».</span></button>
           </div>
         </div>
       </div>
@@ -177,7 +201,7 @@
       <div class="wrap progress__grid">
         <div class="progress__photo img-reveal">
           <picture><source type="image/avif" srcset="assets/photos/clay-560.avif 560w, assets/photos/clay-1025.avif 1025w" sizes="(max-width: 960px) 100vw, 50vw"><img src="assets/photos/clay-1025.webp" srcset="assets/photos/clay-560.webp 560w, assets/photos/clay-1025.webp 1025w" sizes="(max-width: 960px) 100vw, 50vw" alt="Теннисистка в движении на грунтовом корте" width="1025" height="1440" loading="lazy" decoding="async"></picture>
-          <div class="ui float-y reveal" style="--d:.3s" aria-hidden="true"><picture><source type="image/avif" srcset="assets/ui/membership-960.avif"><img src="assets/ui/membership-960.webp" alt="" width="960" height="526" loading="lazy" decoding="async"></picture></div>
+          <div class="ui float-y reveal" style="--d:.3s" aria-hidden="true"><picture><source type="image/avif" srcset="assets/ui/membership-480.avif 480w, assets/ui/membership-960.avif 960w" sizes="(max-width: 960px) 88vw, min(39vw, 560px)"><img src="assets/ui/membership-960.webp" srcset="assets/ui/membership-480.webp 480w, assets/ui/membership-960.webp 960w" sizes="(max-width: 960px) 88vw, min(39vw, 560px)" alt="" width="960" height="526" loading="lazy" decoding="async"></picture></div>
         </div>
         <div class="progress__text">
           <span class="label mono reveal">05&nbsp;— Прогресс</span>
@@ -186,7 +210,7 @@
           <div class="points">
             <div class="point reveal"><b>Своя группа</b><p>Тренер оценивает игру и&nbsp;подбирает группу, где и&nbsp;по&nbsp;силам, и&nbsp;интересно.</p></div>
             <div class="point reveal" style="--d:.06s"><b>Свой ритм</b><p>Один или два раза в&nbsp;неделю&nbsp;— абонемент под&nbsp;ваш график.</p></div>
-            <div class="point reveal" style="--d:.12s"><b>Без пропусков</b><p>Приложение напомнит о&nbsp;тренировке, а&nbsp;отменённое заранее занятие можно отработать.</p></div>
+            <div class="point reveal" style="--d:.12s"><b>Без пропусков</b><p>Ближайшая тренировка всегда на&nbsp;виду, а&nbsp;отменённое заранее занятие можно отработать.</p></div>
           </div>
         </div>
       </div>
@@ -206,22 +230,22 @@
           <article class="prog-row reveal">
             <span class="n mono">01</span><h3>Дети</h3><p>С&nbsp;5–6&nbsp;лет. Группы по&nbsp;возрасту и&nbsp;уровню: от&nbsp;первых ударов до&nbsp;соревнований.</p>
             <span class="price"><small>от</small><span data-price="abon8.perSession">3&nbsp;500&nbsp;₽</span></span>
-            <div class="prog-row__img" aria-hidden="true"><img src="assets/photos/prog-kids-480.webp" alt="" width="480" height="600" loading="lazy" decoding="async"></div>
+            <div class="prog-row__img" aria-hidden="true"><picture><source type="image/avif" srcset="assets/photos/prog-kids-480.avif"><img src="assets/photos/prog-kids-480.webp" alt="" width="480" height="600" loading="lazy" decoding="async"></picture></div>
           </article>
           <article class="prog-row reveal">
             <span class="n mono">02</span><h3>Взрослые</h3><p>С&nbsp;нуля и&nbsp;с&nbsp;опытом. Поставим технику или поможем вернуться в&nbsp;игру.</p>
             <span class="price"><small>от</small><span data-price="abon8.perSession">3&nbsp;500&nbsp;₽</span></span>
-            <div class="prog-row__img" aria-hidden="true"><img src="assets/photos/prog-adults-480.webp" alt="" width="480" height="600" loading="lazy" decoding="async"></div>
+            <div class="prog-row__img" aria-hidden="true"><picture><source type="image/avif" srcset="assets/photos/prog-adults-480.avif"><img src="assets/photos/prog-adults-480.webp" alt="" width="480" height="600" loading="lazy" decoding="async"></picture></div>
           </article>
           <article class="prog-row reveal">
             <span class="n mono">03</span><h3>Индивидуально</h3><p>Тренер и&nbsp;вы: техника, тактика, подготовка к&nbsp;турнирам. Время подбираем вместе.</p>
             <span class="price"><small>от</small><span data-price="individual.from">9&nbsp;500&nbsp;₽</span></span>
-            <div class="prog-row__img" aria-hidden="true"><img src="assets/photos/prog-individual-480.webp" alt="" width="480" height="600" loading="lazy" decoding="async"></div>
+            <div class="prog-row__img" aria-hidden="true"><picture><source type="image/avif" srcset="assets/photos/prog-individual-480.avif"><img src="assets/photos/prog-individual-480.webp" alt="" width="480" height="600" loading="lazy" decoding="async"></picture></div>
           </article>
           <article class="prog-row reveal">
             <span class="n mono">04</span><h3>Сплит</h3><p>Двое игроков и&nbsp;тренер: с&nbsp;другом, партнёром или ребёнком.</p>
             <span class="price"><small>от</small><span data-price="split.from">10&nbsp;500&nbsp;₽</span></span>
-            <div class="prog-row__img" aria-hidden="true"><img src="assets/photos/prog-split-480.webp" alt="" width="480" height="600" loading="lazy" decoding="async"></div>
+            <div class="prog-row__img" aria-hidden="true"><picture><source type="image/avif" srcset="assets/photos/prog-split-480.avif"><img src="assets/photos/prog-split-480.webp" alt="" width="480" height="600" loading="lazy" decoding="async"></picture></div>
           </article>
         </div>
       </div>
@@ -294,7 +318,7 @@
             <span class="label mono reveal">08&nbsp;— Цены</span>
             <h2 id="prices-title" class="h2"><span class="line-reveal" style="display:block">Цены</span> <span class="line-reveal dim" style="display:block;--d:.1s">без&nbsp;сюрпризов.</span></h2>
           </div>
-          <p class="lead reveal">Те&nbsp;же, что в&nbsp;приложении. Абонемент оплачивается напрямую клубу&nbsp;— переводом или на&nbsp;месте.</p>
+          <p class="lead reveal">Те&nbsp;же, что в&nbsp;личном кабинете. Абонемент оплачивается напрямую клубу&nbsp;— переводом или на&nbsp;месте.</p>
         </div>
         <div class="prices">
           <div class="price-main reveal">
@@ -337,16 +361,17 @@
     <section class="section t-burnt showcase" aria-labelledby="showcase-title">
       <div class="wrap">
         <div class="head" style="justify-items:center;text-align:center">
-          <span class="label mono reveal">10&nbsp;— Tennis&nbsp;ID для&nbsp;iPhone</span>
+          <span class="label mono reveal">10&nbsp;— Tennis&nbsp;ID в&nbsp;браузере</span>
           <h2 id="showcase-title" class="h2"><span class="line-reveal" style="display:block">Создано</span> <span class="line-reveal" style="display:block;--d:.1s">для&nbsp;вашей игры.</span></h2>
-          <a class="btn btn--chalk reveal" href="#" data-soon>Скачать в&nbsp;App&nbsp;Store <span class="soon" style="color:var(--burnt)">скоро</span></a>
+          <p class="lead reveal showcase__lead">Личный кабинет открывается в&nbsp;любом браузере на&nbsp;телефоне и&nbsp;компьютере. Добавьте его на&nbsp;экран «Домой»&nbsp;— и&nbsp;он&nbsp;будет открываться как приложение.</p>
+          <a class="btn btn--chalk reveal" href="cabinet/">Войти в&nbsp;кабинет <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
         </div>
         <div class="devices">
-          <div class="phone d2 fade" style="--d:.1s"><div class="phone__screen"><img src="assets/img/03-membership.webp" alt="Экран «Абонемент» в приложении Tennis ID" width="660" height="1434" loading="lazy" decoding="async"></div><span class="phone__island"></span></div>
-          <div class="phone d1 fade"><div class="phone__screen"><img src="assets/img/02-schedule.webp" alt="Экран «Расписание» в приложении Tennis ID" width="660" height="1434" loading="lazy" decoding="async"></div><span class="phone__island"></span></div>
-          <div class="phone d3 fade" style="--d:.2s"><div class="phone__screen"><img src="assets/img/04-chat.webp" alt="Чат с клубом в приложении Tennis ID" width="660" height="1434" loading="lazy" decoding="async"></div><span class="phone__island"></span></div>
+          <div class="phone d2 fade" style="--d:.1s"><div class="phone__screen"><img src="assets/img/03-membership.webp" srcset="assets/img/03-membership-440.webp 440w, assets/img/03-membership.webp 660w" sizes="(max-width: 760px) min(214px, 58vw), 288px" alt="Экран «Абонемент» в личном кабинете Tennis ID" width="660" height="1434" loading="lazy" decoding="async"></div><span class="phone__island"></span></div>
+          <div class="phone d1 fade"><div class="phone__screen"><img src="assets/img/02-schedule.webp" srcset="assets/img/02-schedule-440.webp 440w, assets/img/02-schedule.webp 660w" sizes="(max-width: 760px) min(214px, 58vw), 288px" alt="Экран «Расписание» в личном кабинете Tennis ID" width="660" height="1434" loading="lazy" decoding="async"></div><span class="phone__island"></span></div>
+          <div class="phone d3 fade" style="--d:.2s"><div class="phone__screen"><img src="assets/img/04-chat.webp" srcset="assets/img/04-chat-440.webp 440w, assets/img/04-chat.webp 660w" sizes="(max-width: 760px) min(214px, 58vw), 288px" alt="Чат с клубом в личном кабинете Tennis ID" width="660" height="1434" loading="lazy" decoding="async"></div><span class="phone__island"></span></div>
           <p class="cap cap--l reveal"><b>Абонемент</b>Остаток занятий, оплата и&nbsp;продление.</p>
-          <p class="cap cap--r reveal"><b>Чат с&nbsp;клубом</b>Тренер и&nbsp;администратор на&nbsp;связи.</p>
+          <p class="cap cap--r reveal"><b>Чат с&nbsp;клубом</b>Администратор на&nbsp;связи, можно отправить фото.</p>
         </div>
       </div>
     </section>
@@ -398,16 +423,16 @@
             <div class="age-wrap is-hidden" id="age-wrap">
               <div class="field">
                 <label for="f-age">Возраст ребёнка<span class="req" aria-hidden="true">*</span></label>
-                <select class="input" id="f-age" name="age" aria-describedby="e-age" disabled><option value="">Выберите возраст</option></select>
+                <select class="input" id="f-age" name="age" aria-describedby="e-age" data-placeholder disabled><option value="">Выберите возраст</option></select>
                 <p class="error" id="e-age" aria-live="polite"></p>
               </div>
             </div>
             <fieldset>
               <legend class="legend">Уровень игры</legend>
-              <div class="choices">
+              <div class="segmented segmented--3">
                 <label class="opt"><input type="radio" name="level" value="beginner"><span>С&nbsp;нуля</span></label>
                 <label class="opt"><input type="radio" name="level" value="some"><span>Есть опыт</span></label>
-                <label class="opt"><input type="radio" name="level" value="confident"><span>Уверенный игрок</span></label>
+                <label class="opt"><input type="radio" name="level" value="confident" aria-label="Уверенный игрок"><span>Уверенный</span></label>
               </div>
             </fieldset>
             <div class="form__row">
@@ -462,9 +487,9 @@
           <details><summary>С&nbsp;какого возраста можно начать?<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary><div class="answer"><p>Детей принимаем с&nbsp;5–6&nbsp;лет и&nbsp;распределяем по&nbsp;группам с&nbsp;учётом возраста и&nbsp;уровня. Взрослым начать можно в&nbsp;любом возрасте&nbsp;— и&nbsp;с&nbsp;нуля, и&nbsp;с&nbsp;опытом.</p></div></details>
           <details><summary>Что взять на&nbsp;пробное занятие?<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary><div class="answer"><p>Удобную спортивную одежду, кроссовки для&nbsp;корта и&nbsp;воду. Если своей ракетки нет, её&nbsp;можно взять в&nbsp;аренду за <span data-price="racketPerHour">500&nbsp;₽</span> в&nbsp;час.</p></div></details>
           <details><summary>Никогда не&nbsp;играли&nbsp;— получится?<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary><div class="answer"><p>Да. Тренер начнёт с&nbsp;основ: хватка, стойка, первые удары. После пробного занятия подберём группу вашего уровня.</p></div></details>
-          <details><summary>Как оплатить занятия?<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary><div class="answer"><p>Переводом по&nbsp;реквизитам клуба&nbsp;— они есть в&nbsp;приложении Tennis&nbsp;ID&nbsp;— или на&nbsp;месте. После перевода отметьте оплату в&nbsp;приложении: клуб подтвердит её, и&nbsp;абонемент появится сам.</p></div></details>
-          <details><summary>Как отменить тренировку и&nbsp;отработать её?<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary><div class="answer"><p>В&nbsp;приложении: <b>Расписание → день тренировки → «Отменить запись»</b>. Если отменить заранее, занятие сохранится в&nbsp;абонементе и&nbsp;его можно отработать. До&nbsp;какого времени это возможно, приложение показывает на&nbsp;карточке тренировки.</p></div></details>
-          <details><summary>Как получить приложение?<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary><div class="answer"><p>Tennis&nbsp;ID скоро появится в&nbsp;App&nbsp;Store. После записи в&nbsp;группу скачайте его и&nbsp;создайте аккаунт по&nbsp;почте&nbsp;— клуб добавит вас в&nbsp;группу, и&nbsp;расписание появится в&nbsp;приложении. Вопросы по&nbsp;приложению&nbsp;— в <a href="support/">поддержку Tennis&nbsp;ID</a>.</p></div></details>
+          <details><summary>Как оплатить занятия?<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary><div class="answer"><p>Переводом по&nbsp;СБП&nbsp;— реквизиты клуба есть в&nbsp;личном кабинете&nbsp;— или на&nbsp;месте. После перевода нажмите в&nbsp;кабинете «Я&nbsp;перевёл»: клуб подтвердит оплату, и&nbsp;абонемент появится сам.</p></div></details>
+          <details><summary>Как отменить тренировку и&nbsp;отработать её?<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary><div class="answer"><p>В&nbsp;личном кабинете: <b>Расписание → день тренировки → «Отменить запись»</b>. Если отменить заранее, занятие сохранится в&nbsp;абонементе и&nbsp;его можно отработать. До&nbsp;какого времени это возможно, кабинет показывает на&nbsp;карточке тренировки.</p></div></details>
+          <details><summary>Как попасть в&nbsp;личный кабинет?<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary><div class="answer"><p>Откройте <a href="cabinet/">личный кабинет</a> в&nbsp;любом браузере&nbsp;— на&nbsp;телефоне или компьютере&nbsp;— и&nbsp;создайте аккаунт по&nbsp;почте. Клуб добавит вас в&nbsp;группу, и&nbsp;в&nbsp;кабинете появится расписание. Скачивать ничего не&nbsp;нужно.</p><p>На&nbsp;телефоне кабинет удобно добавить на&nbsp;экран «Домой»: на&nbsp;iPhone&nbsp;— в&nbsp;Safari через «Поделиться», на&nbsp;Android&nbsp;— в&nbsp;меню браузера. Вопросы по&nbsp;кабинету&nbsp;— в <a href="support/">поддержку Tennis&nbsp;ID</a>.</p></div></details>
         </div>
       </div>
     </section>
@@ -475,12 +500,12 @@
       <div class="footer__top">
         <div class="footer__col">
           <a class="brand" href="./" aria-label="Tennis ID — на главную"><b>Tennis&nbsp;ID<i>.</i></b></a>
-          <p class="footer__lead" style="margin-top:14px">Теннисная школа и&nbsp;приложение&nbsp;— для&nbsp;детей и&nbsp;взрослых, с&nbsp;нуля и&nbsp;с&nbsp;опытом.</p>
+          <p class="footer__lead" style="margin-top:14px">Теннисная школа в&nbsp;Москве&nbsp;— для&nbsp;детей и&nbsp;взрослых, с&nbsp;нуля и&nbsp;с&nbsp;опытом.</p>
         </div>
         <div class="footer__col">
-          <span class="mono">Приложение</span>
-          <a href="#app">О&nbsp;приложении</a>
-          <a href="#" data-soon>App&nbsp;Store&nbsp;— скоро</a>
+          <span class="mono">Личный кабинет</span>
+          <a href="cabinet/">Войти</a>
+          <a href="#app">О&nbsp;кабинете</a>
           <a href="support/">Поддержка</a>
           <a href="delete-account/">Удаление аккаунта</a>
         </div>
@@ -506,7 +531,7 @@
     </div>
   </footer>
 
-  <script src="assets/config.js?v=7fb9dc02" defer></script>
-  <script src="assets/site.js?v=ac00703b" defer></script>
+  <script src="assets/config.js?v=f1452b81" defer></script>
+  <script src="assets/site.js?v=30aa648d" defer></script>
 </body>
 </html>

@@ -3,20 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Поддержка приложения&nbsp;— Tennis&nbsp;ID</title>
-  <meta name="description" content="Поддержка приложения Tennis ID: почта tennisid@yandex.ru и ответы на частые вопросы о входе, оплате, отмене тренировок и уведомлениях.">
+  <title>Поддержка&nbsp;— Tennis&nbsp;ID</title>
+  <meta name="description" content="Поддержка личного кабинета Tennis ID: почта info@tennis-id.ru и ответы на частые вопросы о входе, оплате и отмене тренировок.">
   <link rel="canonical" href="https://emilsvifullin.github.io/tennis-id-website/support/">
   <meta name="theme-color" content="#080808">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Tennis ID">
-  <meta property="og:title" content="Поддержка приложения — Tennis ID">
-  <meta property="og:description" content="Поддержка приложения Tennis ID: почта tennisid@yandex.ru и ответы на частые вопросы о входе, оплате, отмене тренировок и уведомлениях.">
+  <meta property="og:title" content="Поддержка — Tennis ID">
+  <meta property="og:description" content="Поддержка личного кабинета Tennis ID: почта info@tennis-id.ru и ответы на частые вопросы о входе, оплате и отмене тренировок.">
   <meta property="og:image" content="https://emilsvifullin.github.io/tennis-id-website/assets/og.jpg">
   <meta property="og:locale" content="ru_RU">
   <link rel="icon" href="../favicon.png" type="image/png">
   <link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png">
   <link rel="preload" href="../assets/fonts/intertight-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../assets/site.css?v=45415231">
+  <link rel="stylesheet" href="../assets/site.css?v=e3b05577">
   <script>document.documentElement.classList.add("js")</script>
 </head>
 <body>
@@ -33,66 +33,92 @@
         <a href="../#faq">Вопросы</a>
       </nav>
       <div class="nav__right">
-        <a class="btn btn--chalk btn--sm" href="../#trial">Пробное занятие</a>
+        <a class="nav__login" href="../cabinet/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.4-3 4-4.5 7-4.5s5.6 1.5 7 4.5"/></svg>Войти</a>
+        <a class="btn btn--chalk btn--sm nav__trial" href="../#trial">Пробное занятие</a>
         <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu" aria-label="Открыть меню"><span></span></button>
       </div>
     </div>
-    <nav class="menu" id="menu" aria-label="Разделы сайта" hidden>
-      <a href="../#app">Приложение</a>
-      <a href="../#school">Школа</a>
-      <a href="../#coaches">Тренеры</a>
-      <a href="../#prices">Цены</a>
-      <a href="../#faq">Вопросы</a>
-      <a href="../#trial">Записаться</a>
-    </nav>
+    <div class="menu" id="menu" hidden>
+      <div class="menu__in">
+        <nav class="menu__links" aria-label="Разделы сайта">
+          <a href="../#app">Приложение</a>
+          <a href="../#school">Школа</a>
+          <a href="../#coaches">Тренеры</a>
+          <a href="../#prices">Цены</a>
+          <a href="../#bases">Площадки</a>
+          <a href="../#faq">Вопросы</a>
+          <a href="../#trial">Записаться</a>
+        </nav>
+        <div class="menu__foot">
+          <a class="menu__cabinet" href="../cabinet/">
+            <span class="menu__cabinet-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.4-3 4-4.5 7-4.5s5.6 1.5 7 4.5"/></svg></span>
+            <span><b>Личный кабинет</b><small>Расписание, абонемент и&nbsp;чат с&nbsp;клубом</small></span>
+            <svg class="menu__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>
+          </a>
+          <div class="menu__contacts">
+            <span class="mono">Связаться с&nbsp;клубом</span>
+            <a class="menu__phone" href="tel:+79099438888">+7 (909) 943-88-88</a>
+            <div class="menu__row">
+              <a href="https://t.me/tennis_matchpoint" target="_blank" rel="noopener">Telegram</a>
+              <a href="mailto:tennis@tennismp.ru">tennis@tennismp.ru</a>
+            </div>
+            <p>Дети с&nbsp;5–6&nbsp;лет и&nbsp;взрослые · 4&nbsp;площадки в&nbsp;Москве</p>
+          </div>
+        </div>
+      </div>
+    </div>
   </header>
 
   <main id="main" class="page wrap">
     <section class="page-hero reveal">
-      <span class="label mono">Поддержка приложения</span>
+      <span class="label mono">Поддержка</span>
       <h1>Чем <span class="dim">помочь?</span></h1>
-      <p>Ответы на&nbsp;частые вопросы о&nbsp;приложении Tennis&nbsp;ID&nbsp;— ниже. Не&nbsp;нашли свой&nbsp;— напишите нам.</p>
+      <p>Ответы на&nbsp;частые вопросы о&nbsp;личном кабинете Tennis&nbsp;ID&nbsp;— ниже. Не&nbsp;нашли свой&nbsp;— напишите нам.</p>
     </section>
 
     <div class="mail-card reveal">
       <div>
         <div class="label mono">Почта поддержки</div>
-        <div class="addr">tennisid@yandex.ru</div>
+        <div class="addr">info@tennis-id.ru</div>
         <div class="hint">Укажите почту аккаунта и&nbsp;опишите, что случилось. Скриншот поможет разобраться быстрее.</div>
       </div>
-      <a class="btn" href="mailto:tennisid@yandex.ru?subject=Tennis%20ID%3A%20%D0%B2%D0%BE%D0%BF%D1%80%D0%BE%D1%81"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="m4 7 8 6 8-6"/></svg>Написать</a>
+      <a class="btn" href="mailto:info@tennis-id.ru?subject=Tennis%20ID%3A%20%D0%B2%D0%BE%D0%BF%D1%80%D0%BE%D1%81"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="m4 7 8 6 8-6"/></svg>Написать</a>
     </div>
 
     <section class="block" aria-labelledby="faq-title">
       <h2 id="faq-title" class="reveal">Частые вопросы</h2>
       <div class="faq">
         <details class="reveal">
-          <summary>Как войти в&nbsp;приложение?<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary>
-          <div class="answer"><p>Войдите по&nbsp;почте и&nbsp;паролю, которые указали при&nbsp;регистрации. Если аккаунта ещё нет, на&nbsp;первом экране нажмите <b>«Создайте его»</b>: нужны почта, пароль, имя и&nbsp;фамилия, телефон&nbsp;— по&nbsp;желанию.</p><p>После регистрации клуб добавит вас в&nbsp;группу, и&nbsp;в&nbsp;приложении появится расписание.</p></div>
+          <summary>Как войти в&nbsp;личный кабинет?<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary>
+          <div class="answer"><p>Откройте <a href="../cabinet/">личный кабинет</a> в&nbsp;любом браузере&nbsp;— на&nbsp;телефоне или компьютере&nbsp;— и&nbsp;войдите по&nbsp;почте и&nbsp;паролю. Если аккаунта ещё нет, нажмите <b>«Создайте его»</b>: нужны почта, пароль, имя и&nbsp;фамилия, телефон&nbsp;— по&nbsp;желанию.</p><p>После регистрации клуб добавит вас в&nbsp;группу, и&nbsp;в&nbsp;кабинете появится расписание.</p></div>
+        </details>
+        <details class="reveal">
+          <summary>Как добавить кабинет на&nbsp;экран «Домой»?<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary>
+          <div class="answer"><p><b>iPhone и&nbsp;iPad:</b> откройте кабинет в&nbsp;Safari, нажмите <b>«Поделиться»</b> и&nbsp;выберите <b>«На&nbsp;экран „Домой“»</b>.</p><p><b>Android:</b> откройте кабинет в&nbsp;Chrome, в&nbsp;меню браузера выберите <b>«Добавить на&nbsp;главный экран»</b> или <b>«Установить приложение»</b>.</p><p>Кабинет появится с&nbsp;иконкой Tennis&nbsp;ID и&nbsp;будет открываться как обычное приложение&nbsp;— без&nbsp;адресной строки.</p></div>
         </details>
         <details class="reveal">
           <summary>Забыли пароль&nbsp;— что делать?<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary>
-          <div class="answer"><p>На&nbsp;экране входа нажмите <b>«Забыли пароль?»</b>, введите почту и&nbsp;код из&nbsp;письма, затем задайте новый пароль: не&nbsp;короче 8&nbsp;символов, хотя бы&nbsp;одна буква и&nbsp;одна цифра.</p></div>
+          <div class="answer"><p>На&nbsp;экране входа нажмите <b>«Забыли пароль?»</b> и&nbsp;введите почту&nbsp;— придёт письмо для&nbsp;восстановления. Новый пароль&nbsp;— не&nbsp;короче 8&nbsp;символов, хотя бы&nbsp;одна буква и&nbsp;одна цифра.</p></div>
         </details>
         <details class="reveal">
-          <summary>Код не&nbsp;пришёл на&nbsp;почту<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary>
-          <div class="answer"><p>Письмо обычно приходит за&nbsp;минуту. Проверьте папки «Спам» и&nbsp;«Рассылки» и&nbsp;убедитесь, что почта введена без&nbsp;опечаток.</p><p>Если письма нет, нажмите <b>«Отправить код ещё раз»</b>&nbsp;— кнопка станет активной после короткого таймера. Вводите код из&nbsp;самого последнего письма. Не&nbsp;помогло&nbsp;— напишите на <a href="mailto:tennisid@yandex.ru">tennisid@yandex.ru</a>.</p></div>
+          <summary>Письмо не&nbsp;пришло<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary>
+          <div class="answer"><p>Письмо обычно приходит за&nbsp;минуту. Проверьте папки «Спам» и&nbsp;«Рассылки» и&nbsp;убедитесь, что почта введена без&nbsp;опечаток.</p><p>Если письма нет, запросите его ещё раз&nbsp;— кнопка станет активной после короткого таймера. Используйте самое последнее письмо. Не&nbsp;помогло&nbsp;— напишите на <a href="mailto:info@tennis-id.ru">info@tennis-id.ru</a>.</p></div>
         </details>
         <details class="reveal">
           <summary>Как оплатить абонемент переводом?<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary>
-          <div class="answer"><p>Откройте вкладку <b>«Абонемент»</b> и&nbsp;нажмите <b>«Оплатить»</b>. Приложение покажет сумму и&nbsp;реквизиты клуба для&nbsp;перевода по&nbsp;СБП.</p><p>Переведите деньги в&nbsp;своём банке, вернитесь в&nbsp;приложение и&nbsp;нажмите <b>«Я&nbsp;перевёл»</b>. Клуб проверит перевод и&nbsp;подтвердит оплату&nbsp;— абонемент появится сам.</p><p>Абонемент оплачивается напрямую клубу, а&nbsp;не&nbsp;через App&nbsp;Store. Данные банковских карт приложение не&nbsp;получает.</p></div>
+          <div class="answer"><p>Откройте раздел <b>«Абонемент»</b> и&nbsp;нажмите <b>«Оплатить»</b>. Кабинет покажет сумму и&nbsp;реквизиты клуба для&nbsp;перевода по&nbsp;СБП.</p><p>Переведите деньги в&nbsp;своём банке, вернитесь в&nbsp;кабинет и&nbsp;нажмите <b>«Я&nbsp;перевёл»</b>. Клуб проверит перевод и&nbsp;подтвердит оплату&nbsp;— абонемент появится сам.</p><p>Абонемент оплачивается напрямую клубу. Данные банковских карт кабинет не&nbsp;получает.</p></div>
         </details>
         <details class="reveal">
           <summary>Как отменить тренировку?<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary>
-          <div class="answer"><p>Во&nbsp;вкладке <b>«Расписание»</b> выберите тренировку и&nbsp;нажмите <b>«Отменить запись»</b>.</p><p>Если отменить заранее&nbsp;— до&nbsp;срока, который показан на&nbsp;карточке,&nbsp;— занятие сохранится в&nbsp;абонементе и&nbsp;его можно отработать. Если до&nbsp;начала меньше суток, занятие спишется из&nbsp;абонемента.</p></div>
+          <div class="answer"><p>В&nbsp;разделе <b>«Расписание»</b> выберите тренировку и&nbsp;нажмите <b>«Отменить запись»</b>.</p><p>Если отменить заранее&nbsp;— до&nbsp;срока, который показан на&nbsp;карточке,&nbsp;— занятие сохранится в&nbsp;абонементе и&nbsp;его можно отработать. Если до&nbsp;начала меньше суток, занятие спишется из&nbsp;абонемента.</p></div>
         </details>
         <details class="reveal">
           <summary>Как записаться на&nbsp;отработку?<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary>
-          <div class="answer"><p>Когда у&nbsp;вас есть сохранённое занятие, в&nbsp;приложении появится пометка «Доступна отработка». Выберите удобную тренировку и&nbsp;нажмите <b>«Записать на&nbsp;отработку»</b>&nbsp;— она появится в&nbsp;вашем расписании.</p></div>
+          <div class="answer"><p>Когда у&nbsp;вас есть сохранённое занятие, в&nbsp;кабинете появится пометка «Доступна отработка». Выберите удобную тренировку и&nbsp;нажмите <b>«Записать на&nbsp;отработку»</b>&nbsp;— она появится в&nbsp;вашем расписании.</p></div>
         </details>
         <details class="reveal">
-          <summary>Не&nbsp;приходят уведомления<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary>
-          <div class="answer"><p>Tennis&nbsp;ID напоминает о&nbsp;тренировке за&nbsp;сутки и&nbsp;за&nbsp;2&nbsp;часа, а&nbsp;ещё присылает ответы клуба. Если уведомлений нет, откройте <b>Настройки iPhone → Уведомления → Tennis&nbsp;ID</b> и&nbsp;включите «Допуск уведомлений».</p><p>Проверьте также, что не&nbsp;включены режим «Не&nbsp;беспокоить» или фокусирование.</p></div>
+          <summary>Кабинет не&nbsp;открывается или работает странно<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary>
+          <div class="answer"><p>Обновите страницу. Подойдёт любой современный браузер: Safari, Chrome, Яндекс Браузер, Firefox или Edge. Если кабинет добавлен на&nbsp;экран «Домой», закройте его и&nbsp;откройте снова.</p><p>Не&nbsp;помогло&nbsp;— напишите нам: укажите почту аккаунта, телефон или компьютер и&nbsp;браузер. Скриншот поможет разобраться быстрее.</p></div>
         </details>
       </div>
     </section>
@@ -104,7 +130,7 @@
       </div>
       <div class="info reveal">
         <h3>Ваши данные и&nbsp;аккаунт</h3>
-        <p>Какие данные собирает приложение&nbsp;— в <a href="../privacy/">политике конфиденциальности</a>. Как удалить аккаунт&nbsp;— на <a href="../delete-account/">отдельной странице</a>.</p>
+        <p>Какие данные собирает Tennis&nbsp;ID&nbsp;— в <a href="../privacy/">политике конфиденциальности</a>. Как удалить аккаунт&nbsp;— на <a href="../delete-account/">отдельной странице</a>.</p>
       </div>
     </section>
   </main>
@@ -114,12 +140,12 @@
       <div class="footer__top">
         <div class="footer__col">
           <a class="brand" href="../" aria-label="Tennis ID — на главную"><b>Tennis&nbsp;ID<i>.</i></b></a>
-          <p class="footer__lead" style="margin-top:14px">Теннисная школа и&nbsp;приложение&nbsp;— для&nbsp;детей и&nbsp;взрослых, с&nbsp;нуля и&nbsp;с&nbsp;опытом.</p>
+          <p class="footer__lead" style="margin-top:14px">Теннисная школа в&nbsp;Москве&nbsp;— для&nbsp;детей и&nbsp;взрослых, с&nbsp;нуля и&nbsp;с&nbsp;опытом.</p>
         </div>
         <div class="footer__col">
-          <span class="mono">Приложение</span>
-          <a href="../#app">О&nbsp;приложении</a>
-          <a href="#" data-soon>App&nbsp;Store&nbsp;— скоро</a>
+          <span class="mono">Личный кабинет</span>
+          <a href="../cabinet/">Войти</a>
+          <a href="../#app">О&nbsp;кабинете</a>
           <a href="../support/" aria-current="page">Поддержка</a>
           <a href="../delete-account/">Удаление аккаунта</a>
         </div>
@@ -144,7 +170,7 @@
     </div>
   </footer>
 
-  <script src="../assets/config.js?v=7fb9dc02" defer></script>
-  <script src="../assets/site.js?v=ac00703b" defer></script>
+  <script src="../assets/config.js?v=f1452b81" defer></script>
+  <script src="../assets/site.js?v=30aa648d" defer></script>
 </body>
 </html>

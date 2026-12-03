@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Экраны приложения для сайта из скриншотов App Store и иконки приложения.
 
-Запуск: python3 scripts/app-screens.py "<папка Tennis ID>"
+Запуск: python3 scripts/app-screens.py "<папка Tennis ID App>"
   берёт design/app-store/*.png (1320×2868) и AppIcon.png из репозитория приложения (только чтение) и пишет:
-  - assets/img/0N-*.webp      — целые экраны для макетов телефона (ширина 660);
-  - assets/ui/*-960.webp|avif — вырезки карточек: фон-фото вокруг карточки становится прозрачным
+  - assets/img/0N-*.webp, 0N-*-440.webp — целые экраны для макетов телефона (ширина 660 и 440 для телефонов):
+                                 расписание, абонемент, чат;
+  - assets/ui/*-960|480.webp|avif — вырезки карточек: фон-фото вокруг карточки становится прозрачным
                                  по её собственному контуру (карточки нейтрально-серые или глиняные, фото тёплое);
   - favicon.png, assets/img/icon.png, assets/img/apple-touch-icon.png — из новой иконки.
 """
@@ -21,9 +22,10 @@ SITE = Path(__file__).resolve().parent.parent
 IMG, UI = SITE / "assets" / "img", SITE / "assets" / "ui"
 
 # 1. Целые экраны
-for f in sorted(SHOTS.glob("0*.png")):
+for f in [SHOTS / f"{n}.png" for n in ("02-schedule", "03-membership", "04-chat")]:
     im = Image.open(f).convert("RGB")
-    im.resize((660, round(im.height * 660 / im.width)), Image.LANCZOS).save(IMG / (f.stem + ".webp"), "WEBP", quality=84, method=6)
+    for w, suffix in ((660, ""), (440, "-440")):
+        im.resize((w, round(im.height * w / im.width)), Image.LANCZOS).save(IMG / (f.stem + suffix + ".webp"), "WEBP", quality=84, method=6)
     print("экран", f.stem)
 
 # 2. Вырезки карточек. Карточки лежат на фото: сверху фото тёплое (R−B ≈ 25), а серые карточки нейтральные
@@ -85,10 +87,11 @@ CROPS = [
 ]
 for name, src, rects, tmpl in CROPS:
     card = card_image(src, rects, tmpl)
-    r = card.resize((960, round(card.height * 960 / card.width)), Image.LANCZOS)
-    r.save(UI / f"{name}-960.webp", "WEBP", quality=88, method=6)
-    r.save(UI / f"{name}-960.avif", "AVIF", quality=72)
-    print("вырезка", name, r.size)
+    for w in (960, 480):
+        r = card.resize((w, round(card.height * w / card.width)), Image.LANCZOS)
+        r.save(UI / f"{name}-{w}.webp", "WEBP", quality=88, method=6)
+        r.save(UI / f"{name}-{w}.avif", "AVIF", quality=72)
+        print("вырезка", name, r.size)
 
 # 3. Иконки
 icon = Image.open(ICON).convert("RGB")
