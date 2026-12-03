@@ -9,7 +9,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SITE = "https://emilsvifullin.github.io/tennis-id-website/"
+SITE = "https://tennis-id.ru/"
 
 SECTIONS = [("app", "Приложение"), ("school", "Школа"), ("coaches", "Тренеры"), ("prices", "Цены"), ("faq", "Вопросы")]
 PERSON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"{aria}><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.4-3 4-4.5 7-4.5s5.6 1.5 7 4.5"/></svg>'

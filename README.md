@@ -2,7 +2,7 @@
 
 Сайт Tennis ID — теннисной школы в Москве и её личного кабинета: герой, манифест, кабинет, сезон, прогресс, программы, тренеры, цены, площадки, витрина, **запись на пробное занятие**, вопросы. Приложение для iPhone пока не выходит: всё, что оно умеет, ученики и клуб делают в личном кабинете на сайте (`/cabinet/`), и сайт ведёт туда — кнопки «Войти», «Личный кабинет» в шапке, меню, разделах и подвале. Чистый HTML/CSS/JS без сборщика. Палитра: #080808 · #151515 · #F5F4F0 · #F47532 · #B94D22 · #12363D, шрифты Inter Tight и JetBrains Mono. Публикуется через GitHub Pages из ветки `main`.
 
-Сейчас: https://emilsvifullin.github.io/tennis-id-website/
+Сейчас: https://tennis-id.ru/ (GitHub Pages, файл `CNAME`).
 
 | Страница | Путь |
 | --- | --- |
@@ -45,9 +45,11 @@
 
 Отправляет `POST` в Supabase RPC `tennis_request_trial` (адрес и публичный ключ — в `assets/config.js`). Ответ 200 — id заявки. Ошибки (`too_many_requests`, `invalid_name`, `invalid_phone`, `invalid_age`, `consent_required`) показываются у нужного поля, нет сети — «Проверьте подключение к интернету.»
 
-## Подключить свой домен
+## Домен
 
-1. Выполните `python3 scripts/set-domain.py tennisid.ru` — скрипт заменит адрес в canonical, Open Graph, schema.org, `sitemap.xml`, `robots.txt` и создаст файл `CNAME`. Закоммитьте и отправьте в `main`.
+Сайт открывается на tennis-id.ru: адрес уже прописан в canonical, Open Graph, schema.org, `sitemap.xml`, `robots.txt` и `CNAME`. Как это было настроено (пригодится при переезде на другой домен):
+
+1. `python3 scripts/set-domain.py tennis-id.ru` — скрипт заменяет старый адрес `emilsvifullin.github.io/tennis-id-website` на новый и пишет `CNAME`; для следующего переезда поменяйте в нём `OLD` на текущий адрес. Закоммитьте и отправьте в `main`.
 2. DNS у регистратора (удалите старые A/AAAA для `@`):
 
    | Тип | Имя | Значение |
@@ -62,7 +64,7 @@
    | AAAA | `@` | `2606:50c0:8003::153` |
    | CNAME | `www` | `emilsvifullin.github.io.` |
 
-3. Подождите, пока записи разойдутся (от 15 минут до нескольких часов): `dig tennisid.ru +short`.
+3. Подождите, пока записи разойдутся (от 15 минут до нескольких часов): `dig tennis-id.ru +short`.
 4. В *Settings → Pages* дождитесь галочки у домена и включите **Enforce HTTPS**.
 
 ## Устройство

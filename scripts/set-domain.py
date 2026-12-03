@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Меняет адрес сайта во всех файлах (canonical, Open Graph, schema.org, sitemap, robots) и пишет CNAME.
 
-Запуск: python3 scripts/set-domain.py tennisid.ru
+Запуск: python3 scripts/set-domain.py tennis-id.ru
 """
 import sys
 from pathlib import Path
