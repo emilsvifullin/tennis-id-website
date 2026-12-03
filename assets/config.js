@@ -28,7 +28,7 @@ window.TENNIS_CONFIG = {
     phoneText: "+7 (909) 943-88-88",
     telegram: "https://t.me/tennis_matchpoint",
     email: "tennis@tennismp.ru",
-    appSupport: "info@tennis-id.ru"
+    appSupport: "tennisid@yandex.ru"
   },
 
   trialApi: {

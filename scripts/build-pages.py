@@ -146,7 +146,7 @@ FAQ = [
         "На экране входа нажмите <b>«Забыли пароль?»</b> и введите почту — придёт письмо для восстановления. Новый пароль — не короче 8 символов, хотя бы одна буква и одна цифра."]),
     ("Письмо не пришло", [
         "Письмо обычно приходит за минуту. Проверьте папки «Спам» и «Рассылки» и убедитесь, что почта введена без опечаток.",
-        "Если письма нет, запросите его ещё раз — кнопка станет активной после короткого таймера. Используйте самое последнее письмо. Не помогло — напишите на <a href=\"mailto:info@tennis-id.ru\">info@tennis-id.ru</a>."]),
+        "Если письма нет, запросите его ещё раз — кнопка станет активной после короткого таймера. Используйте самое последнее письмо. Не помогло — напишите на <a href=\"mailto:tennisid@yandex.ru\">tennisid@yandex.ru</a>."]),
     ("Как оплатить абонемент переводом?", [
         "Откройте раздел <b>«Абонемент»</b> и нажмите <b>«Оплатить»</b>. Кабинет покажет сумму и реквизиты клуба для перевода по СБП.",
         "Переведите деньги в своём банке, вернитесь в кабинет и нажмите <b>«Я перевёл»</b>. Клуб проверит перевод и подтвердит оплату — абонемент появится сам.",
@@ -179,10 +179,10 @@ def support():
     <div class="mail-card reveal">
       <div>
         <div class="label mono">Почта поддержки</div>
-        <div class="addr">info@tennis-id.ru</div>
+        <div class="addr">tennisid@yandex.ru</div>
         <div class="hint">Укажите почту аккаунта и опишите, что случилось. Скриншот поможет разобраться быстрее.</div>
       </div>
-      <a class="btn" href="mailto:info@tennis-id.ru?subject=Tennis%20ID%3A%20%D0%B2%D0%BE%D0%BF%D1%80%D0%BE%D1%81">{MAIL_SVG}Написать</a>
+      <a class="btn" href="mailto:tennisid@yandex.ru?subject=Tennis%20ID%3A%20%D0%B2%D0%BE%D0%BF%D1%80%D0%BE%D1%81">{MAIL_SVG}Написать</a>
     </div>
 
     <section class="block" aria-labelledby="faq-title">
@@ -203,7 +203,7 @@ def support():
     </section>
   </main>
 '''
-    return (head("Поддержка — Tennis ID", "Поддержка личного кабинета Tennis ID: почта info@tennis-id.ru и ответы на частые вопросы о входе, оплате и отмене тренировок.", "support/")
+    return (head("Поддержка — Tennis ID", "Поддержка личного кабинета Tennis ID: почта tennisid@yandex.ru и ответы на частые вопросы о входе, оплате и отмене тренировок.", "support/")
             + body + foot(current="support"))
 
 
@@ -227,10 +227,10 @@ def delete_account():
       <div class="mail-card reveal">
         <div>
           <div class="label mono">С почты аккаунта</div>
-          <div class="addr">info@tennis-id.ru</div>
+          <div class="addr">tennisid@yandex.ru</div>
           <div class="hint">Тема — «Удаление аккаунта». Мы удалим аккаунт и сообщим об этом в ответном письме.</div>
         </div>
-        <a class="btn" href="mailto:info@tennis-id.ru?subject=%D0%A3%D0%B4%D0%B0%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%B0%D0%BA%D0%BA%D0%B0%D1%83%D0%BD%D1%82%D0%B0">{MAIL_SVG}Написать письмо</a>
+        <a class="btn" href="mailto:tennisid@yandex.ru?subject=%D0%A3%D0%B4%D0%B0%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%B0%D0%BA%D0%BA%D0%B0%D1%83%D0%BD%D1%82%D0%B0">{MAIL_SVG}Написать письмо</a>
       </div>
     </section>
 
@@ -248,7 +248,7 @@ def delete_account():
     </section>
   </main>
 '''
-    return (head("Удаление аккаунта — Tennis ID", "Как удалить аккаунт Tennis ID: в личном кабинете (Настройки → Конфиденциальность → Удалить аккаунт) или письмом на info@tennis-id.ru.", "delete-account/")
+    return (head("Удаление аккаунта — Tennis ID", "Как удалить аккаунт Tennis ID: в личном кабинете (Настройки → Конфиденциальность → Удалить аккаунт) или письмом на tennisid@yandex.ru.", "delete-account/")
             + body + foot(current="delete"))
 
 
