@@ -219,6 +219,9 @@
 
   // ---------- Шапка и меню ----------
   var nav = $("#nav");
+  // Плавная прокрутка включается после загрузки: переход по ссылке вида /#prices с другой страницы — сразу на месте
+  function ready() { requestAnimationFrame(function () { document.documentElement.classList.add("is-ready"); }); }
+  if (document.readyState === "complete") ready(); else window.addEventListener("load", ready);
   var menuBtn = $(".menu-btn");
   var menu = $("#menu");
   function onScrollNav() { if (nav) nav.classList.toggle("is-scrolled", window.scrollY > 24); }
@@ -375,6 +378,33 @@
   var phoneText = (CFG.contacts && CFG.contacts.phoneText) || "+7 (909) 943-88-88";
   var tried = false;
   var sending = false;
+
+  // На узких экранах форма стоит под заголовком и шагами раздела: ссылки на «#trial» и адрес /#trial
+  // ведут прямо к форме (её верх — под шапкой), иначе на экране оказывается только начало раздела.
+  var trialNarrow = window.matchMedia("(max-width: 1000px)");
+  function trialTop() {
+    // Место в раскладке без учёта transform: форма в этот момент может ещё «подниматься» анимацией появления
+    var el = form.hidden ? success : form, y = 0;
+    for (var n = el; n; n = n.offsetParent) y += n.offsetTop;
+    return Math.max(0, y - (nav ? nav.offsetHeight : 0) - 16);
+  }
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest('a[href="#trial"]');
+    if (!a || !trialNarrow.matches || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    // Сначала запись в истории (с текущей позицией — «Назад» вернёт сюда), потом прокрутка
+    if (location.hash !== "#trial") history.pushState(null, "", "#trial");
+    window.scrollTo({ top: trialTop(), behavior: reduceMotion ? "auto" : "smooth" });
+  });
+  // Открыли /#trial: ставим форму на место сразу и ещё раз после загрузки картинок и шрифтов — если человек сам не листал
+  var touched = false;
+  ["wheel", "touchstart", "keydown", "pointerdown"].forEach(function (ev) { window.addEventListener(ev, function () { touched = true; }, { once: true, passive: true }); });
+  function landOnTrial() {
+    if (touched || location.hash !== "#trial" || !trialNarrow.matches) return;
+    window.scrollTo({ top: trialTop(), behavior: "instant" });
+  }
+  landOnTrial();
+  if (document.readyState !== "complete") window.addEventListener("load", function () { landOnTrial(); requestAnimationFrame(landOnTrial); });
 
   // Возраст 4–17 и список площадок. Значения те же, что уходят в заявку: «4»…«17» и «Название — адрес».
   for (var a = 4; a <= 17; a++) {
