@@ -43,6 +43,9 @@ jobs:
           test -f _site/cabinet/index.html
           test -f _site/cabinet/sw.js
 
+      - name: Minify the site's CSS and JS
+        run: node scripts/minify-assets.mjs _site
+
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site

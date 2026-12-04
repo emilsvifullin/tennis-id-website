@@ -2,7 +2,7 @@
 // Подменяет часы, сессию, fetch и WebSocket: ни один запрос не уходит на сервер, в базе ничего не появляется.
 // Игрок в группе пн/ср 19:00 на Живописной, декабрь оплачен, 16-е отменено заранее и ждёт отработки.
 (function () {
-  var NOW = Date.parse('2026-12-07T09:41:00+03:00');
+  var NOW = Date.parse('2026-12-05T09:41:00+03:00');
   var RealDate = Date, shift = NOW - RealDate.now();
   function FakeDate() {
     var a = Array.prototype.slice.call(arguments);
@@ -53,7 +53,7 @@
       payments: [{ id: 'pay-' + id, pass_id: id, amount: q.price, method: 'sbp', provider: 'transfer', status: 'succeeded', confirmation_url: null, created_at: paid, paid_at: paid }] };
   }
   function msg(id, mine, text, time) {
-    return { id: id, player_id: UID, from_player: mine, text: text, topic: null, reply_to: null, photos: [], files: [], created_at: '2026-12-07T' + time + ':00+03:00', edited_at: null };
+    return { id: id, player_id: UID, from_player: mine, text: text, topic: null, reply_to: null, photos: [], files: [], created_at: '2026-12-05T' + time + ':00+03:00', edited_at: null };
   }
   var DATA = {
     tennis_me: { id: UID, first_name: 'Анна', last_name: 'Смирнова', email: 'anna@example.com', phone: '+79000000000', avatar_path: null, role: 'player', notify_trainings: true, notify_subscription: true, notify_support: true, remind_day_before: true, remind_two_hours: true, created_at: '2026-09-01T10:00:00Z', level: null },
@@ -68,7 +68,7 @@
       msg('c4', false, 'Да, ракетки и мячи есть у тренера — просто скажите ему перед тренировкой.', '09:24'),
       msg('c5', true, 'Спасибо!', '09:25')
     ],
-    tennis_support_state: { player_read_at: '2026-12-07T09:25:00+03:00', club_read_at: '2026-12-07T09:26:00+03:00', unread: 0 }
+    tennis_support_state: { player_read_at: '2026-12-05T09:25:00+03:00', club_read_at: '2026-12-05T09:26:00+03:00', unread: 0 }
   };
 
   var realFetch = window.fetch;

@@ -30,7 +30,7 @@ for name in FILES:
     parts = re.split(r"(<[^>]+>)", src)
     skip = None
     out = []
-    for part in parts:
+    for i, part in enumerate(parts):
         if part.startswith("<"):
             m = re.match(r"<\s*(/?)\s*(script|style|textarea)\b", part, re.I)
             if m:
@@ -39,7 +39,12 @@ for name in FILES:
         elif skip:
             out.append(part)
         else:
-            out.append(fix(part))
+            text = fix(part)
+            # предлог или союз перед ссылкой или выделением («описано в <a>политике</a>») — тоже к следующему слову
+            nxt = parts[i + 1] if i + 1 < len(parts) else ""
+            if re.match(r"<(a|b|i|em|strong|span|abbr|time)\b", nxt):
+                text = re.sub(SHORT.replace("(?=[^\\s<])", "$"), r"\1&nbsp;", text)
+            out.append(text)
     res = "".join(out)
     if res != src:
         p.write_text(res, encoding="utf-8")

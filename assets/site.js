@@ -352,13 +352,29 @@
 
   // ---------- Программы: фото следует за курсором ----------
   if (window.matchMedia("(hover: hover)").matches) {
+    // Не чаще раза за кадр: мышь шлёт события чаще, чем экран обновляется
     $all(".prog-row").forEach(function (row) {
+      var x = 0, y = 0, queued = false;
       row.addEventListener("mousemove", function (e) {
-        var r = row.getBoundingClientRect();
-        row.style.setProperty("--mx", (e.clientX - r.left + 130) + "px");
-        row.style.setProperty("--my", (e.clientY - r.top) + "px");
+        x = e.clientX; y = e.clientY;
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(function () {
+          queued = false;
+          var r = row.getBoundingClientRect();
+          row.style.setProperty("--mx", (x - r.left + 130) + "px");
+          row.style.setProperty("--my", (y - r.top) + "px");
+        });
       });
     });
+  }
+
+  // ---------- Бесконечные анимации (бегущая строка, парящие карточки) — только пока они на экране ----------
+  if ("IntersectionObserver" in window) {
+    var loopIO = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) { en.target.classList.toggle("is-paused", !en.isIntersecting); });
+    });
+    $all(".marquee, .float-y").forEach(function (el) { el.classList.add("is-paused"); loopIO.observe(el); });
   }
 
   // ---------- Форма записи на пробное ----------

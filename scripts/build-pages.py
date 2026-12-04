@@ -38,6 +38,7 @@ def head(title, desc, path, base="../", robots=None, extra_head=""):
   <link rel="icon" href="{base}favicon.png" type="image/png">
   <link rel="apple-touch-icon" href="{base}assets/img/apple-touch-icon.png">
   <link rel="preload" href="{base}assets/fonts/intertight-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="{base}assets/fonts/intertight-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{base}assets/site.css">
   <script>document.documentElement.classList.add("js")</script>
 </head>
@@ -299,23 +300,22 @@ def keep_text(page, path):
 
 
 def not_found():
-    # 404 отдаётся по любому адресу, поэтому базовый путь вычисляем на лету
-    base_script = ('  <script>(function(){var p=location.pathname,b=p.indexOf("/tennis-id-website/")===0?"/tennis-id-website/":"/";'
-                   'document.write(\'<base href="\'+b+\'">\')})()</script>\n')
+    # 404 отдаётся по любому адресу, поэтому все пути — от корня сайта («/assets/…»): браузер не запрашивает стили
+    # и шрифты относительно несуществующей папки. Без <base>, чтобы ссылка «#main» вела на эту же страницу.
     body = '''  <main id="main" class="nf">
     <div>
       <div class="code" aria-hidden="true">404</div>
       <h1>Такой страницы нет</h1>
       <p>Возможно, ссылка устарела или в адресе опечатка.</p>
       <div class="btns">
-        <a class="btn btn--chalk" href="./">На главную</a>
-        <a class="btn btn--line" href="./#trial">Записаться на пробное</a>
+        <a class="btn btn--chalk" href="/">На главную</a>
+        <a class="btn btn--line" href="/#trial">Записаться на пробное</a>
       </div>
     </div>
   </main>
 '''
-    return (head("Страница не найдена — Tennis ID", "Страница не найдена. Вернитесь на главную Tennis ID.", None, base="", robots="noindex", extra_head=base_script)
-            + body + foot(base=""))
+    return (head("Страница не найдена — Tennis ID", "Страница не найдена. Вернитесь на главную Tennis ID.", None, base="/", robots="noindex")
+            + body + foot(base="/"))
 
 
 (ROOT / "support").mkdir(exist_ok=True)
