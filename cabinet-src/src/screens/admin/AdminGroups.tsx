@@ -219,7 +219,10 @@ export function GroupPage({ id }: { id: string }) {
       </SubPage>
     );
   }
-  const free = detail ? Math.max(0, detail.capacity - detail.members.length) : 0;
+  // Until the group itself comes, the catalog's copy draws the card and the count, so nothing jumps when it does.
+  const shown = detail ?? known;
+  const taken = detail ? detail.members.length : (known?.members ?? 0);
+  const free = shown ? Math.max(0, shown.capacity - taken) : 0;
 
   return (
     <SubPage
@@ -232,19 +235,19 @@ export function GroupPage({ id }: { id: string }) {
         </button>
       }
     >
-      {detail ? (
+      {shown ? (
         <div class="slot">
-          <span class="slot__stripe" style={{ background: groupColor(detail.id) }} />
+          <span class="slot__stripe" style={{ background: groupColor(shown.id) }} />
           <div class="slot__main">
-            <h2 class="slot__title">{detail.title}</h2>
+            <h2 class="slot__title">{shown.title}</h2>
             <p class="slot__when">
-              {slotText(detail.weekday, detail.starts_at)} · {detail.duration_minutes} мин
+              {slotText(shown.weekday, shown.starts_at)} · {shown.duration_minutes} мин
             </p>
             <p class="slot__meta">
-              {detail.coach_name && (
+              {shown.coach_name && (
                 <span>
                   <Icon name="person" />
-                  {detail.coach_name}
+                  {shown.coach_name}
                 </span>
               )}
               {court && (
@@ -254,7 +257,7 @@ export function GroupPage({ id }: { id: string }) {
                 </span>
               )}
             </p>
-            <PlacesBar taken={detail.members.length} capacity={detail.capacity} />
+            <PlacesBar taken={taken} capacity={shown.capacity} />
           </div>
         </div>
       ) : (
@@ -268,7 +271,7 @@ export function GroupPage({ id }: { id: string }) {
         </div>
       )}
 
-      <SectionTitle end={detail ? `${detail.members.length} из ${detail.capacity}` : undefined}>Игроки</SectionTitle>
+      <SectionTitle end={shown ? `${taken} из ${shown.capacity}` : undefined}>Игроки</SectionTitle>
       <div class="group">
         <button type="button" class="row row--action" disabled={!detail} onClick={() => setAdds(true)}>
           <span class="row__icon">
@@ -277,7 +280,7 @@ export function GroupPage({ id }: { id: string }) {
           <span class="row__main">
             <span class="row__title">Добавить игроков</span>
           </span>
-          {detail && free === 0 && <span class="row__value">мест нет</span>}
+          {shown && free === 0 && <span class="row__value">мест нет</span>}
         </button>
         {detail ? (
           <>
@@ -306,7 +309,7 @@ export function GroupPage({ id }: { id: string }) {
             ))}
           </>
         ) : (
-          [0, 1, 2].map((i) => <PersonSkeleton key={i} index={i} />)
+          Array.from({ length: Math.min(known?.members ?? 3, 12) }, (_, i) => <PersonSkeleton key={i} index={i} />)
         )}
       </div>
 

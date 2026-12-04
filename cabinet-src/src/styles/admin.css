@@ -31,6 +31,8 @@
 .row--link, .row--person { transition: background-color var(--quick); }
 @media (hover: hover) { a.row:hover, button.row:hover:not(:disabled) { background: rgba(245, 244, 240, 0.04); } }
 .row--person { gap: 12px; padding: 10px 16px; min-height: 60px; }
+/* As tall as a person with a second line (10 + 22 + 2 + 20 + 10), so the list does not grow when it comes. */
+.row--skeleton { min-height: 64px; }
 .row--person + .row--person::before, .group .row--person + .row::before, .group .row + .row--person::before { left: 68px; }
 .row__sub { color: rgba(245, 244, 240, 0.6); line-height: 20px; white-space: nowrap; }
 .row__title { line-height: 22px; white-space: nowrap; }
@@ -196,7 +198,7 @@ button.admin-session:active { transform: scale(0.985); background: #202020; }
 .field textarea { min-height: 96px; resize: vertical; line-height: 1.4; }
 .field--stepper { justify-content: space-between; gap: 12px; min-height: 54px; padding: 0 10px 0 18px; }
 .field--stepper > span { font-size: 17px; font-variant-numeric: tabular-nums; }
-.field__skeleton { display: flex; justify-content: flex-end; padding: 0 18px; }
+.field__skeleton { display: flex; align-items: center; justify-content: flex-end; min-height: 54px; padding: 0 18px; }
 .fields--plate { background: var(--carbon); box-shadow: none; border-radius: 24px; }
 
 /* ---------- A training's sheet from the club's side ---------- */

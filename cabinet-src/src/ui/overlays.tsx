@@ -31,13 +31,52 @@ function lockScroll(): () => void {
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
-/** Keeps Tab inside the layer, closes it on Esc and returns focus where it was when it closes. */
 /** Open layers in the order they opened: the last one answers Esc and keeps Tab, wherever it sits in the DOM. */
 const layerStack: HTMLElement[] = [];
 
+/**
+ * The browser's Back (and Android's back gesture) closes the topmost layer instead of leaving the page under it:
+ * each layer adds a history entry at the same address, Back takes it away, closing the layer by other means takes
+ * it away too.
+ */
+let layerCount = 0;
+let ownPops = 0;
+const backHandlers: { id: number; close: () => void }[] = [];
+const layerOf = (state: unknown) => (state as { layer?: number } | null)?.layer ?? 0;
+window.addEventListener('popstate', (event) => {
+  if (ownPops > 0) {
+    ownPops -= 1;
+    return;
+  }
+  const at = layerOf(event.state);
+  backHandlers.filter((h) => h.id > at).forEach((h) => h.close());
+});
+
+/** Gives a layer its history entry: Back closes it, and closing it otherwise takes the entry away. */
+export function useBackCloses(onBack: () => void): void {
+  const close = useRef(onBack);
+  close.current = onBack;
+  useLayoutEffect(() => {
+    const id = ++layerCount;
+    history.pushState({ layer: id }, '');
+    const handler = { id, close: () => close.current() };
+    backHandlers.push(handler);
+    return () => {
+      backHandlers.splice(backHandlers.indexOf(handler), 1);
+      // Closed by its own button, Esc or a tap outside: its history entry goes too, so Back means the page again.
+      if (layerOf(history.state) === id) {
+        ownPops += 1;
+        history.back();
+      }
+    };
+  }, []);
+}
+
+/** Keeps Tab inside the layer, closes it on Esc or Back and returns focus where it was when it closes. */
 function useLayer(ref: { current: HTMLElement | null }, onEscape: () => void, autoFocus = true): void {
   const escape = useRef(onEscape);
   escape.current = onEscape;
+  useBackCloses(() => escape.current());
   useLayoutEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     const unlock = lockScroll();

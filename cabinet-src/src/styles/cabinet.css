@@ -207,9 +207,9 @@
 }
 
 .next-month { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 18px; background: var(--plate); box-shadow: inset 0 0 0 1px rgba(245, 244, 240, 0.08); cursor: pointer; }
-.next-month > span { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.next-month > span:first-child { flex: 1; display: grid; gap: 2px; min-width: 0; }
 .next-month b { font-weight: 600; font-size: 16px; }
-.next-month small { color: var(--fg-3); font-size: 14px; }
+.next-month small { color: var(--fg-3); font-size: 14px; text-wrap: pretty; }
 .frequency { display: grid; gap: 8px; }
 .frequency__label { margin-left: 4px; color: var(--fg-3); font-size: 13px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; }
 .stepper { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 16px; border-radius: 16px; background: var(--plate); box-shadow: inset 0 0 0 1px rgba(245, 244, 240, 0.08); }
@@ -246,8 +246,9 @@
 
 .transfer__amount { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .transfer__amount .quote__price { margin: 0; }
-.transfer__details .row { min-height: 54px; padding-right: 10px; }
-.transfer__details .row__main { flex: none; width: 96px; }
+.transfer__details .row { min-height: 54px; gap: 10px; padding-right: 10px; }
+/* Labels as wide as their word: the values sit on the right anyway, and the number keeps the room it needs. */
+.transfer__details .row__main { flex: none; width: auto; }
 .transfer__details .row__value { flex: 1; min-width: 0; color: var(--fg); text-align: right; overflow-wrap: anywhere; }
 .transfer__phone { font-variant-numeric: tabular-nums; font-weight: 600; }
 .steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
@@ -280,7 +281,9 @@
 .waiting__photo { position: fixed; inset: 0; background-size: cover; background-position: center; }
 .waiting__photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(8, 8, 8, 0.55) 0%, rgba(8, 8, 8, 0) 30%, rgba(8, 8, 8, 0.1) 45%, rgba(8, 8, 8, 0.78) 68%, var(--black) 92%); }
 .waiting__panel { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; width: 100%; max-width: 460px; margin: 0 auto; padding: calc(var(--safe-top) + 64px) 28px calc(var(--safe-bottom) + 24px); }
-.waiting__content { margin-top: auto; display: grid; gap: 10px; }
+/* One axis, as on the sign-in screens: the wordmark, the title and the words under it share the button's centre. */
+.waiting__content { margin-top: auto; display: grid; gap: 10px; text-align: center; }
+.waiting__content h1, .waiting__content .lead { text-wrap: balance; }
 .waiting__content h1 { font-size: 32px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; }
 .waiting__content .lead { margin-bottom: 14px; }
 @media (min-width: 900px) {
@@ -288,7 +291,6 @@
   .waiting__photo { position: sticky; top: 0; flex: 1.1; height: 100vh; height: 100dvh; }
   .waiting__photo::after { background: linear-gradient(to right, rgba(8, 8, 8, 0) 60%, var(--black) 100%); }
   .waiting__panel { flex: 1; max-width: 560px; justify-content: center; padding: 48px 64px; margin: 0; }
-  .waiting__panel .auth__brand { text-align: left; }
   .waiting__content { margin-top: 48px; }
 }
 
@@ -331,6 +333,11 @@
   pointer-events: none;
 }
 .chat__head > * { pointer-events: auto; }
+/* The scroll edge: messages fade out under the glass title instead of running into its text. */
+.chat__head::before {
+  content: ""; position: absolute; z-index: -1; inset: 0 0 -20px; pointer-events: none;
+  background: linear-gradient(to bottom, rgba(8, 8, 8, 0.82) 0%, rgba(8, 8, 8, 0.6) 55%, rgba(8, 8, 8, 0) 100%);
+}
 .chat__head > span:first-child { pointer-events: none; }
 .chat__back { width: 44px; height: 44px; color: var(--chalk); }
 .chat__back svg { width: 22px; height: 22px; }
@@ -369,7 +376,7 @@
 @media (min-width: 900px) { .chat__list { padding-inline: max(16px, calc((100% - 760px) / 2)); } }
 .chat__earlier { align-self: center; margin: 8px 0 4px; }
 .chat__day { display: flex; flex-direction: column; }
-.chat__date { position: sticky; top: 0; z-index: 2; align-self: center; padding: 8px 0; pointer-events: none; }
+.chat__date { position: sticky; top: calc(var(--safe-top) + 52px); z-index: 2; align-self: center; padding: 8px 0; pointer-events: none; }
 .chat__date span {
   display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px;
   background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px var(--glass-line);

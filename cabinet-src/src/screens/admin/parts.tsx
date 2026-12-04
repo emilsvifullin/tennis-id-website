@@ -220,7 +220,7 @@ export function PersonLine({ name, detail, owes, to, path, end }: { name: string
 
 export function PersonSkeleton({ index }: { index: number }) {
   return (
-    <div class="row row--person" aria-hidden="true">
+    <div class="row row--person row--skeleton" aria-hidden="true">
       <Skeleton width={40} height={40} radius={20} />
       <span class="row__main">
         <Skeleton width={[150, 120, 170, 135, 110, 160][index % 6]} height={15} />

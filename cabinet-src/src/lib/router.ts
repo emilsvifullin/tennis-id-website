@@ -32,7 +32,8 @@ export function navigate(path: string, { replace = false } = {}): void {
   const next = href(path);
   if (location.hash === next) return;
   if (replace) {
-    history.replaceState(history.state, '', next);
+    // A fresh state: an open sheet's history entry becomes the new page's own, and is not taken back on closing.
+    history.replaceState(null, '', next);
     route.value = read();
   } else {
     location.hash = next;

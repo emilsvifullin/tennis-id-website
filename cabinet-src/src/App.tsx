@@ -61,7 +61,8 @@ function Cabinet() {
     if (ready) storage.set(LAST_CABINET, isAdmin.value ? 'club' : isInGroup.value ? 'player' : 'waiting');
   }, [ready]);
 
-  if (phase.value === 'failed' && !profile.value) return <LoadFailed />;
+  // Failed before anything could be shown, the profile itself or the player's schedule after it: say so, with «Повторить».
+  if (phase.value === 'failed') return <LoadFailed />;
   if (!ready) return <CabinetSkeleton club={storage.get(LAST_CABINET) === 'club'} />;
   // Keyed: a player added to a group while the waiting screen is open (or a role changed) gets the new area at once.
   if (isAdmin.value) return <Area key="admin" name="admin" />;

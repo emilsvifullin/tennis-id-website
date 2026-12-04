@@ -2,7 +2,7 @@ import { createPortal } from 'preact/compat';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { download } from '../../lib/backend';
 import { Icon } from '../icons';
-import { toast } from '../overlays';
+import { toast, useBackCloses } from '../overlays';
 import { RemoteImage } from './ChatView';
 
 /** A chat's photos full screen: one at a time, arrows and a swipe between them, Esc to close, «Сохранить фото». */
@@ -20,6 +20,7 @@ export function PhotoViewer({
   const swipe = useRef<number | null>(null);
   const photo = photos[index];
   const go = (step: number) => setIndex((i) => Math.min(photos.length - 1, Math.max(0, i + step)));
+  useBackCloses(onClose);
 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
