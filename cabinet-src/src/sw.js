@@ -38,7 +38,9 @@ function timeout(ms) {
 async function page(request) {
   const cache = await caches.open(SHELL);
   try {
-    const response = await Promise.race([fetch(request), timeout(NAVIGATION_TIMEOUT_MS)]);
+    // Asked of the server every time (a cheap 304 when nothing changed): GitHub Pages lets browsers keep the page
+    // for ten minutes, and a deploy should show at once.
+    const response = await Promise.race([fetch(new Request(request, { cache: 'no-cache' })), timeout(NAVIGATION_TIMEOUT_MS)]);
     if (response.ok) cache.put(SCOPE, response.clone());
     return response;
   } catch {
