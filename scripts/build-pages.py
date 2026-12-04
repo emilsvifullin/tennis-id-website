@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Собирает внутренние страницы с общей шапкой и подвалом: /support/, /delete-account/, /privacy/ (оболочка), 404.html.
+"""Собирает внутренние страницы с общей шапкой и подвалом: /support/, /delete-account/, /privacy/ и /consent/ (оболочки), 404.html.
 
 Запуск: python3 scripts/build-pages.py, затем typograph.py и bump-assets.py.
-Текст политики вставляет build-privacy.py между метками policy:start / policy:end; уже вставленный текст
+Тексты политики и согласия вставляет build-privacy.py между метками policy:start / policy:end; уже вставленный текст
 этот скрипт сохраняет, обновляя только шапку и подвал.
 Шапка и подвал повторяют главную (index.html): меняете одно — поменяйте и другое.
 """
@@ -257,7 +257,7 @@ def privacy():
     <section class="page-hero reveal">
       <span class="label mono">Документ</span>
       <h1>Политика <span class="dim">конфиденциальности</span></h1>
-      <p>Какие данные собирают приложение Tennis ID и этот сайт, зачем и как вы можете ими управлять.</p>
+      <p>Как ООО «Матч-Поинт» обрабатывает и защищает персональные данные на сайте, в личном кабинете и в приложении Tennis ID.</p>
     </section>
 
     <article class="doc">
@@ -266,8 +266,36 @@ def privacy():
     </article>
   </main>
 '''
-    return (head("Политика конфиденциальности — Tennis ID", "Политика конфиденциальности приложения и сайта Tennis ID: какие данные собираются, зачем и как ими управлять.", "privacy/")
+    return (head("Политика конфиденциальности — Tennis ID", "Политика конфиденциальности Tennis ID: как ООО «Матч-Поинт» обрабатывает и защищает персональные данные на сайте, в личном кабинете и в приложении.", "privacy/")
             + body + foot(current="privacy"))
+
+
+def consent():
+    body = '''  <main id="main" class="page wrap">
+    <section class="page-hero reveal">
+      <span class="label mono">Документ</span>
+      <h1>Согласие <span class="dim">на обработку данных</span></h1>
+      <p>Его вы даёте, когда отправляете заявку на пробное занятие. Как мы обрабатываем данные в целом, описано в <a href="../privacy/">политике конфиденциальности</a>.</p>
+    </section>
+
+    <article class="doc">
+<!-- policy:start -->
+<!-- policy:end -->
+    </article>
+  </main>
+'''
+    return (head("Согласие на обработку персональных данных — Tennis ID", "Согласие на обработку персональных данных при записи на пробное занятие в теннисной школе Tennis ID.", "consent/")
+            + body + foot())
+
+
+def keep_text(page, path):
+    """Переносит уже вставленный текст документа (между метками) в новую оболочку."""
+    if path.exists():
+        cur = path.read_text(encoding="utf-8")
+        if "<!-- policy:start -->" in cur and "<!-- policy:end -->" in cur:
+            body = cur.split("<!-- policy:start -->", 1)[1].split("<!-- policy:end -->", 1)[0]
+            page = page.replace("<!-- policy:start -->\n<!-- policy:end -->", "<!-- policy:start -->" + body + "<!-- policy:end -->")
+    path.write_text(page, encoding="utf-8")
 
 
 def not_found():
@@ -293,16 +321,11 @@ def not_found():
 (ROOT / "support").mkdir(exist_ok=True)
 (ROOT / "delete-account").mkdir(exist_ok=True)
 (ROOT / "privacy").mkdir(exist_ok=True)
+(ROOT / "consent").mkdir(exist_ok=True)
 (ROOT / "support" / "index.html").write_text(support(), encoding="utf-8")
 (ROOT / "delete-account" / "index.html").write_text(delete_account(), encoding="utf-8")
-# Уже вставленную политику не теряем: переносим всё между метками в новую оболочку
-page = privacy()
-old = ROOT / "privacy" / "index.html"
-if old.exists():
-    cur = old.read_text(encoding="utf-8")
-    if "<!-- policy:start -->" in cur and "<!-- policy:end -->" in cur:
-        body = cur.split("<!-- policy:start -->", 1)[1].split("<!-- policy:end -->", 1)[0]
-        page = page.replace("<!-- policy:start -->\n<!-- policy:end -->", "<!-- policy:start -->" + body + "<!-- policy:end -->")
-old.write_text(page, encoding="utf-8")
+# Уже вставленные политику и согласие не теряем
+keep_text(privacy(), ROOT / "privacy" / "index.html")
+keep_text(consent(), ROOT / "consent" / "index.html")
 (ROOT / "404.html").write_text(not_found(), encoding="utf-8")
-print("Готово: support, delete-account, privacy (оболочка), 404")
+print("Готово: support, delete-account, privacy и consent (оболочки), 404")

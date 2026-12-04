@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FILES = ["index.html", "404.html", "support/index.html", "delete-account/index.html", "privacy/index.html"]
+FILES = ["index.html", "404.html", "support/index.html", "delete-account/index.html", "privacy/index.html", "consent/index.html"]
 SHORT = r"(?<![\wА-Яа-яЁё&;-])([А-Яа-яЁёA-Za-z]{1,2}|для|без|над|под|при|про|ул\.|стр\.)[ \t]+(?=[^\s<])"
 
 

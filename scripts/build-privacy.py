@@ -4,7 +4,7 @@
 Запуск: python3 scripts/build-privacy.py путь/к/PrivacyPolicy.md ["название клуба" "ИНН"]
 
 Без второго аргумента {{OPERATOR}} заменяется заметной пометкой «[название клуба и ИНН]».
-Раздел из privacy/site-requests.md добавляется перед «Изменениями».
+Заодно собирает consent/index.html из consent/consent.md — отдельного согласия для формы заявки.
 Понимает то, что есть в PrivacyPolicy.md: заголовки #/##, абзацы, списки «- », **жирный**.
 """
 import html
@@ -22,6 +22,7 @@ def inline(text: str, operator: str) -> str:
     text = html.escape(text, quote=False)
     text = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", text)
     text = text.replace(EMAIL, f'<a href="mailto:{EMAIL}">{EMAIL}</a>')
+    text = re.sub(r"tennis-id\.ru/([a-z-]+/)?", lambda m: f'<a href="https://{m.group(0)}">{m.group(0)}</a>', text)
     text = text.replace("{{OPERATOR}}", operator)
     text = text.replace("{{OPERATOR_NAME}}", NAME or '<mark class="todo">[название клуба]</mark>')
     return text.replace("{{OPERATOR_INN}}", INN or '<mark class="todo">[ИНН]</mark>')
@@ -67,22 +68,23 @@ def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     md = Path(sys.argv[1]).read_text(encoding="utf-8")
-    # Раздел о заявках с сайта — перед «Изменениями»
-    extra = ROOT / "privacy" / "site-requests.md"
-    if extra.exists():
-        add = extra.read_text(encoding="utf-8").strip() + "\n\n"
-        md = md.replace("## Изменения", add + "## Изменения") if "## Изменения" in md else md + "\n\n" + add
     if len(sys.argv) > 3:
         NAME, INN = html.escape(sys.argv[2], quote=False), html.escape(sys.argv[3], quote=False)
     if len(sys.argv) > 2:
         operator = html.escape(sys.argv[2], quote=False)
     else:
         operator = '<mark class="todo">[название клуба и ИНН]</mark>'
-    body = convert(md, operator)
-    page = PAGE.read_text(encoding="utf-8")
+    write(PAGE, convert(md, operator))
+    consent = ROOT / "consent" / "consent.md"
+    if consent.exists():
+        write(ROOT / "consent" / "index.html", convert(consent.read_text(encoding="utf-8"), operator))
+
+
+def write(path: Path, body: str):
+    page = path.read_text(encoding="utf-8")
     a, b = page.index(START) + len(START), page.index(END)
-    PAGE.write_text(page[:a] + "\n" + body + "\n" + page[b:], encoding="utf-8")
-    print(f"privacy/index.html обновлён ({len(body)} символов)")
+    path.write_text(page[:a] + "\n" + body + "\n" + page[b:], encoding="utf-8")
+    print(f"{path.relative_to(ROOT)} обновлён ({len(body)} символов)")
 
 
 if __name__ == "__main__":
