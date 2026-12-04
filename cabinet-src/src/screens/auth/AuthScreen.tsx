@@ -237,7 +237,7 @@ function AccountForm({
         )}
         {registration && (
           <p class="auth__policy">
-            Создавая аккаунт, вы соглашаетесь с{' '}
+            Создавая аккаунт, вы подтверждаете, что ознакомились с{' '}
             <a href="../privacy/" target="_blank" rel="noopener">
               политикой конфиденциальности
             </a>
