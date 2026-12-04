@@ -1,4 +1,4 @@
-/* ---------- Signing in: the photo, the wordmark and its line, the form ---------- */
+/* ---------- Signing in: the photo, the wordmark, the form ---------- */
 .auth { position: relative; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
 .auth__photo {
   position: fixed; inset: 0;
@@ -16,21 +16,23 @@
 }
 .auth__brand { text-align: center; font: 600 30px/1 var(--sans); letter-spacing: 0.01em; }
 .auth__brand i { color: var(--clay); font-style: normal; }
-.auth__content { margin-top: auto; padding-top: 40px; animation: rise-in 0.4s var(--ease-out) both; }
-.auth__tagline { margin: 12px auto 0; max-width: 320px; text-align: center; color: rgba(245, 244, 240, 0.8); font-size: 16px; line-height: 1.35; text-wrap: balance; text-shadow: 0 1px 12px rgba(8, 8, 8, 0.6); }
+.auth__content { margin-top: auto; padding-top: 40px; }
+.auth__content.is-entering { animation: rise-in 0.4s var(--ease-out) both; }
 .auth__switch { display: flex; justify-content: center; align-items: baseline; flex-wrap: wrap; gap: 4px; margin: 0; font-size: 15px; color: rgba(245, 244, 240, 0.65); }
-.auth__switch button { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--fg); font-weight: 600; }
+.auth__switch button { position: relative; min-height: 44px; padding: 0; border: 0; background: none; color: var(--fg); font-weight: 600; }
+/* No side padding, so the line's text sits exactly on the column's axis; the tap area reaches out instead. */
+.auth__switch button::after { content: ""; position: absolute; inset: 0 -8px; }
 .auth__form { display: grid; gap: 0; padding: 24px 20px 18px; border-radius: 28px; background: rgba(14, 14, 13, 0.78); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); backdrop-filter: blur(30px) saturate(140%); -webkit-backdrop-filter: blur(30px) saturate(140%); }
 .auth__title { margin-bottom: 18px; font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
 .auth__lead { margin: -8px 0 18px; color: var(--fg-2); overflow-wrap: anywhere; }
 .auth__lead b { color: var(--fg); font-weight: 600; }
 .auth__back { justify-self: start; margin-bottom: 4px; }
-.auth__forgot { justify-self: end; margin-top: 6px; min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--fg-2); font-size: 15px; }
+.auth__forgot { justify-self: center; margin-top: 6px; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--fg-2); font-size: 15px; }
 @media (hover: hover) { .auth__forgot:hover { color: var(--fg); } }
 .auth__actions { display: grid; gap: 4px; margin-top: 18px; }
-.auth__resend { min-height: 44px; border: 0; background: none; color: var(--fg); font-size: 15px; font-weight: 600; }
+.auth__resend { justify-self: center; min-height: 44px; padding: 0 8px; text-align: center; border: 0; background: none; color: var(--fg); font-size: 15px; font-weight: 600; }
 .auth__resend:disabled { color: var(--fg-3); font-weight: 500; font-variant-numeric: tabular-nums; }
-.auth__policy { margin-top: 6px; text-align: center; font-size: 13px; color: var(--fg-3); }
+.auth__policy { justify-self: center; margin-top: 6px; text-align: center; text-wrap: balance; font-size: 13px; color: var(--fg-3); }
 .auth__policy a { color: var(--fg-2); }
 .auth__code { font-family: var(--mono); font-size: 22px !important; letter-spacing: 0.4em; }
 .auth__code::placeholder { font-family: var(--sans); letter-spacing: 0; font-size: 17px; }
@@ -40,11 +42,8 @@
   .auth__photo { position: sticky; top: 0; flex: 1.1; height: 100vh; height: 100dvh; }
   .auth__photo::after { background: linear-gradient(to right, rgba(8, 8, 8, 0) 60%, var(--black) 100%), linear-gradient(to bottom, rgba(8, 8, 8, 0.35), rgba(8, 8, 8, 0) 40%); }
   /* Pinned from the top, not centred: the wordmark stays put when the form under it grows or shrinks. */
-  .auth__panel { flex: 1; max-width: 560px; justify-content: flex-start; padding: clamp(48px, calc(50vh - 240px), 240px) 64px 48px; margin: 0; }
+  .auth__panel { flex: 1; max-width: 560px; justify-content: flex-start; padding: clamp(48px, calc(50vh - 230px), 260px) 64px 48px; margin: 0; }
   .auth__brand { text-align: left; }
-  .auth__content { margin-top: 40px; padding-top: 0; }
-  .auth__tagline { margin: 14px 0 0; max-width: none; color: var(--fg-2); text-shadow: none; }
+  .auth__content { margin-top: 48px; padding-top: 0; }
   .auth__form { padding: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
-  .auth__tagline { text-align: left; font-size: 19px; text-wrap: pretty; }
-  .auth__switch { justify-content: flex-start; }
 }

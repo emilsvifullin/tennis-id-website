@@ -44,7 +44,13 @@ function focusOnDesktop(input: HTMLInputElement | null): void {
 }
 
 export function AuthScreen() {
-  const [mode, setMode] = useState<Mode>(() => (needsName.value ? 'registration' : 'signIn'));
+  const [mode, setModeNow] = useState<Mode>(() => (needsName.value ? 'registration' : 'signIn'));
+  // The first form is simply there; only a change of form (to registration, recovery and back) slides in.
+  const [moved, setMoved] = useState(false);
+  const setMode = (next: Mode) => {
+    setMoved(true);
+    setModeNow(next);
+  };
   const [email, setEmail] = useState('');
 
   useEffect(() => {
@@ -58,9 +64,6 @@ export function AuthScreen() {
   else if (mode === 'recovery') content = <RecoveryForm email={email} setEmail={setEmail} onBack={() => setMode('signIn')} />;
   else content = <AccountForm mode={mode} setMode={setMode} email={email} setEmail={setEmail} />;
 
-  // The wordmark's line stays put while sign-in, registration and recovery change under it.
-  const accountStep = !(needsNewPassword.value && session.value) && !pendingCode.value && !needsName.value;
-
   return (
     <div class="auth">
       <div class="auth__photo" style={{ backgroundImage: `url(${wallUrl('welcome')})` }} aria-hidden="true" />
@@ -68,8 +71,7 @@ export function AuthScreen() {
         <div class="auth__brand" aria-label="Tennis ID">
           TENNIS&nbsp;ID<i>.</i>
         </div>
-        {accountStep && <p class="auth__tagline">Личный кабинет теннисной школы: расписание, абонемент и&nbsp;чат с&nbsp;клубом.</p>}
-        <div class="auth__content" key={contentKey(mode)}>
+        <div class={`auth__content${moved || contentKey(mode) !== mode ? ' is-entering' : ''}`} key={contentKey(mode)}>
           {content}
         </div>
       </div>
@@ -236,8 +238,9 @@ function AccountForm({
         )}
         {registration && (
           <p class="auth__policy">
-            Создавая аккаунт, вы подтверждаете, что ознакомились с{' '}
-            <a href="../privacy/" target="_blank" rel="noopener">
+            Создавая аккаунт, вы подтверждаете, что ознакомились с{'\u00a0'}
+            {/* A click opens the policy in its own tab; coming back, the link should not wear a keyboard focus ring. */}
+            <a href="../privacy/" target="_blank" rel="noopener" onClick={(e) => e.detail > 0 && e.currentTarget.blur()}>
               политикой конфиденциальности
             </a>
           </p>
