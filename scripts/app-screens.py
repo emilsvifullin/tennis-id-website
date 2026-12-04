@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""Экраны приложения для сайта из скриншотов App Store и иконки приложения.
+"""Вырезки интерфейса для сайта из скриншотов App Store и иконки приложения.
 
 Запуск: python3 scripts/app-screens.py "<папка Tennis ID App>"
   берёт design/app-store/*.png (1320×2868) и AppIcon.png из репозитория приложения (только чтение) и пишет:
-  - assets/img/0N-*.webp, 0N-*-440.webp — целые экраны для макетов телефона (ширина 660 и 440 для телефонов):
-                                 расписание, абонемент, чат;
   - assets/ui/*-960|480.webp|avif — вырезки карточек: фон-фото вокруг карточки становится прозрачным
                                  по её собственному контуру (карточки нейтрально-серые или глиняные, фото тёплое);
   - favicon.png, assets/img/icon.png, assets/img/apple-touch-icon.png — из новой иконки.
+Целые экраны для макетов телефона снимаются с самого кабинета: node scripts/cabinet-screens.mjs.
 """
 import sys
 from pathlib import Path
@@ -21,14 +20,7 @@ ICON = APP / "ios" / "TennisID" / "Resources" / "Assets.xcassets" / "AppIcon.app
 SITE = Path(__file__).resolve().parent.parent
 IMG, UI = SITE / "assets" / "img", SITE / "assets" / "ui"
 
-# 1. Целые экраны
-for f in [SHOTS / f"{n}.png" for n in ("02-schedule", "03-membership", "04-chat")]:
-    im = Image.open(f).convert("RGB")
-    for w, suffix in ((660, ""), (440, "-440")):
-        im.resize((w, round(im.height * w / im.width)), Image.LANCZOS).save(IMG / (f.stem + suffix + ".webp"), "WEBP", quality=84, method=6)
-    print("экран", f.stem)
-
-# 2. Вырезки карточек. Карточки лежат на фото: сверху фото тёплое (R−B ≈ 25), а серые карточки нейтральные
+# 1. Вырезки карточек. Карточки лежат на фото: сверху фото тёплое (R−B ≈ 25), а серые карточки нейтральные
 #    (R−B ≈ 3) — по этой разнице берём точную форму верхнего левого угла карточки, зеркалим её на остальные
 #    углы и вырезаем карточку по точному прямоугольнику (снизу фото тёмное, там цвет не помогает).
 BG, GRAY = 25.0, 3.0
@@ -93,7 +85,7 @@ for name, src, rects, tmpl in CROPS:
         r.save(UI / f"{name}-{w}.avif", "AVIF", quality=72)
         print("вырезка", name, r.size)
 
-# 3. Иконки
+# 2. Иконки
 icon = Image.open(ICON).convert("RGB")
 icon.resize((256, 256), Image.LANCZOS).save(IMG / "icon.png", optimize=True)
 icon.resize((180, 180), Image.LANCZOS).save(IMG / "apple-touch-icon.png", optimize=True)
