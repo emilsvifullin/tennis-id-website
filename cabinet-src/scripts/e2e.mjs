@@ -254,14 +254,18 @@ async function run() {
  */
 async function frequencySteps(admin, player) {
   const mine = async () => (await call(player, 'tennis_me')).frequency_request;
+  // The player's groups depend on the steps before (the full run moves them around): the request says how many it has.
   let first;
+  let current = 0;
+  const not = (n) => (n === current ? n + 1 : n);
   await step('frequency: player asks, asks again, takes it back', async () => {
     await expectError(player, 'tennis_request_frequency', { p_frequency: 9 }, 'invalid_frequency');
-    await expectError(player, 'tennis_request_frequency', { p_frequency: 2 }, 'same_frequency');
-    first = await call(player, 'tennis_request_frequency', { p_frequency: 3 });
-    assert(first.status === 'pending' && first.from === 2 && first.to === 3, `request: ${JSON.stringify(first)}`);
-    const again = await call(player, 'tennis_request_frequency', { p_frequency: 4 });
-    assert(again.id === first.id && again.to === 4, 'asking again made a second request');
+    first = await call(player, 'tennis_request_frequency', { p_frequency: 7 });
+    current = first.from;
+    assert(first.status === 'pending' && first.to === 7 && current !== 7, `request: ${JSON.stringify(first)}`);
+    if (current >= 1) await expectError(player, 'tennis_request_frequency', { p_frequency: current }, 'same_frequency');
+    const again = await call(player, 'tennis_request_frequency', { p_frequency: 8 });
+    assert(again.id === first.id && again.to === 8, 'asking again made a second request');
     const shown = await mine();
     assert(shown && shown.id === first.id && shown.status === 'pending', 'tennis_me does not show the open request');
     const list = await call(admin, 'tennis_admin_frequency_requests');
@@ -272,12 +276,12 @@ async function frequencySteps(admin, player) {
     await expectError(admin, 'tennis_admin_decide_frequency_request', { p_id: first.id, p_status: 'done', p_reply: null }, 'request_not_open');
   });
   await step('frequency: club marks one done with a reply, declines another', async () => {
-    const asked = await call(player, 'tennis_request_frequency', { p_frequency: 1 });
+    const asked = await call(player, 'tennis_request_frequency', { p_frequency: not(1) });
     await expectError(player, 'tennis_admin_decide_frequency_request', { p_id: asked.id, p_status: 'done', p_reply: null }, '');
     await call(admin, 'tennis_admin_decide_frequency_request', { p_id: asked.id, p_status: 'done', p_reply: 'Оставили субботу' });
     let shown = await mine();
     assert(shown && shown.status === 'done' && shown.reply === 'Оставили субботу', `answer: ${JSON.stringify(shown)}`);
-    const next = await call(player, 'tennis_request_frequency', { p_frequency: 3 });
+    const next = await call(player, 'tennis_request_frequency', { p_frequency: not(3) });
     assert(next.id !== asked.id && next.status === 'pending', 'a new request after an answer');
     await call(admin, 'tennis_admin_decide_frequency_request', { p_id: next.id, p_status: 'declined', p_reply: null });
     shown = await mine();
