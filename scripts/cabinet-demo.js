@@ -93,16 +93,28 @@
   FakeSocket.CONNECTING = 0; FakeSocket.OPEN = 1; FakeSocket.CLOSING = 2; FakeSocket.CLOSED = 3;
   window.WebSocket = FakeSocket;
 
-  // As a phone with the cabinet on its home screen: the status bar over the top 62 pt, the home bar under 34.
-  // Размеры и места значков — как на прежних снимках экрана iPhone (в pt): время с 61, значки 313–399.
-  var css = ':root{--safe-top:62px!important;--safe-bottom:34px!important}' +
-    '.sbar{position:fixed;z-index:9999;top:0;left:0;right:0;height:62px;display:flex;align-items:center;justify-content:space-between;padding:2px 41px 0 60px;pointer-events:none;color:#fff;font:500 17px/1 -apple-system,"SF Pro Text",system-ui;letter-spacing:-.2px}' +
-    '.sbar i{display:flex;gap:8px;align-items:center}';
-  var svg = '<svg width="21" height="13.3" viewBox="0 0 21 13.3"><rect x="0" y="7.3" width="3.3" height="6" rx="1" fill="#fff"/><rect x="5.9" y="5.3" width="3.3" height="8" rx="1" fill="#fff"/><rect x="11.8" y="2.6" width="3.3" height="10.7" rx="1" fill="#fff"/><rect x="17.7" y="0" width="3.3" height="13.3" rx="1" fill="#fff"/></svg>' +
-    '<svg width="19.3" height="13.3" viewBox="0 0 19.3 13.3"><path fill="#fff" d="M0.25 3.9A13.3 13.3 0 0 1 19.05 3.9L16.93 6.02A10.3 10.3 0 0 0 2.37 6.02ZM3.57 7.22A8.6 8.6 0 0 1 15.73 7.22L13.68 9.27A5.7 5.7 0 0 0 5.62 9.27ZM9.65 13.3L7.46 11.11A3.1 3.1 0 0 1 11.84 11.11Z"/></svg>' +
-    '<svg width="30.7" height="13.3" viewBox="0 0 30.7 13.3"><rect x="0" y="0" width="27.4" height="13.3" rx="4.2" fill="#fff"/><path d="M28.6 4.4v4.5c1-.3 1.7-1.2 1.7-2.25s-.7-1.95-1.7-2.25Z" fill="#fff" fill-opacity=".6"/></svg>';
+  // Как снимается страница (?shot= в адресе кабинета):
+  //   phone   — кабинет в браузере телефона: сверху адресная строка tennis-id.ru/cabinet, без строки состояния;
+  //   desktop — кабинет в окне браузера на компьютере, рамку окна рисует сам сайт;
+  //   cutout  — как phone, но без фона и адресной строки: из страницы вырезаются карточки с прозрачными краями.
+  var shot = new URLSearchParams(location.search).get('shot') || 'phone';
+  var css = '';
+  var bar = '';
+  if (shot === 'phone') {
+    css = ':root{--safe-top:58px!important;--safe-bottom:0px!important}' +
+      '.urlbar{position:fixed;z-index:9999;top:0;left:0;right:0;height:58px;display:flex;align-items:center;padding:6px 14px 0;background:rgba(12,12,11,.94);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);box-shadow:0 1px 0 rgba(245,244,240,.08);pointer-events:none}' +
+      '.urlbar div{flex:1;height:38px;display:flex;align-items:center;justify-content:center;gap:7px;border-radius:19px;background:rgba(245,244,240,.1);color:#f5f4f0;font:500 15px/1 var(--sans);letter-spacing:0}' +
+      '.urlbar span{color:rgba(245,244,240,.55)}';
+    bar = '<div><svg width="11" height="14" viewBox="0 0 11 14" aria-hidden="true"><rect x="0" y="6" width="11" height="8" rx="2" fill="rgba(245,244,240,.7)"/><path d="M2.6 6.5V4.4a2.9 2.9 0 0 1 5.8 0v2.1" fill="none" stroke="rgba(245,244,240,.7)" stroke-width="1.6"/></svg><b style="font-weight:inherit">tennis-id.ru<span>/cabinet</span></b></div>';
+  } else if (shot === 'cutout') {
+    css = ':root{--safe-top:0px!important;--safe-bottom:0px!important}' +
+      'html,body,#app,.shell,.shell__main{background:transparent!important}.wall,.tabbar{display:none!important}' +
+      '.session,.membership{background:#151515!important}';  // карточки на сайте лежат поверх фото: без просвета
+  } else {
+    css = ':root{--safe-top:0px!important;--safe-bottom:0px!important}';
+  }
   document.addEventListener('DOMContentLoaded', function () {
     var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
-    var bar = document.createElement('div'); bar.className = 'sbar'; bar.innerHTML = '<b>09:41</b><i>' + svg + '</i>'; document.body.appendChild(bar);
+    if (bar) { var b = document.createElement('div'); b.className = 'urlbar'; b.innerHTML = bar; document.body.appendChild(b); }
   });
 })();

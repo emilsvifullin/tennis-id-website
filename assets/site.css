@@ -1,4 +1,4 @@
-/* Tennis ID — сайт приложения и школы.
+/* Tennis ID — сайт школы и её личного кабинета.
    Палитра: Black #080808 · Carbon #151515 · Chalk #F5F4F0 · Clay #F47532 · Burnt #B94D22 · Teal #12363D.
    Шрифты: Inter Tight (заголовки и текст), JetBrains Mono (подписи). */
 
@@ -250,25 +250,27 @@ html.menu-open { overflow: hidden; }
 .ui--today { left: 0; bottom: 0; width: 52%; }
 .ui--days { right: 0; top: 0; width: 64%; }
 .pill-note { position: absolute; left: 4%; top: 31%; display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 10px; border-radius: 999px; background: rgba(20, 20, 20, 0.62); border: 1px solid rgba(255, 255, 255, 0.14); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); font-size: 14px; color: var(--chalk); white-space: nowrap; }
-.pill-note i { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--clay); display: grid; place-items: center; font: normal 600 13px/1 var(--sans); letter-spacing: 0; white-space: nowrap; color: var(--black); }
+.pill-note i { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--clay); display: grid; place-items: center; color: var(--black); }
+.pill-note i svg { width: 12px; height: 14px; }
+.pill-note b { font-weight: inherit; }
+.pill-note span { color: var(--fg-2); }
 .float-y { animation: floaty 9s ease-in-out infinite; }
 .float-y--2 { animation-delay: -4.5s; }
 @keyframes floaty { 0%, 100% { translate: 0 0; } 50% { translate: 0 -10px; } }
 @media (max-width: 960px) { .identity__grid { grid-template-columns: 1fr; } .identity__media { order: -1; padding: 24px 0 40px; } .portrait { width: 86%; } .ui--today { width: 64%; } .ui--days { width: 74%; right: 0; } .pill-note { display: none; } }
 
-/* ---------- Сезон: функции приложения ---------- */
+/* ---------- Сезон: что умеет кабинет ---------- */
 .season__grid { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 64px; align-items: start; }
 .season__sticky { position: sticky; top: 96px; display: grid; place-items: center; min-height: calc(100vh - 140px); }
 .season__sticky .phone { --w: clamp(240px, 33vh, 300px); }
-/* Макет iPhone. Экран — ровно в пропорциях скриншота (1320×2868), поэтому снимок не обрезается и не уходит под рамку;
-   скругление экрана — как у дисплея iPhone (62 pt при ширине 440 pt), рамка повторяет его с отступом --b. */
-.phone { --w: 300px; --b: calc(var(--w) * 0.034); --sr: calc((var(--w) - var(--b) * 2) * 0.141); position: relative; width: var(--w); flex: none; padding: var(--b); border-radius: calc(var(--sr) + var(--b)); background: linear-gradient(150deg, #5a5a5a 0%, #1a1a1a 24%, #0b0b0b 52%, #2a2a2a 80%, #5c5c5c 100%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2), inset 0 0 0 calc(var(--b) * 0.4) #060606, 0 60px 120px -50px rgba(0, 0, 0, 0.9); }
+/* Телефон с кабинетом в браузере. Экран — ровно в пропорциях снимка (1320×2868), поэтому он не обрезается и не уходит
+   под рамку; адресная строка tennis-id.ru/cabinet — на самом снимке (scripts/cabinet-screens.mjs). Рамка нейтральная:
+   тонкая, без выреза под камеру, скругление экрана --sr, рамка повторяет его с отступом --b. */
+.phone { --w: 300px; --b: calc(var(--w) * 0.03); --sr: calc((var(--w) - var(--b) * 2) * 0.09); position: relative; width: var(--w); flex: none; padding: var(--b); border-radius: calc(var(--sr) + var(--b)); background: #121211; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 60px 120px -50px rgba(0, 0, 0, 0.9); }
 .phone__screen { position: relative; aspect-ratio: 1320 / 2868; overflow: hidden; border-radius: var(--sr); background: #000; isolation: isolate; }
 .phone__screen > img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .phone--swap .phone__screen > img { opacity: 0; transform: scale(1.03); transition: opacity 0.6s var(--ease), transform 0.8s var(--ease); }
 .phone--swap .phone__screen > img.is-active { opacity: 1; transform: none; }
-/* Dynamic Island: 126×37 pt на 11 pt от верха экрана шириной 440 pt */
-.phone__island { position: absolute; z-index: 4; top: calc(var(--b) + (var(--w) - var(--b) * 2) * 0.025); left: 50%; width: calc((var(--w) - var(--b) * 2) * 0.286); height: calc((var(--w) - var(--b) * 2) * 0.084); transform: translateX(-50%); border-radius: 999px; background: #000; }
 .srows { border-top: 1px solid var(--line); }
 @media (min-width: 961px) { .srows { padding-bottom: calc(50vh - 120px); } }
 .srow { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px 16px; width: 100%; padding: 26px 0; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; cursor: pointer; color: var(--fg-3); color: color-mix(in srgb, var(--fg) 56%, var(--bg)); transition: color 0.4s var(--ease); }
@@ -348,7 +350,7 @@ html.menu-open { overflow: hidden; }
   .coaches { display: flex; gap: 14px; margin-inline: calc(var(--gutter) * -1); padding: 0 var(--gutter); scroll-padding-inline: var(--gutter); }
   .coach { flex: 0 0 min(320px, 80vw); scroll-snap-align: start; }
 }
-/* Горизонтальные ленты со свайпом (тренеры, экраны приложения): только влево-вправо, за пальцем, с доводкой
+/* Горизонтальные ленты со свайпом (тренеры): только влево-вправо, за пальцем, с доводкой
    к карточке. overflow-y: hidden — иначе лента прокручивается и по вертикали, и карточки ездят вверх-вниз и по диагонали;
    вертикальный жест над лентой достаётся странице. Карточки внутри проявляются без сдвига по вертикали. */
 @media (max-width: 1080px) {
@@ -400,26 +402,30 @@ html.menu-open { overflow: hidden; }
 @media (max-width: 960px) { .venues__list { grid-template-columns: repeat(2, minmax(0, 1fr)); } .venues__wrap { min-height: 0; } }
 @media (max-width: 560px) { .venues__list { grid-template-columns: 1fr; gap: 0; padding-top: 0; border-top: 0; } .venue { padding: 20px 0; border-top: 1px solid var(--line); } .venue h3 { font-size: 34px; } }
 
-/* ---------- Витрина приложения ---------- */
+/* ---------- Витрина: кабинет в браузере на компьютере и на телефоне ---------- */
 .showcase { overflow: hidden; padding-bottom: clamp(72px, 7vw, 110px); }
 .showcase__lead { max-width: 46ch; color: rgba(255, 255, 255, 0.9); }
-.devices { position: relative; height: clamp(480px, min(50vw, 76vh), 720px); margin-top: 20px; }
-.devices .phone { position: absolute; left: 50%; top: 0; }
-.devices::before { content: ""; position: absolute; left: 50%; top: 4%; width: min(900px, 80%); aspect-ratio: 1.4; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 214, 170, 0.8), rgba(255, 150, 90, 0.42) 42%, rgba(185, 77, 34, 0) 76%); pointer-events: none; }
-.devices .d1 { --w: clamp(210px, min(22vw, 32vh), 310px); transform: translateX(-50%); z-index: 3; }
-.devices .d2 { --w: clamp(180px, min(18.5vw, 27vh), 262px); transform: translateX(-150%) translateY(10%) rotate(-6deg); z-index: 2; }
-.devices .d3 { --w: clamp(180px, min(18.5vw, 27vh), 262px); transform: translateX(50%) translateY(10%) rotate(6deg); z-index: 2; }
-.devices .cap { position: absolute; color: var(--fg-2); max-width: 22ch; font-size: 15px; }
-.devices .cap b { display: block; color: var(--fg); font-weight: 500; font-size: 17px; margin-bottom: 4px; }
-.devices .cap--l { left: 0; top: 14%; }
-.devices .cap--r { right: 0; top: 46%; text-align: right; }
+/* Все размеры — в долях ширины блока (cqw), поэтому сцена масштабируется целиком и не прыгает при загрузке. */
+.devices { position: relative; container-type: inline-size; max-width: 1120px; aspect-ratio: 5 / 3; margin: 28px auto 0; }
+.devices::before { content: ""; position: absolute; left: 50%; top: -4%; width: 90%; aspect-ratio: 1.6; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 214, 170, 0.7), rgba(255, 150, 90, 0.36) 42%, rgba(185, 77, 34, 0) 76%); pointer-events: none; }
+.browser { position: absolute; left: 2cqw; top: 0; width: 78cqw; margin: 0; overflow: hidden; border-radius: clamp(8px, 1.3cqw, 14px); background: #121211; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 60px 120px -50px rgba(0, 0, 0, 0.9); }
+.browser img { display: block; width: 100%; height: auto; }
+.browser__bar { position: relative; display: flex; align-items: center; gap: 0.7cqw; height: 3.4cqw; padding: 0 1.4cqw; background: #1c1c1b; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
+.browser__bar i { width: 0.9cqw; height: 0.9cqw; border-radius: 50%; background: rgba(255, 255, 255, 0.2); }
+.browser__url { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; gap: 0.6cqw; width: 34%; height: 2.2cqw; border-radius: 999px; background: rgba(255, 255, 255, 0.08); color: var(--chalk); font-size: max(6px, 1.15cqw); line-height: 1; white-space: nowrap; }
+.browser__url svg { width: 0.8cqw; height: 0.95cqw; opacity: 0.7; }
+.browser__url b { font-weight: inherit; }
+.browser__url span { color: rgba(245, 244, 240, 0.55); }
+.devices .phone { --w: 20cqw; position: absolute; right: 1cqw; top: 17cqw; }
 @media (max-width: 760px) {
-  .devices { height: auto; display: flex; gap: 14px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; margin-inline: calc(var(--gutter) * -1); padding: 8px var(--gutter) 20px; scrollbar-width: none; }
-  .devices::-webkit-scrollbar { display: none; }
-  .devices::before { display: none; }
-  .devices .phone { position: relative; left: auto; transform: none !important; --w: min(230px, 62vw) !important; scroll-snap-align: center; }
+  .devices { aspect-ratio: 1 / 0.86; margin-top: 12px; }
+  .browser { left: 0; width: 88cqw; border-radius: 8px; }
+  .browser__bar { height: 5cqw; gap: 1.2cqw; padding: 0 2.4cqw; }
+  .browser__bar i { width: 1.5cqw; height: 1.5cqw; }
+  .browser__url { height: 3.2cqw; font-size: 6px; gap: 1cqw; }
+  .browser__url svg { width: 1.3cqw; height: 1.5cqw; }
+  .devices .phone { --w: 34cqw; right: 0; top: 12cqw; }
 }
-@media (max-width: 1180px) { .devices .cap { display: none; } }
 
 /* ---------- Финальный экран: запись ---------- */
 .final { position: relative; isolation: isolate; overflow: hidden; background: #3a1708; color: var(--chalk); }
