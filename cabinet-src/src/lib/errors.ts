@@ -90,6 +90,12 @@ export function neverSent(error: unknown): boolean {
   return /Failed to fetch|NetworkError|Load failed|fetch failed/i.test(text);
 }
 
+/** Whether a request ran out of time: it may have reached the server, so it is not repeated, but its address is suspect. */
+export function timedOut(error: unknown): boolean {
+  const text = String((error as ServerError)?.message ?? error ?? '');
+  return (error as ServerError)?.name === 'TimeoutError' || /time ?out|timed out/i.test(text);
+}
+
 export function toApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error;
   if (isNetworkError(error)) return new ApiError('network', NETWORK_MESSAGE);

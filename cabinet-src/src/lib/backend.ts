@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { API_ORIGINS, ORIGIN_TIMEOUT_MS, PROJECT_ORIGIN, PUBLISHABLE_KEY, SUPPORT_BUCKET } from '../config';
-import { ApiError, neverSent, toApiError } from './errors';
+import { ApiError, neverSent, timedOut, toApiError } from './errors';
 import { storage } from './storage';
 
 /**
@@ -85,10 +85,14 @@ async function answers(candidate: string): Promise<boolean> {
   }
 }
 
-/** Finds an address that answers, the remembered one first, and keeps it. Null when none does. */
+/**
+ * Finds an address that answers, always in the order of `API_ORIGINS`: the project first, the relay only when the
+ * project does not answer. The remembered address is not preferred, so a relay chosen once is left as soon as the
+ * project answers again. Null when none does.
+ */
 export async function findReachableOrigin(): Promise<string | null> {
   if (API_ORIGINS.length === 1) return origin;
-  for (const candidate of [origin, ...API_ORIGINS.filter((o) => o !== origin)]) {
+  for (const candidate of API_ORIGINS) {
     if (await answers(candidate)) {
       if (candidate !== origin) {
         const old = client;
@@ -107,16 +111,19 @@ export async function findReachableOrigin(): Promise<string | null> {
 let searching: Promise<string | null> | null = null;
 
 /**
- * After a request that never left the browser: looks once for an address that answers, moving the connection there.
- * True when one did, and the request is worth sending once more on `backend.client`. Failures at the same moment
- * share one search.
+ * After a failed request: looks once for an address that answers, moving the connection there. True when the request
+ * never left the browser and an address answered: it is worth sending once more on `backend.client`. A request that
+ * ran out of time may have reached the server and is not repeated, but the search still runs, so the next attempt
+ * goes to an address that answers. Failures at the same moment share one search.
  */
 export async function recoverOrigin(error: unknown): Promise<boolean> {
-  if (!neverSent(error)) return false;
+  const retry = neverSent(error);
+  if (!retry && !timedOut(error)) return false;
   searching ??= findReachableOrigin().finally(() => {
     searching = null;
   });
-  return (await searching) !== null;
+  const found = await searching;
+  return retry && found !== null;
 }
 
 async function call(fn: string, params: Record<string, unknown>): Promise<{ data: unknown; error: unknown }> {
