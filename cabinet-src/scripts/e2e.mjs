@@ -42,6 +42,13 @@ function sql(query) {
   if (!process.env.SUPABASE_ACCESS_TOKEN) throw new Error('SUPABASE_ACCESS_TOKEN is required for this step.');
   execFileSync('supabase', ['db', 'query', '--linked', '--project-ref', PROJECT, query], { stdio: ['ignore', 'ignore', 'inherit'] });
 }
+/** The rows a read-only query answers, for checks the API cannot see (the deletion log). */
+function sqlRows(query) {
+  if (!process.env.SUPABASE_ACCESS_TOKEN) throw new Error('SUPABASE_ACCESS_TOKEN is required for this step.');
+  const out = execFileSync('supabase', ['db', 'query', '--linked', '--project-ref', PROJECT, '-o', 'json', query], { stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+  const parsed = JSON.parse(out.slice(out.indexOf('{')));
+  return parsed.rows ?? [];
+}
 const uuidList = (ids) => {
   ids.forEach((id) => {
     if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error(`not a uuid: ${id}`);
@@ -237,6 +244,40 @@ async function run() {
 
     await frequencySteps(admin, player);
 
+    await step("club deletes a player's account at their request: files first, then the account, with a log line", async () => {
+      const gone = { role: 'player', email: `cabinet-e2e-${state.tag}-gone@example.com`, password: randomBytes(18).toString('base64url'), first: 'Тест', last: 'Удаляемый' };
+      state.accounts.gone = gone;
+      saveState(state);
+      const { data: made, error: madeError } = await service.auth.admin.createUser({ email: gone.email, password: gone.password, email_confirm: true, user_metadata: { first_name: gone.first, last_name: gone.last } });
+      if (madeError) throw new Error(`createUser: ${madeError.message}`);
+      gone.id = made.user.id;
+      saveState(state);
+      const client = await signIn(gone);
+      await call(client, 'tennis_me');
+      const { error: uploadError } = await client.storage.from('tennis-support').upload(`${gone.id}/e2e-message/note.txt`, new Blob(['e2e']), { contentType: 'text/plain' });
+      assert(!uploadError, `upload: ${uploadError?.message}`);
+
+      await expectError(player, 'tennis_admin_delete_player', { p_id: gone.id, p_reason: null }, 'forbidden');
+      await expectError(admin, 'tennis_admin_delete_player', { p_id: state.accounts.admin.id, p_reason: null }, 'use_delete_account');
+      await expectError(admin, 'tennis_admin_delete_player', { p_id: '00000000-0000-4000-8000-000000000000', p_reason: null }, 'not_found');
+
+      // As the cabinet does it: the player's folder with the club's own rights, then the account.
+      const files = await listAll(gone.id, admin);
+      assert(files.length === 1, `the club sees ${files.length} files of the player`);
+      const { error: removeError } = await admin.storage.from('tennis-support').remove(files);
+      assert(!removeError, `remove: ${removeError?.message}`);
+      await call(admin, 'tennis_admin_delete_player', { p_id: gone.id, p_reason: `E2E ${state.tag}` });
+      await expectError(admin, 'tennis_admin_delete_player', { p_id: gone.id, p_reason: null }, 'not_found');
+
+      const { data: still } = await service.auth.admin.getUserById(gone.id);
+      assert(!still?.user, 'the account is still there');
+      assert((await listAll(gone.id)).length === 0, 'files are left in the bucket');
+      const players = await call(admin, 'tennis_admin_players', { p_search: null });
+      assert(!players.some((p) => p.id === gone.id), 'the club still lists the player');
+      const logged = sqlRows(`select count(*)::int as n from tennis.deletion_log where reason like '%E2E ${state.tag}' and performed_by = '${state.accounts.admin.id}'`);
+      assert(Number(logged[0]?.n) === 1, `deletion log: ${JSON.stringify(logged)}`);
+    });
+
     await step('a stranger cannot call club functions', async () => {
       const { error } = await player.rpc('tennis_admin_players', { p_search: null });
       assert(error, 'player could list players');
@@ -298,7 +339,7 @@ async function cleanup() {
     console.log('Nothing to clean up.');
     return;
   }
-  const { admin: adminAccount, player } = state.accounts;
+  const { admin: adminAccount } = state.accounts;
   if (adminAccount.id && state.transferBefore) {
     const admin = await signIn(adminAccount).catch(() => null);
     if (admin) {
@@ -306,7 +347,8 @@ async function cleanup() {
       await call(admin, 'tennis_admin_set_transfer_details', { p_phone: t.phone ?? '', p_banks: t.banks ?? '', p_recipient: t.recipient ?? '' }).catch((e) => console.error(e.message));
     }
   }
-  for (const account of [player, adminAccount]) {
+  const accounts = Object.values(state.accounts);
+  for (const account of accounts) {
     if (!account.id) continue;
     for (const folder of [account.id]) {
       const paths = await listAll(folder);
@@ -318,10 +360,12 @@ async function cleanup() {
   if (/^[0-9a-f]{6}$/.test(state.tag)) {
     sql(`delete from tennis.groups where title like 'E2E %${state.tag}%'`);
     sql(`delete from tennis.courts where name like 'E2E %${state.tag}%'`);
+    // The log line of the test deletion: the journal keeps real deletions only.
+    sql(`delete from tennis.deletion_log where reason like '%E2E ${state.tag}'`);
   }
   if (state.courts.length) sql(`delete from tennis.courts where id = any(${uuidList(state.courts)})`);
   if (state.trials.length) sql(`delete from tennis.trial_requests where id = any(${uuidList(state.trials)})`);
-  for (const account of [player, adminAccount]) {
+  for (const account of accounts) {
     if (!account.id) continue;
     const { error } = await service.auth.admin.deleteUser(account.id);
     if (error && !/not found/i.test(error.message)) throw new Error(`deleteUser: ${error.message}`);
@@ -330,13 +374,13 @@ async function cleanup() {
   console.log('Removed the test accounts and everything they made.');
 }
 
-async function listAll(prefix) {
+async function listAll(prefix, client = service) {
   const out = [];
-  const { data } = await service.storage.from('tennis-support').list(prefix, { limit: 1000 });
+  const { data } = await client.storage.from('tennis-support').list(prefix, { limit: 1000 });
   for (const item of data ?? []) {
     const path = `${prefix}/${item.name}`;
     if (item.id) out.push(path);
-    else out.push(...(await listAll(path)));
+    else out.push(...(await listAll(path, client)));
   }
   return out;
 }

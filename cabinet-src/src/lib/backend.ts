@@ -187,19 +187,29 @@ export async function download(path: string): Promise<Blob> {
   return data;
 }
 
-/** Every file under the player's own folder: deleting the account takes them away first. */
+/**
+ * Every file under a player's folder (`<player>/<message>/<file>`, avatars at the top): deleting the account takes
+ * them away first. The player removes their own; the club, a player's whose account it deletes. Throws when the
+ * storage refuses, so the account is not deleted with its files left behind.
+ */
 export async function removeFolder(root: string): Promise<void> {
   const bucket = client.storage.from(SUPPORT_BUCKET);
-  const { data: entries } = await bucket.list(root, { limit: 1000 });
-  if (!entries) return;
-  const paths: string[] = [];
-  for (const entry of entries) {
-    if (entry.id === null) {
-      const { data: files } = await bucket.list(`${root}/${entry.name}`, { limit: 1000 });
-      files?.forEach((file) => paths.push(`${root}/${entry.name}/${file.name}`));
-    } else {
-      paths.push(`${root}/${entry.name}`);
+  const list = async (prefix: string) => {
+    const all: { name: string; id: string | null }[] = [];
+    for (let offset = 0; ; offset += 1000) {
+      const { data, error } = await bucket.list(prefix, { limit: 1000, offset });
+      if (error) throw toApiError(error);
+      all.push(...(data ?? []));
+      if (!data || data.length < 1000) return all;
     }
+  };
+  const paths: string[] = [];
+  for (const entry of await list(root)) {
+    if (entry.id === null) (await list(`${root}/${entry.name}`)).forEach((file) => paths.push(`${root}/${entry.name}/${file.name}`));
+    else paths.push(`${root}/${entry.name}`);
   }
-  for (let i = 0; i < paths.length; i += 100) await bucket.remove(paths.slice(i, i + 100));
+  for (let i = 0; i < paths.length; i += 100) {
+    const { error } = await bucket.remove(paths.slice(i, i + 100));
+    if (error) throw toApiError(error);
+  }
 }

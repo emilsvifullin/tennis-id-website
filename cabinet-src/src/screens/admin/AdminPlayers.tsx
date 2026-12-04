@@ -3,12 +3,14 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { digits, formatPhone, isBlankPhone, telLink, timesAWeek } from '../../lib/format';
 import { fullName, type AdminFrequencyRequest, type AdminPlayerDetail, type AdminSession, type Payment, type RosterPerson, type ScheduleSession, type TrialRequest } from '../../lib/models';
 import { addDays, dayMonth, monthShort, monthStart, ms, parts, time } from '../../lib/moscow';
+import { toApiError } from '../../lib/errors';
 import { href, navigate } from '../../lib/router';
 import {
   applicants,
   catalog,
   confirmPayment,
   decideFrequencyRequest,
+  deletePlayer,
   deleteTrial,
   frequencyRequests,
   loadFrequencyRequests,
@@ -32,7 +34,7 @@ import {
 } from '../../state/admin';
 import { Icon } from '../../ui/icons';
 import { Avatar, Button, copyText, Skeleton, Spinner } from '../../ui/kit';
-import { alertBox, confirmBox, toast } from '../../ui/overlays';
+import { alertBox, confirmBox, Sheet, toast, useSheet } from '../../ui/overlays';
 import { Page } from '../../ui/shell';
 import { MakeupSheet, openSession } from './AdminSession';
 import {
@@ -412,6 +414,7 @@ export function PlayerCard({ id, back }: { id: string; back: string }) {
   const [detail, setDetail] = useState<AdminPlayerDetail | null>(null);
   const [missing, setMissing] = useState(false);
   const [makeup, setMakeup] = useState<{ session: AdminSession; all: AdminSession[] } | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const load = async () => {
     const loaded = await playerDetail(id);
@@ -567,6 +570,14 @@ export function PlayerCard({ id, back }: { id: string; back: string }) {
           )}
         </>
       )}
+      {detail && detail.profile.role !== 'admin' && (
+        <div class="group admin-gap-lg">
+          <button type="button" class="row row--danger" onClick={() => setDeleting(true)}>
+            Удалить аккаунт игрока
+          </button>
+        </div>
+      )}
+      {deleting && <DeletePlayerSheet id={id} name={name} after={PLAYER_LISTS.includes(back) ? back : 'players/all'} onClose={() => setDeleting(false)} />}
       {makeup && detail && (
         <MakeupSheet
           person={{
@@ -583,6 +594,82 @@ export function PlayerCard({ id, back }: { id: string; back: string }) {
         />
       )}
     </SubPage>
+  );
+}
+
+const PLAYER_LISTS = ['players', 'players/all', 'players/waiting', 'players/payments'];
+
+/**
+ * «Удалить аккаунт игрока», as the site's «Удаление аккаунта» page promises: the club deletes it on a letter from the
+ * account's address. An optional ground goes to the deletion log; then back to the list the card was opened from.
+ */
+function DeletePlayerSheet({ id, name, after, onClose }: { id: string; name: string; after: string; onClose: () => void }) {
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // A second tap while the first is on its way does nothing.
+  const inFlight = useRef(false);
+  const remove = async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      await deletePlayer(id, reason);
+      navigate(after, { replace: true });
+      toast('Аккаунт удалён');
+    } catch (e) {
+      const failure = toApiError(e);
+      setError(
+        failure.code === 'not_found'
+          ? 'Игрок не найден: возможно, аккаунт уже удалён. Обновите список игроков.'
+          : failure.code === 'forbidden'
+            ? 'Удалять аккаунты игроков может только администратор клуба.'
+            : failure.message,
+      );
+      inFlight.current = false;
+      setBusy(false);
+    }
+  };
+  return (
+    <Sheet title="Удалить аккаунт" onClose={onClose} footer={<DeletePlayerActions busy={busy} onDelete={() => void remove()} />}>
+      <p class="delete-player__who">{name}</p>
+      <p class="delete-player__text">Профиль, абонементы, посещения, переписка, фото и файлы игрока будут удалены. Это нельзя отменить.</p>
+      <SectionTitle>Основание</SectionTitle>
+      <div class="fields">
+        <div class="field">
+          <textarea
+            rows={2}
+            aria-label="Основание"
+            placeholder="Необязательно: например, «Письмо от 04.12 с почты аккаунта»"
+            value={reason}
+            maxLength={300}
+            disabled={busy}
+            onInput={(e) => setReason((e.currentTarget as HTMLTextAreaElement).value)}
+          />
+        </div>
+      </div>
+      <p class="admin-foot">Запишется в журнал уничтожения персональных данных.</p>
+      {error && (
+        <p class="notice notice--error" role="alert">
+          {error}
+        </p>
+      )}
+    </Sheet>
+  );
+}
+
+function DeletePlayerActions({ busy, onDelete }: { busy: boolean; onDelete: () => void }) {
+  const sheet = useSheet();
+  return (
+    <div class="decide">
+      <Button kind="glass" disabled={busy} onClick={sheet.dismiss}>
+        Отмена
+      </Button>
+      <Button kind="danger" busy={busy} onClick={onDelete}>
+        Удалить
+      </Button>
+    </div>
   );
 }
 

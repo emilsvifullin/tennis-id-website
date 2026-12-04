@@ -1,7 +1,7 @@
 import { computed, signal, type Signal } from '@preact/signals';
 import type { RealtimeChannel } from '@supabase/supabase-js';
-import { backend, rpc } from '../lib/backend';
-import { messageOf } from '../lib/errors';
+import { backend, removeFolder, rpc } from '../lib/backend';
+import { ApiError, messageOf, toApiError } from '../lib/errors';
 import type {
   AdminFrequencyRequest,
   AdminPayment,
@@ -391,6 +391,28 @@ export async function deleteTrial(id: string): Promise<boolean> {
   const list = valueOf(trials.value);
   if (done && list) trials.value = { state: 'loaded', value: list.filter((t) => t.id !== id) };
   return done;
+}
+
+/**
+ * The club deletes a player's account at their request (a letter from the account's address): first the chat's
+ * photos and files, then the account itself, with a line in the deletion log. Throws what went wrong.
+ */
+export async function deletePlayer(id: string, reason: string): Promise<void> {
+  await removeFolder(id).catch((error: unknown) => {
+    const failure = toApiError(error);
+    throw failure.code === 'network' ? failure : new ApiError('storage', 'Не удалось удалить фото и файлы игрока, аккаунт не тронут. Попробуйте ещё раз.');
+  });
+  await rpc('tennis_admin_delete_player', { p_id: id, p_reason: reason.trim() || null });
+  const drop = <T>(load: Signal<Load<T[]>>, keep: (item: T) => boolean) => {
+    const list = valueOf(load.value);
+    if (list) load.value = { state: 'loaded', value: list.filter(keep) };
+  };
+  drop(players, (p) => p.id !== id);
+  drop(applicants, (a) => a.id !== id);
+  drop(threads, (t) => t.player.id !== id);
+  drop(payments, (p) => p.player.id !== id);
+  drop(frequencyRequests, (r) => r.player_id !== id);
+  void loadPlayers(playersQuery.value);
 }
 
 /** «Сделано» or «Отклонить», with the club's words if any: the player gets them in a notification. */
