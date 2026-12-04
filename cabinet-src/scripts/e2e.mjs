@@ -4,6 +4,7 @@
  *
  *   SUPABASE_SECRET_KEY=… SUPABASE_ACCESS_TOKEN=… node scripts/e2e.mjs seed     test player + admin, a court, groups, sessions
  *   SUPABASE_SECRET_KEY=… SUPABASE_ACCESS_TOKEN=… node scripts/e2e.mjs run      seed, go through the flows, clean up
+ *   SUPABASE_SECRET_KEY=… SUPABASE_ACCESS_TOKEN=… node scripts/e2e.mjs frequency  the frequency-request steps alone, after seed
  *   SUPABASE_SECRET_KEY=… SUPABASE_ACCESS_TOKEN=… node scripts/e2e.mjs cleanup  remove everything `seed` made
  *
  * The secret key is the project's (Settings → API keys); the access token is the Supabase CLI's, used only to make the
@@ -234,6 +235,8 @@ async function run() {
       await call(player, 'tennis_unregister_web_push', { p_endpoint: endpoint });
     });
 
+    await frequencySteps(admin, player);
+
     await step('a stranger cannot call club functions', async () => {
       const { error } = await player.rpc('tennis_admin_players', { p_search: null });
       assert(error, 'player could list players');
@@ -243,6 +246,44 @@ async function run() {
   } finally {
     await cleanup();
   }
+}
+
+/**
+ * The player asks to train more or less often: one open request, changed and taken back; the club marks one done and
+ * declines another, and the player sees the answer. The player is in two groups, so 2 a week is what they have.
+ */
+async function frequencySteps(admin, player) {
+  const mine = async () => (await call(player, 'tennis_me')).frequency_request;
+  let first;
+  await step('frequency: player asks, asks again, takes it back', async () => {
+    await expectError(player, 'tennis_request_frequency', { p_frequency: 9 }, 'invalid_frequency');
+    await expectError(player, 'tennis_request_frequency', { p_frequency: 2 }, 'same_frequency');
+    first = await call(player, 'tennis_request_frequency', { p_frequency: 3 });
+    assert(first.status === 'pending' && first.from === 2 && first.to === 3, `request: ${JSON.stringify(first)}`);
+    const again = await call(player, 'tennis_request_frequency', { p_frequency: 4 });
+    assert(again.id === first.id && again.to === 4, 'asking again made a second request');
+    const shown = await mine();
+    assert(shown && shown.id === first.id && shown.status === 'pending', 'tennis_me does not show the open request');
+    const list = await call(admin, 'tennis_admin_frequency_requests');
+    const row = list.find((r) => r.id === first.id);
+    assert(row && row.status === 'pending' && row.player_name, 'club does not see the request');
+    await call(player, 'tennis_cancel_frequency_request');
+    assert((await mine()) === null, 'a cancelled request still shows');
+    await expectError(admin, 'tennis_admin_decide_frequency_request', { p_id: first.id, p_status: 'done', p_reply: null }, 'request_not_open');
+  });
+  await step('frequency: club marks one done with a reply, declines another', async () => {
+    const asked = await call(player, 'tennis_request_frequency', { p_frequency: 1 });
+    await expectError(player, 'tennis_admin_decide_frequency_request', { p_id: asked.id, p_status: 'done', p_reply: null }, '');
+    await call(admin, 'tennis_admin_decide_frequency_request', { p_id: asked.id, p_status: 'done', p_reply: 'Оставили субботу' });
+    let shown = await mine();
+    assert(shown && shown.status === 'done' && shown.reply === 'Оставили субботу', `answer: ${JSON.stringify(shown)}`);
+    const next = await call(player, 'tennis_request_frequency', { p_frequency: 3 });
+    assert(next.id !== asked.id && next.status === 'pending', 'a new request after an answer');
+    await call(admin, 'tennis_admin_decide_frequency_request', { p_id: next.id, p_status: 'declined', p_reply: null });
+    shown = await mine();
+    assert(shown && shown.id === next.id && shown.status === 'declined', 'declined answer not shown');
+    await expectError(admin, 'tennis_admin_decide_frequency_request', { p_id: next.id, p_status: 'maybe', p_reply: null }, 'invalid_status');
+  });
 }
 
 // MARK: Cleanup
@@ -297,9 +338,17 @@ async function listAll(prefix) {
 }
 
 const command = process.argv[2];
-const commands = { seed: async () => (await seed(), console.log(`Seeded. Accounts are in ${STATE}.`)), run, cleanup };
+/** The frequency steps alone, on accounts `seed` made. */
+async function frequency() {
+  const state = loadState();
+  if (!state) throw new Error('Run seed first.');
+  await frequencySteps(await signIn(state.accounts.admin), await signIn(state.accounts.player));
+  console.log(`\n${passed} checks passed.`);
+}
+
+const commands = { seed: async () => (await seed(), console.log(`Seeded. Accounts are in ${STATE}.`)), run, frequency, cleanup };
 if (!commands[command]) {
-  console.error('Usage: node scripts/e2e.mjs seed | run | cleanup');
+  console.error('Usage: node scripts/e2e.mjs seed | run | frequency | cleanup');
   process.exit(2);
 }
 commands[command]().catch((error) => {

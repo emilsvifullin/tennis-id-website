@@ -50,6 +50,9 @@ const MESSAGES: Record<string, string> = {
   invalid_level: 'Выберите уровень из списка.',
   invalid_phone: 'Проверьте номер телефона.',
   invalid_name: 'Укажите имя.',
+  invalid_frequency: 'Выберите от 1 до 8 занятий в неделю.',
+  same_frequency: 'Вы уже занимаетесь столько раз в неделю.',
+  request_not_open: 'Запрос уже обработан. Обновите экран.',
 };
 
 export const NETWORK_MESSAGE = 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.';

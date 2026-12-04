@@ -1,7 +1,7 @@
 import { computed, signal } from '@preact/signals';
 import { kept, keptTime, rpc } from '../lib/backend';
 import { isNetworkError, messageOf } from '../lib/errors';
-import type { Pass, Payment, PaymentStart, Profile, Quote, Schedule, TransferDetails } from '../lib/models';
+import type { FrequencyRequest, Pass, Payment, PaymentStart, Profile, Quote, Schedule, TransferDetails } from '../lib/models';
 import { addMonths, iso, monthName, monthStart, ms } from '../lib/moscow';
 import { PlayerSchedule, passQuote, type PassQuote, type Training } from '../lib/schedule';
 
@@ -181,6 +181,35 @@ export function transferDetails(): Promise<TransferDetails | null> {
 export async function reportPayment(payment: string): Promise<void> {
   await rpc('tennis_report_payment', { p_payment: payment });
   await load(true);
+}
+
+// MARK: Training more or less often
+
+/** The open request, or the club's last answer to one: a cancelled request is the player's own and shows nothing. */
+export const frequencyRequest = computed<FrequencyRequest | null>(() => {
+  const request = profile.value?.frequency_request ?? null;
+  return request && request.status !== 'cancelled' ? request : null;
+});
+
+function showRequest(request: FrequencyRequest | null): void {
+  if (profile.value) profile.value = { ...profile.value, frequency_request: request };
+}
+
+/**
+ * Asks the club for another weekly frequency, or changes the open request: the server keeps one per player, so
+ * asking again is safe. The answer is the request as the server keeps it.
+ */
+export async function requestFrequency(frequency: number): Promise<FrequencyRequest> {
+  const request = await rpc<FrequencyRequest>('tennis_request_frequency', { p_frequency: frequency });
+  showRequest(request);
+  void load(true);
+  return request;
+}
+
+export async function cancelFrequencyRequest(): Promise<void> {
+  await rpc('tennis_cancel_frequency_request');
+  showRequest(null);
+  void load(true);
 }
 
 // MARK: Profile and settings

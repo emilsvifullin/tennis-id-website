@@ -228,6 +228,20 @@
 .quote__breakdown { margin-top: 8px; color: var(--fg-3); font-size: 15px; }
 .quote__note { margin-top: 10px; color: var(--fg-2); font-size: 15px; line-height: 1.45; max-width: 44ch; }
 .paypage__main--center .quote__note { margin-inline: auto; }
+.quote__ask { margin-top: 2px; font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; }
+.quote__error { margin-top: 10px; color: var(--danger); font-size: 15px; line-height: 1.45; max-width: 44ch; }
+.freq-answer { display: grid; gap: 4px; padding: 14px 16px; border-radius: 18px; background: var(--plate); box-shadow: inset 0 0 0 1px rgba(245, 244, 240, 0.08); }
+.freq-answer__title { display: flex; align-items: flex-start; gap: 10px; font-size: 16px; font-weight: 600; line-height: 1.35; }
+.freq-answer__title svg { flex: none; width: 20px; height: 20px; margin-top: 1px; color: var(--fg-3); }
+.freq-answer.is-done .freq-answer__title svg { color: var(--clay); }
+.freq-answer__reply { padding-left: 30px; color: var(--fg-2); font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-line; }
+.freq-answer__when { padding-left: 30px; color: var(--fg-3); font-size: 13px; }
+.freq-card { display: grid; gap: 6px; margin-top: 14px; }
+.freq-card h2 { font-size: 17px; font-weight: 600; color: var(--fg-2); }
+.freq-card__to { font-size: 28px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; }
+.freq-card .btn { margin-top: 10px; }
+.freq-card .quote__error { margin-top: 4px; }
+.membership-gap { margin-top: 14px; }
 .pill--solid-clay { background: var(--clay); color: var(--black); min-height: 24px; padding: 0 9px; font-size: 13px; }
 
 .transfer__amount { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }

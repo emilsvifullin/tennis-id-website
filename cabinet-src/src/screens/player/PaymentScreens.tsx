@@ -1,11 +1,22 @@
 import { signal } from '@preact/signals';
-import { useEffect, useState } from 'preact/hooks';
-import { count, digits, formatPhone, LESSONS, normalizePhone, plural, rubles } from '../../lib/format';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { count, digits, formatPhone, LESSONS, normalizePhone, rubles, timesAWeek } from '../../lib/format';
 import { useTitle } from '../../lib/hooks';
 import type { Payment, Quote, TransferDetails } from '../../lib/models';
-import { monthShort, monthTitle, ms, parts } from '../../lib/moscow';
+import { dayMonth, monthShort, monthTitle, ms, parts } from '../../lib/moscow';
 import { navigate, route } from '../../lib/router';
-import { billTitle, pendingPayment, quote, reportPayment, schedule, startPayment, transferDetails } from '../../state/cabinet';
+import {
+  billTitle,
+  cancelFrequencyRequest,
+  frequencyRequest,
+  pendingPayment,
+  quote,
+  reportPayment,
+  requestFrequency,
+  schedule,
+  startPayment,
+  transferDetails,
+} from '../../state/cabinet';
 import { playerChat } from '../../state/chat';
 import { messageOf } from '../../lib/errors';
 import { Icon } from '../../ui/icons';
@@ -16,7 +27,7 @@ import { wallUrl } from '../../ui/shell';
 /**
  * Paying for the trainings, as the app's checkout (`GroupPaymentView`, `LiveCheckout`) and transfer page
  * (`TransferBillView`): the club's own price for a month, two months or the season, a bill, and the club's details
- * for a transfer by phone number with «Я перевёл». ЮKassa is not connected yet: when it is, a bill carries its link
+ * for a transfer by phone number with «Перевод отправлен». ЮKassa is not connected yet: when it is, a bill carries its link
  * and the payment opens there instead.
  */
 
@@ -137,22 +148,30 @@ export function CheckoutScreen() {
 
 function Checkout({ offers }: { offers: Quotes }) {
   const current = Math.max(1, schedule.value.frequency);
+  const asked = frequencyRequest.value;
+  const waiting = asked?.status === 'pending' ? asked : null;
+  // An open request opens the checkout on what was asked, so its state is the first thing seen.
+  const start = waiting ? waiting.to : current;
   const [plan, setPlan] = useState<'month' | 'season'>('month');
-  const [choice, setChoice] = useState<number>(Math.min(current, 3));
-  const [custom, setCustom] = useState<number>(Math.max(current, 3));
+  const [choice, setChoice] = useState<number>(Math.min(start, 3));
+  const [custom, setCustom] = useState<number>(Math.max(start, 3));
   // A month with two trainings or fewer left: the next one is offered with it, as the app does.
   const [withNext, setWithNext] = useState(() => !!offers.twoMonths && (offers.month?.months.reduce((s, m) => s + m.count, 0) ?? 0) <= 2);
-  const [requestSent, setRequestSent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState<'send' | 'cancel' | null>(null);
+  const [askError, setAskError] = useState('');
+  // Taps faster than a render still send one request.
+  const inFlight = useRef(false);
 
   const season = plan === 'season' && offers.season ? offers.season : null;
   const twoMonths = plan === 'month' ? offers.twoMonths : null;
   const selected = season ?? (withNext && twoMonths ? twoMonths : offers.month);
   const chosen = choice === 3 ? custom : choice;
   const requests = chosen !== current;
+  const sent = !!waiting && waiting.to === chosen;
 
   const pay = async () => {
-    if (!selected) return;
+    if (!selected || busy) return;
     const kind = selected.kind === 'two_months' ? 'two_months' : selected.kind === 'season' ? 'season' : 'month';
     setBusy(true);
     try {
@@ -173,19 +192,75 @@ function Checkout({ offers }: { offers: Quotes }) {
     }
   };
 
-  const request = () => {
-    playerChat.value?.sendText(`Хочу заниматься ${chosen} ${plural(chosen, ['раз', 'раза', 'раз'])} в неделю. Подберите, пожалуйста, группу и время.`, {
-      kind: 'payment',
-      detail: 'Частота занятий',
-    });
-    setRequestSent(true);
+  const ask = async (work: 'send' | 'cancel') => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setAsking(work);
+    setAskError('');
+    try {
+      if (work === 'send') await requestFrequency(chosen);
+      else await cancelFrequencyRequest();
+    } catch (error) {
+      setAskError(messageOf(error));
+    } finally {
+      inFlight.current = false;
+      setAsking(null);
+    }
+  };
+
+  const pick = (next: () => void) => {
+    next();
+    setAskError('');
   };
 
   const upcoming = twoMonths?.months[twoMonths.months.length - 1];
   const extra = twoMonths ? twoMonths.price - (offers.month?.price ?? 0) : 0;
 
+  let body;
+  if (requests) {
+    body = (
+      <div class="fade" key={sent ? 'sent' : 'ask'}>
+        <p class="quote__kicker">{sent ? 'Запрос отправлен' : 'Запрос клубу'}</p>
+        <p class="quote__ask">{timesAWeek(chosen)}</p>
+        <p class="quote__title tabular">Сейчас — {timesAWeek(current)}</p>
+        <p class="quote__note">
+          {sent
+            ? 'Ждёт ответа клуба. Администратор подберёт группу и время, и здесь появится новая сумма.'
+            : waiting
+              ? `Запрос на ${timesAWeek(waiting.to)} ещё ждёт ответа: он заменится новым.`
+              : 'Другую частоту подтверждает администратор: подберёт группу и время. После этого здесь появится новая сумма.'}
+        </p>
+      </div>
+    );
+  } else if (selected) {
+    body = (
+      <div class="fade" key={selected.kind}>
+        <p class="quote__kicker">К оплате</p>
+        <p class="quote__price tabular">{rubles(selected.price)}</p>
+        <p class="quote__title tabular">{quoteTitle(selected)}</p>
+        {selected.kind === 'season' && selected.savings > 0 && (
+          <p class="quote__discount">
+            <s class="tabular">{rubles(selected.subtotal)}</s>
+            <span class="pill pill--solid-clay tabular">
+              {selected.savings * 100 === selected.subtotal * 10 ? '−10%' : `−${rubles(selected.savings)}`}
+            </span>
+          </p>
+        )}
+        <Breakdown quote={selected} />
+        <p class="quote__note">{explanation(selected)}</p>
+        {waiting && <p class="quote__note">Запрос на {timesAWeek(waiting.to)} ждёт ответа клуба.</p>}
+      </div>
+    );
+  } else {
+    body = (
+      <div class="fade" key="none">
+        <p class="quote__title">{plan === 'season' ? 'Продажа на сезон закрыта' : 'Нет занятий для оплаты'}</p>
+      </div>
+    );
+  }
+
   return (
-    <div class="paypage" aria-busy={busy}>
+    <div class="paypage" aria-busy={busy || !!asking}>
       <div class="paypage__wall" style={{ backgroundImage: `url(${wallUrl('calm')})` }} aria-hidden="true" />
       <header class="paypage__bar">
         <button type="button" class="icon-btn" aria-label="Закрыть" onClick={leave}>
@@ -234,52 +309,29 @@ function Checkout({ offers }: { offers: Quotes }) {
               { value: 2, label: '2 раза' },
               { value: 3, label: 'Больше' },
             ]}
-            onChange={(v) => {
-              setChoice(v);
-              setRequestSent(false);
-            }}
+            onChange={(v) => pick(() => setChoice(v))}
           />
           {choice === 3 && (
             <div class="stepper appear">
               <span class="tabular">{count(custom, LESSONS)} в неделю</span>
               <span class="stepper__buttons">
-                <button type="button" aria-label="Меньше" disabled={custom <= 3} onClick={() => setCustom(custom - 1)}>
+                <button type="button" aria-label="Меньше" disabled={custom <= 3} onClick={() => pick(() => setCustom(custom - 1))}>
                   −
                 </button>
-                <button type="button" aria-label="Больше" disabled={custom >= 8} onClick={() => setCustom(custom + 1)}>
+                <button type="button" aria-label="Больше" disabled={custom >= 8} onClick={() => pick(() => setCustom(custom + 1))}>
                   +
                 </button>
               </span>
             </div>
           )}
         </div>
+        {asked && asked.status !== 'pending' && <FrequencyAnswer request={asked} />}
         <div class="quote" aria-live="polite">
-          {requests ? (
-            <p class="quote__note fade" key="request">
-              {requestSent
-                ? 'Запрос отправлен. Администратор подберёт группу и время, и здесь появится новая сумма.'
-                : 'Другую частоту подтверждает администратор: подберёт группу и время. После этого здесь появится новая сумма.'}
+          {body}
+          {askError && (
+            <p class="quote__error" role="alert">
+              {askError}
             </p>
-          ) : selected ? (
-            <div class="fade" key={selected.kind}>
-              <p class="quote__kicker">К оплате</p>
-              <p class="quote__price tabular">{rubles(selected.price)}</p>
-              <p class="quote__title tabular">{quoteTitle(selected)}</p>
-              {selected.kind === 'season' && selected.savings > 0 && (
-                <p class="quote__discount">
-                  <s class="tabular">{rubles(selected.subtotal)}</s>
-                  <span class="pill pill--solid-clay tabular">
-                    {selected.savings * 100 === selected.subtotal * 10 ? '−10%' : `−${rubles(selected.savings)}`}
-                  </span>
-                </p>
-              )}
-              <Breakdown quote={selected} />
-              <p class="quote__note">{explanation(selected)}</p>
-            </div>
-          ) : (
-            <div class="fade" key="none">
-              <p class="quote__title">{plan === 'season' ? 'Продажа на сезон закрыта' : 'Нет занятий для оплаты'}</p>
-            </div>
           )}
         </div>
         <button type="button" class="btn btn--plain paypage__question" onClick={() => writeAboutPayment(selected ? paymentTopic(selected) : 'Абонемент')}>
@@ -288,12 +340,22 @@ function Checkout({ offers }: { offers: Quotes }) {
         </button>
       </main>
       <footer class="paypage__foot">
-        <button type="button" class="btn btn--plain" onClick={leave}>
-          Оплачу позже
-        </button>
-        {requests ? (
-          <Button block disabled={requestSent} onClick={request}>
-            {requestSent ? 'Запрос отправлен' : 'Отправить запрос'}
+        {sent ? (
+          <button type="button" class="btn btn--plain btn--danger" disabled={!!asking} aria-busy={asking === 'cancel' || undefined} onClick={() => void ask('cancel')}>
+            {asking === 'cancel' ? 'Отменяем…' : 'Отменить запрос'}
+          </button>
+        ) : (
+          <button type="button" class="btn btn--plain" onClick={leave}>
+            Оплачу позже
+          </button>
+        )}
+        {sent ? (
+          <Button block kind="glass" onClick={leave}>
+            Готово
+          </Button>
+        ) : requests ? (
+          <Button block busy={asking === 'send'} disabled={!!asking} onClick={() => void ask('send')}>
+            {askError ? 'Повторить' : waiting ? 'Изменить запрос' : 'Отправить запрос'}
           </Button>
         ) : (
           <Button block busy={busy} disabled={!selected} onClick={() => void pay()}>
@@ -302,6 +364,23 @@ function Checkout({ offers }: { offers: Quotes }) {
         )}
       </footer>
     </div>
+  );
+}
+
+/** The club's answer to the last request: what changed, or why not, in the club's own words. */
+export function FrequencyAnswer({ request }: { request: { status: string; to: number; reply: string | null; decided_at: string | null } }) {
+  const done = request.status === 'done';
+  return (
+    <section class={`freq-answer${done ? ' is-done' : ''}`} aria-label="Ответ клуба">
+      <p class="freq-answer__title">
+        <Icon name={done ? 'check' : 'chat'} />
+        <span>{done ? `Клуб изменил частоту: ${timesAWeek(request.to)}` : 'Клуб ответил на запрос'}</span>
+      </p>
+      {request.reply ? <p class="freq-answer__reply">{request.reply}</p> : !done && <p class="freq-answer__reply">Частота пока остаётся прежней.</p>}
+      <p class="freq-answer__when">
+        {[!done && `Вы просили ${timesAWeek(request.to)}`, request.decided_at && dayMonth(ms(request.decided_at))].filter(Boolean).join(' · ')}
+      </p>
+    </section>
   );
 }
 
@@ -462,7 +541,7 @@ function Transfer({ payment, title }: { payment: Payment; title: string }) {
           </main>
           <footer class="paypage__foot">
             <Button block busy={reporting} disabled={!loaded || !complete} onClick={() => void report()}>
-              Я перевёл
+              Перевод отправлен
             </Button>
           </footer>
         </>

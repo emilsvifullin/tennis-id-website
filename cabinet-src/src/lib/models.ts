@@ -15,6 +15,29 @@ export interface Profile {
   remind_two_hours: boolean;
   created_at: string;
   level?: string | null;
+  /** The player's request to train more or less often: open, or the last one the club answered in 30 days. */
+  frequency_request?: FrequencyRequest | null;
+}
+
+export type FrequencyRequestStatus = 'pending' | 'done' | 'declined' | 'cancelled';
+
+export interface FrequencyRequest {
+  id: string;
+  from: number;
+  to: number;
+  status: FrequencyRequestStatus | string;
+  reply: string | null;
+  created_at: string;
+  decided_at: string | null;
+}
+
+/** A frequency request as the club sees it, with whose it is. */
+export interface AdminFrequencyRequest extends FrequencyRequest {
+  player_id: string;
+  player_name?: string | null;
+  /** How many trainings a week the player has now. */
+  current?: number | null;
+  updated_at?: string | null;
 }
 
 export interface Court {

@@ -319,3 +319,6 @@ button.roster__person:active:not(:disabled) { opacity: 0.6; }
 button.link:active { opacity: 0.6; }
 /* Placeholders sit in the lines they stand for, so the header keeps its height when the card arrives. */
 .contact__name .sk, .contact__line .sk { display: inline-block; vertical-align: middle; }
+
+/* «Отклонить» and «Сделано» under a frequency request. */
+.decide { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 16px; }

@@ -1,13 +1,14 @@
-import { useEffect } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { count, LESSONS, plural, rubles, timesAWeek } from '../../lib/format';
+import { messageOf } from '../../lib/errors';
 import { useNow } from '../../lib/hooks';
 import type { Quote } from '../../lib/models';
 import { dayMonth, monthName, monthShort, monthTitle, ms, parts, time, weekdayLong } from '../../lib/moscow';
 import type { PassQuote, PlayerSchedule } from '../../lib/schedule';
-import { load, nextQuote, paidPasses, pendingPayment, schedule } from '../../state/cabinet';
+import { cancelFrequencyRequest, frequencyRequest, load, nextQuote, paidPasses, pendingPayment, schedule } from '../../state/cabinet';
 import { Button, Row } from '../../ui/kit';
 import { Page } from '../../ui/shell';
-import { openCheckout, writeAboutPayment } from './PaymentScreens';
+import { FrequencyAnswer, openCheckout, writeAboutPayment } from './PaymentScreens';
 import { openTraining } from './TrainingSheet';
 
 const DAY_MS = 86400000;
@@ -57,6 +58,7 @@ export function MembershipScreen() {
           </div>
         </div>
       ))}
+      <FrequencySection />
       <PaymentSection />
     </Page>
   );
@@ -140,6 +142,53 @@ function MembershipCard({ pass, schedule: s, now }: { pass: PassQuote; schedule:
         </div>
       )}
       {awaitingLine && <p class="membership__details membership__awaiting">{awaitingLine}</p>}
+    </section>
+  );
+}
+
+/** The player's request to train more or less often: waiting for the club, or the club's answer. */
+function FrequencySection() {
+  const request = frequencyRequest.value;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const inFlight = useRef(false);
+  if (!request) return null;
+  if (request.status !== 'pending') {
+    return (
+      <div class="membership-gap">
+        <FrequencyAnswer request={request} />
+      </div>
+    );
+  }
+  const cancel = async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      await cancelFrequencyRequest();
+    } catch (e) {
+      setError(messageOf(e));
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  };
+  return (
+    <section class="plate plate--pad freq-card" aria-live="polite">
+      <h2>Запрос отправлен · ждёт ответа клуба</h2>
+      <p class="freq-card__to">{timesAWeek(request.to)}</p>
+      <p class="dim">
+        {request.from > 0 && `Сейчас — ${timesAWeek(request.from)}. `}Администратор подберёт группу и время, и здесь появится ответ.
+      </p>
+      {error && (
+        <p class="quote__error" role="alert">
+          {error}
+        </p>
+      )}
+      <Button kind="glass" block busy={busy} onClick={() => void cancel()}>
+        {error ? 'Повторить отмену' : 'Отменить запрос'}
+      </Button>
     </section>
   );
 }

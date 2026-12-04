@@ -1,19 +1,23 @@
 import { Fragment } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
-import { digits, formatPhone, isBlankPhone, telLink } from '../../lib/format';
-import { fullName, type AdminPlayerDetail, type AdminSession, type Payment, type RosterPerson, type ScheduleSession, type TrialRequest } from '../../lib/models';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { digits, formatPhone, isBlankPhone, telLink, timesAWeek } from '../../lib/format';
+import { fullName, type AdminFrequencyRequest, type AdminPlayerDetail, type AdminSession, type Payment, type RosterPerson, type ScheduleSession, type TrialRequest } from '../../lib/models';
 import { addDays, dayMonth, monthShort, monthStart, ms, parts, time } from '../../lib/moscow';
 import { href, navigate } from '../../lib/router';
 import {
   applicants,
   catalog,
   confirmPayment,
+  decideFrequencyRequest,
   deleteTrial,
+  frequencyRequests,
+  loadFrequencyRequests,
   loadCatalog,
   loadPayments,
   loadPlayers,
   loadTrials,
   newTrials,
+  openFrequencyRequests,
   payments,
   playerDetail,
   players,
@@ -27,7 +31,7 @@ import {
   valueOf,
 } from '../../state/admin';
 import { Icon } from '../../ui/icons';
-import { Avatar, copyText, Skeleton, Spinner } from '../../ui/kit';
+import { Avatar, Button, copyText, Skeleton, Spinner } from '../../ui/kit';
 import { alertBox, confirmBox, toast } from '../../ui/overlays';
 import { Page } from '../../ui/shell';
 import { MakeupSheet, openSession } from './AdminSession';
@@ -59,6 +63,7 @@ export function PlayersRoot() {
     void loadPlayers(playersQuery.value);
     void loadPayments();
     void loadTrials();
+    void loadFrequencyRequests();
   }, []);
   const list = valueOf(players.value);
   const everyone = list && !playersQuery.value ? list.filter((p) => p.role === 'player').length : null;
@@ -73,6 +78,7 @@ export function PlayersRoot() {
       </div>
       <div class="group">
         <LinkRow to="players/trials" icon="ball" title="Заявки на пробное" value={valueOf(trials.value) ? open : null} badge={newTrials.value} />
+        <LinkRow to="players/frequency" icon="updown" title="Смена частоты" badge={openFrequencyRequests.value} />
         <LinkRow to="players/payments" icon="ruble" title="Ждут оплаты" badge={pending} />
         <LinkRow to="players/waiting" icon="hourglass" title="Лист ожидания" badge={waiting} />
       </div>
@@ -718,3 +724,152 @@ function Upcoming({ sessions, onOpen }: { sessions: ScheduleSession[]; onOpen: (
   );
 }
 
+
+// MARK: Frequency requests
+
+const requestName = (r: AdminFrequencyRequest) => (r.player_name ?? '').trim() || 'Игрок';
+const requestAt = (r: AdminFrequencyRequest) => ms(r.decided_at ?? r.updated_at ?? r.created_at);
+const requestStatus = (raw: string, short = false) =>
+  ({ done: 'Сделано', declined: 'Отклонён', cancelled: short ? 'Отменён' : 'Отменён игроком' })[raw] ?? 'Ждёт ответа';
+const change = (r: AdminFrequencyRequest) => `${r.from} → ${timesAWeek(r.to)}`;
+
+/** The players' requests to train more or less often: open first, with the same badge as new trial requests. */
+export function FrequencyRequests() {
+  useEffect(() => {
+    void loadFrequencyRequests();
+  }, []);
+  const load = frequencyRequests.value;
+  const all = valueOf(load) ?? [];
+  const open = all.filter((r) => r.status === 'pending');
+  const done = all.filter((r) => r.status !== 'pending');
+  const list = (items: AdminFrequencyRequest[]) => (
+    <div class="group">
+      {items.map((r) => (
+        <a key={r.id} class="row row--person" href={href(`players/frequency/${r.id}`)}>
+          <Avatar name={requestName(r)} size={40} />
+          <span class="row__main">
+            <span class="trial-row__top">
+              <span class="row__title">{requestName(r)}</span>
+              <span class="trial-row__when">{when(r.status === 'pending' ? ms(r.created_at) : requestAt(r))}</span>
+            </span>
+            <span class="trial-row__bottom">
+              <span class="row__sub tabular">{change(r)}</span>
+              {r.status === 'pending' ? <span class="pill pill--clay-solid">Новый</span> : <span class="trial-row__mark">{requestStatus(r.status, true)}</span>}
+            </span>
+          </span>
+          <Icon name="chevronRight" class="row__chevron" />
+        </a>
+      ))}
+    </div>
+  );
+  return (
+    <SubPage title="Смена частоты" back="players">
+      {load.state === 'loading' ? (
+        <div class="group">
+          {[0, 1, 2].map((i) => (
+            <PersonSkeleton key={i} index={i} />
+          ))}
+        </div>
+      ) : load.state === 'failed' ? (
+        <LoadFailed text={load.error} onRetry={loadFrequencyRequests} />
+      ) : (
+        <>
+          {!all.length && <p class="admin-muted">Запросов пока нет. Они появятся, когда игрок попросит заниматься чаще или реже.</p>}
+          {open.length > 0 && list(open)}
+          {done.length > 0 && (
+            <>
+              <SectionTitle>Обработанные</SectionTitle>
+              {list(done)}
+            </>
+          )}
+        </>
+      )}
+    </SubPage>
+  );
+}
+
+export function FrequencyRequestPage({ id }: { id: string }) {
+  const [reply, setReply] = useState('');
+  const [waiting, setWaiting] = useState<'done' | 'declined' | null>(null);
+  const inFlight = useRef(false);
+  useEffect(() => {
+    if (frequencyRequests.value.state !== 'loaded') void loadFrequencyRequests();
+  }, []);
+  const request = valueOf(frequencyRequests.value)?.find((r) => r.id === id);
+  if (!request) {
+    return (
+      <SubPage title="Запрос" back="players/frequency">
+        {frequencyRequests.value.state === 'loaded' ? <p class="admin-muted">Запрос не найден.</p> : <Spinner large />}
+      </SubPage>
+    );
+  }
+  const name = requestName(request);
+  const open = request.status === 'pending';
+  const field = (title: string, value: string) => (
+    <div class="row admin-field">
+      <span class="row__main">
+        <span class="row__sub">{title}</span>
+        <span class="row__title">{value}</span>
+      </span>
+    </div>
+  );
+  const decide = async (status: 'done' | 'declined') => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setWaiting(status);
+    const done = await decideFrequencyRequest(request.id, status, reply);
+    inFlight.current = false;
+    setWaiting(null);
+    if (done) toast(status === 'done' ? 'Отмечено: сделано' : 'Запрос отклонён');
+  };
+  return (
+    <SubPage title={name} back="players/frequency">
+      <div class="group">
+        {field('Было', timesAWeek(request.from))}
+        {open && request.current != null && request.current !== request.from && field('Сейчас', timesAWeek(request.current))}
+        {field('Просит', timesAWeek(request.to))}
+        {field('Отправлен', `${dayMonth(ms(request.created_at))}, ${time(ms(request.created_at))}`)}
+        {!open && field('Статус', `${requestStatus(request.status)} · ${dayMonth(requestAt(request))}`)}
+        {!open && request.reply && field('Ответ клуба', request.reply)}
+      </div>
+      <div class="group admin-gap">
+        <a class="row row--link" href={href(`players/${request.player_id}`)}>
+          <span class="row__icon">
+            <Icon name="person" />
+          </span>
+          <span class="row__main">
+            <span class="row__title">Карточка игрока</span>
+            <span class="row__sub">Группы меняются там</span>
+          </span>
+          <Icon name="chevronRight" class="row__chevron" />
+        </a>
+      </div>
+      {open && (
+        <>
+          <SectionTitle>Ответ игроку</SectionTitle>
+          <div class="fields">
+            <div class="field">
+              <textarea
+                rows={3}
+                placeholder="Необязательно: группа, время или причина"
+                value={reply}
+                maxLength={500}
+                disabled={!!waiting}
+                onInput={(e) => setReply((e.currentTarget as HTMLTextAreaElement).value)}
+              />
+            </div>
+          </div>
+          <p class="admin-foot">Игрок получит уведомление. Группы поменяйте в карточке игрока, затем отметьте «Сделано».</p>
+          <div class="decide">
+            <Button kind="glass" busy={waiting === 'declined'} disabled={!!waiting} onClick={() => void decide('declined')}>
+              Отклонить
+            </Button>
+            <Button busy={waiting === 'done'} disabled={!!waiting} onClick={() => void decide('done')}>
+              Сделано
+            </Button>
+          </div>
+        </>
+      )}
+    </SubPage>
+  );
+}

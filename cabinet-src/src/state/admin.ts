@@ -3,6 +3,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js';
 import { backend, rpc } from '../lib/backend';
 import { messageOf } from '../lib/errors';
 import type {
+  AdminFrequencyRequest,
   AdminPayment,
   AdminPlayer,
   AdminPlayerDetail,
@@ -37,6 +38,7 @@ export const applicants = signal<Load<Applicant[]>>(loading());
 export const catalog = signal<Load<Catalog>>(loading());
 export const payments = signal<Load<AdminPayment[]>>(loading());
 export const trials = signal<Load<TrialRequest[]>>(loading());
+export const frequencyRequests = signal<Load<AdminFrequencyRequest[]>>(loading());
 /** The three weeks from today, kept for replacements and make-ups. */
 export const sessions = signal<Load<AdminSession[]>>(loading());
 /** Grows whenever groups change what trainings there are or who comes: the schedule reloads its weeks on it. */
@@ -48,6 +50,7 @@ export const playersQuery = signal('');
 
 export const unreadThreads = computed(() => (valueOf(threads.value) ?? []).filter((t) => t.unread > 0).length);
 export const newTrials = computed(() => (valueOf(trials.value) ?? []).filter((t) => t.status === 'new').length);
+export const openFrequencyRequests = computed(() => (valueOf(frequencyRequests.value) ?? []).filter((r) => r.status === 'pending').length);
 export const pendingPayments = computed(() => (valueOf(payments.value) ?? []).filter((p) => p.status === 'pending').length);
 
 /** Says what went wrong once, the way the app's store shows its error alert. */
@@ -123,6 +126,8 @@ export async function loadCatalog(): Promise<void> {
 
 export const loadPayments = () => fetchInto(payments, () => rpc<AdminPayment[]>('tennis_admin_payments', { p_status: null }));
 export const loadTrials = () => fetchInto(trials, () => rpc<TrialRequest[]>('tennis_trial_requests'));
+export const loadFrequencyRequests = () =>
+  fetchInto(frequencyRequests, async () => (await rpc<AdminFrequencyRequest[] | null>('tennis_admin_frequency_requests')) ?? []);
 
 export async function loadSessions(): Promise<void> {
   const from = startOfDay(Date.now());
@@ -388,6 +393,18 @@ export async function deleteTrial(id: string): Promise<boolean> {
   return done;
 }
 
+/** «Сделано» or «Отклонить», with the club's words if any: the player gets them in a notification. */
+export async function decideFrequencyRequest(id: string, status: 'done' | 'declined', reply: string): Promise<boolean> {
+  const done = await run(() => rpc('tennis_admin_decide_frequency_request', { p_id: id, p_status: status, p_reply: reply.trim() || null }));
+  if (done) {
+    const list = valueOf(frequencyRequests.value);
+    const at = new Date().toISOString();
+    if (list) frequencyRequests.value = { state: 'loaded', value: list.map((r) => (r.id === id ? { ...r, status, reply: reply.trim() || null, decided_at: at } : r)) };
+    void loadFrequencyRequests();
+  }
+  return done;
+}
+
 export async function saveTransferDetails(details: TransferDetails): Promise<TransferDetails> {
   return rpc<TransferDetails>('tennis_admin_set_transfer_details', {
     p_phone: details.phone,
@@ -447,6 +464,7 @@ const onVisible = () => {
     void loadThreads();
     void loadPayments();
     void loadTrials();
+    void loadFrequencyRequests();
   }
   schedulePoll();
 };
@@ -456,6 +474,7 @@ export function startAdmin(): void {
   void loadThreads('');
   void loadPayments();
   void loadTrials();
+  void loadFrequencyRequests();
   void loadPlayers();
   void loadCatalog();
   subscribeFeed();
@@ -477,7 +496,7 @@ export function stopAdmin(): void {
   document.removeEventListener('visibilitychange', onVisible);
   conversations.forEach((c) => c.stop());
   conversations.clear();
-  for (const target of [threads, players, applicants, catalog, payments, trials, sessions] as Signal<Load<unknown>>[]) {
+  for (const target of [threads, players, applicants, catalog, payments, trials, frequencyRequests, sessions] as Signal<Load<unknown>>[]) {
     target.value = loading();
   }
   threadsQuery.value = '';

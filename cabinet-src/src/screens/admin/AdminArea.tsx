@@ -3,12 +3,12 @@ import { useWide } from '../../lib/hooks';
 import { fullName } from '../../lib/models';
 import { refreshPush } from '../../lib/push';
 import { navigate, route } from '../../lib/router';
-import { newTrials, pendingPayments, startAdmin, stopAdmin, unreadThreads } from '../../state/admin';
+import { newTrials, openFrequencyRequests, pendingPayments, startAdmin, stopAdmin, unreadThreads } from '../../state/admin';
 import { profile } from '../../state/cabinet';
 import { AppShell, type Tab } from '../../ui/shell';
 import { AdminChats } from './AdminChats';
 import { GroupPage, GroupsPage } from './AdminGroups';
-import { AllPlayers, PendingPayments, PlayerCard, PlayersRoot, TrialRequestPage, TrialRequests, WaitingList } from './AdminPlayers';
+import { AllPlayers, FrequencyRequestPage, FrequencyRequests, PendingPayments, PlayerCard, PlayersRoot, TrialRequestPage, TrialRequests, WaitingList } from './AdminPlayers';
 import { AdminSchedule } from './AdminSchedule';
 import { SessionHost } from './AdminSession';
 import { AdminNotifications, AdminSettingsRoot, PaymentsHistory, TransferDetailsPage } from './AdminSettings';
@@ -19,7 +19,7 @@ import '../../styles/admin.css';
  * the people, their messages, the club's setup — with each tab's pages pushed over it.
  *
  * #/schedule
- * #/players · /all · /waiting · /payments · /trials · /trials/<id> · /<player>
+ * #/players · /all · /waiting · /payments · /trials · /trials/<id> · /frequency · /frequency/<id> · /<player>
  * #/chats · /<player>
  * #/settings · /groups · /groups/<id> · /payments · /transfer · /notifications
  */
@@ -36,7 +36,7 @@ export function AdminArea() {
 
   const tabs: Tab[] = [
     { id: 'schedule', label: 'Расписание', icon: 'calendar' },
-    { id: 'players', label: 'Игроки', icon: 'people', badge: pendingPayments.value + newTrials.value, badgeLabel: 'ждут ответа' },
+    { id: 'players', label: 'Игроки', icon: 'people', badge: pendingPayments.value + newTrials.value + openFrequencyRequests.value, badgeLabel: 'ждут ответа' },
     { id: 'chats', label: 'Чаты', icon: 'chat', badge: unreadThreads.value },
     { id: 'settings', label: 'Настройки', icon: 'gear' },
   ];
@@ -51,6 +51,7 @@ export function AdminArea() {
       else if (sub === 'waiting') content = <WaitingList />;
       else if (sub === 'payments') content = <PendingPayments />;
       else if (sub === 'trials') content = third ? <TrialRequestPage id={third} /> : <TrialRequests />;
+      else if (sub === 'frequency') content = third ? <FrequencyRequestPage key={third} id={third} /> : <FrequencyRequests />;
       else content = <PlayerCard key={sub} id={sub} back={backFrom()} />;
       break;
     case 'chats':
@@ -90,6 +91,7 @@ function backFrom(): string {
 route.subscribe((r) => {
   const [section, sub] = r.parts;
   if (section === 'players' && sub && ['all', 'waiting', 'payments'].includes(sub)) lastList = `players/${sub}`;
+  else if (section === 'players' && sub === 'frequency') lastList = r.parts.join('/');
   else if (section === 'players' && !sub) lastList = 'players';
   else if (section === 'settings' && sub === 'groups') lastList = r.parts.join('/');
   else if (section === 'chats' && sub) lastList = `chats/${sub}`;
