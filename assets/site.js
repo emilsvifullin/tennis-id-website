@@ -222,7 +222,8 @@
   var menuBtn = $(".menu-btn");
   var menu = $("#menu");
   function onScrollNav() { if (nav) nav.classList.toggle("is-scrolled", window.scrollY > 24); }
-  onScrollNav();
+  // Первая проверка — в следующем кадре: чтение scrollY сразу после правок DOM заставило бы браузер пересчитать раскладку
+  requestAnimationFrame(onScrollNav);
   window.addEventListener("scroll", onScrollNav, { passive: true });
 
   // Меню: шапка сразу непрозрачная, панель разворачивается шторкой (CSS), остальная страница на это время inert.
@@ -591,9 +592,12 @@
       clearTimeout(timer);
       setSending(false);
       if (r.ok) {
+        // Форма выше карточки «Заявка принята»: без прокрутки кнопка, на которую только что нажали, исчезла бы,
+        // а на экране осталась бы пустота под карточкой. Сразу ставим карточку в центр экрана, без плавного проезда.
         form.hidden = true;
         success.hidden = false;
-        success.focus();
+        success.scrollIntoView({ block: "center", behavior: "instant" });
+        success.focus({ preventScroll: true });
         return;
       }
       var m = (r.data && (r.data.message || r.data.hint || r.data.code)) || "";

@@ -123,7 +123,7 @@ progs = {
 for key, (f, cx, cy, spots) in progs.items():
     im = crop_ratio(load(f), 0.8, cx, cy)
     g = grain(gradient_map(im, STOPS, keep=0.55, contrast=1.05), 3)
-    save(g, f"prog-{key}", [480])  # миниатюры строк: 88 px на телефоне, 190 px при наведении
+    save(g, f"prog-{key}", [300, 480])  # миниатюры строк: 88 px на телефоне (300 — хватает и экранам 3×), 190 px при наведении (480)
 
 # Тренеры: тёплый монохром, единый для разных по качеству снимков
 coaches = {
