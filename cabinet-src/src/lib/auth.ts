@@ -1,0 +1,393 @@
+import { computed, signal } from '@preact/signals';
+import type { AuthError, Session } from '@supabase/supabase-js';
+import { backend, forgetKept, setKeptUser } from './backend';
+import { isNetworkError } from './errors';
+import { forgetPush } from './push';
+import { storage } from './storage';
+
+/**
+ * Signing in, opening an account and getting back into one, as the app does it: the address and a password,
+ * a six-digit code from a letter to confirm the address or to set a new password, and the name as the last step
+ * of a new account. Every word is the app's (`AuthCopy.swift`).
+ */
+
+export type NoticeField = 'email' | 'password' | 'repeatPassword' | 'code' | 'name' | 'general';
+
+export interface AuthNotice {
+  text: string;
+  field: NoticeField;
+  /** Red for a refusal; a calm line for news, as a new code on its way. */
+  isError: boolean;
+}
+
+const notice = (text: string, field: NoticeField, isError = true): AuthNotice => ({ text, field, isError });
+
+export const COPY = {
+  noAccount: notice('Аккаунт с такой почтой не найден.', 'email'),
+  wrongPassword: notice('Неверный пароль.', 'password'),
+  invalidEmail: notice('Проверьте адрес электронной почты.', 'email'),
+  emptyEmail: notice('Введите адрес электронной почты.', 'email'),
+  emptyPassword: notice('Введите пароль.', 'password'),
+  confirmEmail: notice('Подтвердите адрес электронной почты.', 'code', false),
+  banned: notice('Ваш аккаунт заблокирован. Обратитесь в службу поддержки.', 'general'),
+  accountExists: notice('Аккаунт с такой почтой уже существует.', 'email'),
+  passwordTooShort: notice('Пароль должен содержать не менее 8 символов.', 'password'),
+  passwordNeedsDigit: notice('Добавьте в пароль хотя бы одну цифру.', 'password'),
+  passwordNeedsLetter: notice('Добавьте в пароль хотя бы одну букву.', 'password'),
+  emptyCode: notice('Введите код.', 'code'),
+  partialCode: notice('Введите код полностью.', 'code'),
+  wrongCode: notice('Неверный код.', 'code'),
+  expiredCode: notice('Срок действия кода истёк. Запросите новый код.', 'code'),
+  codeResent: notice('Новый код отправлен.', 'code', false),
+  sendFailed: notice('Не удалось отправить код. Попробуйте позже.', 'general'),
+  recoveryExpired: notice('Запросите новый код для восстановления пароля.', 'general'),
+  emptyRepeat: notice('Повторите пароль.', 'repeatPassword'),
+  passwordsDiffer: notice('Пароли не совпадают.', 'repeatPassword'),
+  samePassword: notice('Новый пароль должен отличаться от предыдущего.', 'password'),
+  tooManyAttempts: notice('Слишком много попыток. Попробуйте позже.', 'general'),
+  noConnection: notice('Проверьте подключение к интернету.', 'general'),
+  serverError: notice('Что-то пошло не так. Попробуйте позже.', 'general'),
+  timedOut: notice('Не удалось выполнить запрос. Попробуйте ещё раз.', 'general'),
+  sessionExpired: notice('Войдите в аккаунт повторно.', 'general'),
+  badPhone: notice('Проверьте номер телефона.', 'general'),
+  nameRequired: notice('Укажите имя и фамилию.', 'name'),
+  accountCreated: 'Аккаунт успешно создан.',
+  passwordChanged: 'Пароль успешно изменён.',
+} as const;
+
+export const CODE_LENGTH = 6;
+export const MIN_PASSWORD = 8;
+/** How long a code from a letter lives: the server's `mailer_otp_exp`. */
+const CODE_LIFETIME_MS = 3600 * 1000;
+const RECOVERY_KEY = 'tennis-recovery';
+
+export function emailProblem(email: string): AuthNotice | null {
+  const address = email.trim();
+  if (!address) return COPY.emptyEmail;
+  const parts = address.split('@');
+  const valid =
+    parts.length === 2 && parts[0] !== '' && parts[1].includes('.') && !parts[1].startsWith('.') && !parts[1].endsWith('.') && !/\s/.test(address);
+  return valid ? null : COPY.invalidEmail;
+}
+
+/** The first thing a new password lacks, one at a time, in the order the rules are read. */
+export function passwordProblem(password: string): AuthNotice | null {
+  if (!password) return COPY.emptyPassword;
+  if ([...password].length < MIN_PASSWORD) return COPY.passwordTooShort;
+  if (!/\p{N}/u.test(password)) return COPY.passwordNeedsDigit;
+  if (!/\p{L}/u.test(password)) return COPY.passwordNeedsLetter;
+  return null;
+}
+
+export function codeProblem(code: string): AuthNotice | null {
+  if (!code) return COPY.emptyCode;
+  return code.length < CODE_LENGTH ? COPY.partialCode : null;
+}
+
+type Request = 'signIn' | 'registration' | 'sendCode' | 'verifyCode' | 'newPassword' | 'other';
+
+/** A failure in the app's words. */
+export function noticeFor(error: unknown, request: Request): AuthNotice {
+  if (isNetworkError(error)) {
+    const name = (error as { name?: string })?.name;
+    return name === 'TimeoutError' ? COPY.timedOut : COPY.noConnection;
+  }
+  const message = (error as { message?: string })?.message;
+  if (message === 'too_many_checks') return COPY.tooManyAttempts;
+  const sends = request === 'sendCode' || request === 'registration';
+  const code = (error as AuthError)?.code;
+  if (!code) return sends ? COPY.sendFailed : COPY.serverError;
+  switch (code) {
+    case 'over_request_rate_limit':
+    case 'over_email_send_rate_limit':
+      return COPY.tooManyAttempts;
+    case 'invalid_credentials':
+      return COPY.wrongPassword;
+    case 'email_not_confirmed':
+      return COPY.confirmEmail;
+    case 'user_banned':
+      return COPY.banned;
+    case 'weak_password':
+      return COPY.passwordTooShort;
+    case 'same_password':
+      return COPY.samePassword;
+    case 'email_exists':
+    case 'user_already_exists':
+      return COPY.accountExists;
+    case 'otp_expired':
+      return COPY.wrongCode;
+    case 'request_timeout':
+    case 'hook_timeout':
+    case 'hook_timeout_after_retry':
+      return COPY.timedOut;
+    case 'session_not_found':
+    case 'session_expired':
+    case 'refresh_token_not_found':
+    case 'refresh_token_already_used':
+    case 'no_authorization':
+    case 'bad_jwt':
+      return request === 'newPassword' ? COPY.recoveryExpired : COPY.sessionExpired;
+    default:
+      return sends ? COPY.sendFailed : COPY.serverError;
+  }
+}
+
+export interface PendingCode {
+  kind: 'registration' | 'recovery';
+  email: string;
+  sentAt: number;
+}
+
+// MARK: State
+
+export const session = signal<Session | null>(null);
+export const restoring = signal(true);
+export const busy = signal(false);
+/** What the open form says under its fields. */
+export const accountNotice = signal<AuthNotice | null>(null);
+/** What the whole cabinet is told once: a finished step, or a sign-in that ran out. */
+export const globalNotice = signal<string | null>(null);
+export const pendingCode = signal<PendingCode | null>(null);
+export const needsNewPassword = signal(storage.get(RECOVERY_KEY) === '1');
+
+export const userId = computed(() => session.value?.user.id ?? null);
+export const hasName = computed(() => {
+  const meta = session.value?.user.user_metadata ?? {};
+  return String(meta.first_name ?? '').trim() !== '' && String(meta.last_name ?? '').trim() !== '';
+});
+/** Signed in with no name yet, as right after the code of a new account: the name is the last step. */
+export const needsName = computed(() => !!session.value && !hasName.value && !needsNewPassword.value && !restoring.value);
+
+let signingOut = false;
+let finishingRegistration = false;
+
+function setRecovery(on: boolean): void {
+  needsNewPassword.value = on;
+  if (on) storage.set(RECOVERY_KEY, '1');
+  else storage.remove(RECOVERY_KEY);
+}
+
+export function settleNotice(field: NoticeField): void {
+  const current = accountNotice.value;
+  if (current && (current.field === field || current.field === 'general')) accountNotice.value = null;
+}
+
+export function clearNotice(): void {
+  accountNotice.value = null;
+}
+
+/** Follows the session for the life of the page, the connection's changes included. */
+export async function observeSession(): Promise<void> {
+  const wasRecovering = needsNewPassword.value;
+  const attach = () =>
+    backend.client.auth.onAuthStateChange((event, next) => {
+      const wasSignedIn = session.value !== null;
+      session.value = next;
+      setKeptUser(next?.user.id ?? null);
+      if (next && !needsNewPassword.value) pendingCode.value = null;
+      if (event === 'SIGNED_OUT') {
+        // Signed out by the server, not by the person: the sign-in ran out.
+        if (wasSignedIn && !signingOut) {
+          globalNotice.value = needsNewPassword.value ? COPY.recoveryExpired.text : COPY.sessionExpired.text;
+        }
+        signingOut = false;
+        setRecovery(false);
+      } else if (event === 'INITIAL_SESSION') {
+        restoring.value = false;
+        if (!next && wasRecovering) {
+          globalNotice.value = COPY.recoveryExpired.text;
+          setRecovery(false);
+        }
+      }
+    });
+  let subscription = attach().data.subscription;
+  backend.onClientChange(() => {
+    subscription.unsubscribe();
+    subscription = attach().data.subscription;
+  });
+}
+
+async function perform(request: Request, work: () => Promise<void>): Promise<void> {
+  if (busy.value) return;
+  busy.value = true;
+  try {
+    await work();
+  } catch (error) {
+    accountNotice.value = noticeFor(error, request);
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function accountExists(email: string): Promise<boolean> {
+  const { data, error } = await backend.client.rpc('tennis_account_exists', { p_email: email.trim() });
+  if (error) throw error;
+  return data === true;
+}
+
+const redirectTo = () => new URL('./', location.href).href.split('#')[0];
+
+/** Signs in, or opens an account with only its address and password: a code then comes by mail. */
+export async function submit(email: string, password: string, registration: boolean): Promise<void> {
+  await perform(registration ? 'registration' : 'signIn', async () => {
+    clearNotice();
+    const auth = backend.client.auth;
+    if (registration) {
+      const { data, error } = await auth.signUp({ email, password, options: { emailRedirectTo: redirectTo() } });
+      if (error) throw error;
+      if (data.user && data.user.identities?.length === 0) {
+        // The address already has a confirmed account: the server answers as if it had signed up and sends no letter.
+        accountNotice.value = COPY.accountExists;
+      } else if (!data.session) {
+        pendingCode.value = { kind: 'registration', email, sentAt: Date.now() };
+      } else {
+        finishingRegistration = true;
+      }
+      return;
+    }
+    const { error } = await auth.signInWithPassword({ email, password });
+    if (!error) return;
+    if (error.code === 'email_not_confirmed') {
+      // Registered, the code never entered: a new one goes out and the page asks for it.
+      const resent = await auth.resend({ type: 'signup', email, options: { emailRedirectTo: redirectTo() } });
+      if (resent.error) {
+        accountNotice.value = noticeFor(resent.error, 'sendCode');
+        return;
+      }
+      pendingCode.value = { kind: 'registration', email, sentAt: Date.now() };
+      accountNotice.value = COPY.confirmEmail;
+      return;
+    }
+    if (error.code === 'invalid_credentials') {
+      // The auth server answers a wrong password and an unknown address alike; the club's own server tells which.
+      try {
+        accountNotice.value = (await accountExists(email)) ? COPY.wrongPassword : COPY.noAccount;
+      } catch (checkError) {
+        accountNotice.value = noticeFor(checkError, 'signIn');
+      }
+      return;
+    }
+    throw error;
+  });
+}
+
+/** A forgotten password: a code by mail, then a new password. */
+export async function requestRecovery(email: string): Promise<void> {
+  await perform('sendCode', async () => {
+    clearNotice();
+    if (!(await accountExists(email))) {
+      accountNotice.value = COPY.noAccount;
+      return;
+    }
+    const { error } = await backend.client.auth.resetPasswordForEmail(email, { redirectTo: redirectTo() });
+    if (error) throw error;
+    pendingCode.value = { kind: 'recovery', email, sentAt: Date.now() };
+  });
+}
+
+/** The code from the letter: it confirms a new account and signs it in, or lets a new password be set. */
+export async function verify(code: string): Promise<void> {
+  const pending = pendingCode.value;
+  if (!pending) return;
+  await perform('verifyCode', async () => {
+    clearNotice();
+    if (pending.kind === 'recovery') setRecovery(true);
+    const { error } = await backend.client.auth.verifyOtp({
+      email: pending.email,
+      token: code,
+      type: pending.kind === 'recovery' ? 'recovery' : 'signup',
+    });
+    if (error) {
+      if (pending.kind === 'recovery') setRecovery(false);
+      if (error.code === 'otp_expired') {
+        // One answer for a wrong code and a late one: the letter's age tells which.
+        accountNotice.value = Date.now() - pending.sentAt >= CODE_LIFETIME_MS ? COPY.expiredCode : COPY.wrongCode;
+        return;
+      }
+      throw error;
+    }
+    if (pending.kind === 'registration') finishingRegistration = true;
+    pendingCode.value = null;
+  });
+}
+
+export function dismissPendingCode(): void {
+  pendingCode.value = null;
+  clearNotice();
+}
+
+/** The same letter once more, for one that never came. */
+export async function resendCode(): Promise<boolean> {
+  const pending = pendingCode.value;
+  if (!pending) return false;
+  clearNotice();
+  let sent = false;
+  await perform('sendCode', async () => {
+    const auth = backend.client.auth;
+    const { error } =
+      pending.kind === 'registration'
+        ? await auth.resend({ type: 'signup', email: pending.email, options: { emailRedirectTo: redirectTo() } })
+        : await auth.resetPasswordForEmail(pending.email, { redirectTo: redirectTo() });
+    if (error) throw error;
+    pendingCode.value = { ...pending, sentAt: Date.now() };
+    accountNotice.value = COPY.codeResent;
+    sent = true;
+  });
+  return sent;
+}
+
+/** The name, and the number if one is given, for the club: into the account, and from it into the profile. */
+export async function savePlayerName(first: string, last: string, phone: string | null): Promise<void> {
+  if (!session.value || needsNewPassword.value) return;
+  await perform('other', async () => {
+    clearNotice();
+    const data: Record<string, string> = { first_name: first.trim(), last_name: last.trim() };
+    if (phone) data.phone = phone;
+    const { data: updated, error } = await backend.client.auth.updateUser({ data });
+    if (error) throw error;
+    // The session's own copy of the user carries the name at once, before the token is refreshed.
+    if (session.value && updated.user) session.value = { ...session.value, user: updated.user };
+    if (finishingRegistration) {
+      finishingRegistration = false;
+      globalNotice.value = COPY.accountCreated;
+    }
+  });
+}
+
+export async function updatePassword(password: string): Promise<void> {
+  if (!needsNewPassword.value || !session.value) return;
+  await perform('newPassword', async () => {
+    const { error } = await backend.client.auth.updateUser({ password });
+    if (error) throw error;
+    setRecovery(false);
+    globalNotice.value = COPY.passwordChanged;
+  });
+}
+
+// MARK: Changing the address
+
+/** A code to the new address; the account keeps the old one until it is entered. */
+export async function requestEmailChange(newEmail: string): Promise<void> {
+  const { error } = await backend.client.auth.updateUser({ email: newEmail }, { emailRedirectTo: redirectTo() });
+  if (error) throw new Error(noticeFor(error, 'sendCode').text);
+}
+
+export async function confirmEmailChange(newEmail: string, code: string): Promise<void> {
+  const { error } = await backend.client.auth.verifyOtp({ email: newEmail, token: code, type: 'email_change' });
+  if (error) throw new Error(error.code === 'otp_expired' ? COPY.wrongCode.text : noticeFor(error, 'verifyCode').text);
+}
+
+export async function signOut(): Promise<void> {
+  // While still signed in: the server stops sending this account's notifications to this browser.
+  await forgetPush();
+  forgetKept();
+  signingOut = true;
+  setRecovery(false);
+  pendingCode.value = null;
+  // Local only: other devices stay signed in, as in the app.
+  const { error } = await backend.client.auth.signOut({ scope: 'local' });
+  if (error) {
+    // Whatever the server says, nothing of the account stays here.
+    session.value = null;
+  }
+}

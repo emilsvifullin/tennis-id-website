@@ -1,0 +1,40 @@
+import { signal } from '@preact/signals';
+
+/**
+ * Routes live in the hash («#/schedule», «#/club/players/…»), so the cabinet works from any static host and any
+ * folder: GitHub Pages, the club's own domain, a phone's home screen.
+ */
+
+export interface Route {
+  /** Path segments: «#/club/players/42» → ['club', 'players', '42']. */
+  parts: string[];
+  query: URLSearchParams;
+}
+
+function read(): Route {
+  const raw = location.hash.replace(/^#\/?/, '');
+  const [path, search = ''] = raw.split('?');
+  return { parts: path.split('/').filter(Boolean).map(decodeURIComponent), query: new URLSearchParams(search) };
+}
+
+export const route = signal<Route>(read());
+
+window.addEventListener('hashchange', () => {
+  route.value = read();
+});
+
+export function href(path: string): string {
+  return `#/${path.replace(/^\/+/, '')}`;
+}
+
+/** Goes to a path; `replace` keeps the browser's back button from returning to where it was. */
+export function navigate(path: string, { replace = false } = {}): void {
+  const next = href(path);
+  if (location.hash === next) return;
+  if (replace) {
+    history.replaceState(history.state, '', next);
+    route.value = read();
+  } else {
+    location.hash = next;
+  }
+}

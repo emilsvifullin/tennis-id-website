@@ -1,0 +1,4 @@
+node_modules/
+# The Supabase CLI's link cache, made by `scripts/e2e.mjs`.
+supabase/.temp/
+*.local

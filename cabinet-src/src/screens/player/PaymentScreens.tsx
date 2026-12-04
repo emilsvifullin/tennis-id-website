@@ -1,0 +1,472 @@
+import { signal } from '@preact/signals';
+import { useEffect, useState } from 'preact/hooks';
+import { count, digits, formatPhone, LESSONS, normalizePhone, plural, rubles } from '../../lib/format';
+import { useTitle } from '../../lib/hooks';
+import type { Payment, Quote, TransferDetails } from '../../lib/models';
+import { monthShort, monthTitle, ms, parts } from '../../lib/moscow';
+import { navigate, route } from '../../lib/router';
+import { billTitle, pendingPayment, quote, reportPayment, schedule, startPayment, transferDetails } from '../../state/cabinet';
+import { playerChat } from '../../state/chat';
+import { messageOf } from '../../lib/errors';
+import { Icon } from '../../ui/icons';
+import { Button, copyText, Segmented, Skeleton, Toggle } from '../../ui/kit';
+import { infoBox } from '../../ui/overlays';
+import { wallUrl } from '../../ui/shell';
+
+/**
+ * Paying for the trainings, as the app's checkout (`GroupPaymentView`, `LiveCheckout`) and transfer page
+ * (`TransferBillView`): the club's own price for a month, two months or the season, a bill, and the club's details
+ * for a transfer by phone number with «Я перевёл». ЮKassa is not connected yet: when it is, a bill carries its link
+ * and the payment opens there instead.
+ */
+
+interface Quotes {
+  month: Quote | null;
+  twoMonths: Quote | null;
+  season: Quote | null;
+}
+
+const quotes = signal<Quotes | null>(null);
+/** The bill just opened from the checkout, before the cabinet's reload shows it as pending. */
+const openedBill = signal<{ payment: Payment; title: string } | null>(null);
+/** The tab the payment pages were opened over: closing them goes back there, as a sheet would. */
+let returnTo = 'schedule';
+function opening(): void {
+  const here = route.value.parts.join('/');
+  if (here && !here.startsWith('pay')) returnTo = here;
+}
+
+/** Opens the checkout, or the bill already waiting; `quietly`, as the app does on its own, says nothing if empty. */
+export async function openCheckout(quietly = false): Promise<void> {
+  const pending = pendingPayment.value;
+  if (pending && !pending.payment.confirmation_url) {
+    if (!quietly || !pending.payment.reported_at) {
+      openedBill.value = pending;
+      opening();
+      navigate('pay/bill');
+    }
+    return;
+  }
+  if (pending?.payment.confirmation_url) {
+    if (!quietly) window.open(pending.payment.confirmation_url, '_blank', 'noopener');
+    return;
+  }
+  const [month, twoMonths, season] = await Promise.all([quote('month'), quote('two_months'), quote('season')]);
+  const usable = (q: Quote | null) => (q && q.months.length ? q : null);
+  const found = { month: usable(month), twoMonths: usable(twoMonths), season: usable(season) };
+  if (!found.month && !found.season) {
+    if (!quietly) void infoBox('Tennis ID', 'Сейчас нечего оплачивать: расписание следующего месяца ещё не готово.');
+    return;
+  }
+  quotes.value = found;
+  opening();
+  navigate('pay');
+}
+
+/** Writes to the club about paying: the chat opens with the bill or the pass as its topic. */
+export function writeAboutPayment(detail: string): void {
+  const chat = playerChat.value;
+  if (chat) chat.draftTopic.value = { kind: 'payment', detail };
+  navigate('chat/support');
+}
+
+/** «дек. 2026 г. — янв. 2027 г. · 18 750 ₽», as the app names a pass in a question about it. */
+export function paymentTopic(q: Quote): string {
+  const label = (start: string) => `${monthShort(ms(start))} ${parts(ms(start)).year} г.`;
+  const first = q.months[0] ? label(q.months[0].start) : '';
+  const last = q.months.length ? label(q.months[q.months.length - 1].start) : first;
+  return `${first === last ? first : `${first} — ${last}`} · ${rubles(q.price)}`;
+}
+
+function leave(): void {
+  quotes.value = null;
+  openedBill.value = null;
+  navigate(returnTo, { replace: true });
+}
+
+/** The season's months, as the app names them. */
+function seasonLabel(q: Quote): string {
+  const month = parts(ms(q.months[0]?.start ?? new Date().toISOString())).month + 1;
+  if (month >= 1 && month <= 5) return 'Январь — май';
+  if (month >= 6 && month <= 8) return 'Июнь — август';
+  return 'Сентябрь — декабрь';
+}
+
+function quoteTitle(q: Quote): string {
+  const sessions = q.months.reduce((sum, m) => sum + m.count, 0);
+  switch (q.kind) {
+    case 'season':
+      return `${seasonLabel(q)} · ${count(sessions, LESSONS)}`;
+    case 'two_months':
+      return count(sessions, LESSONS);
+    case 'single_visit':
+      return 'Разовое занятие';
+    default:
+      return `${monthTitle(ms(q.months[0].start))} · ${count(sessions, LESSONS)}`;
+  }
+}
+
+function explanation(q: Quote): string {
+  switch (q.kind) {
+    case 'two_months':
+      return 'В этом месяце оплачиваются оставшиеся занятия.';
+    case 'single_visit':
+      return 'До конца месяца осталось одно занятие.';
+    case 'remaining_month':
+      return 'В расчёт входят занятия с момента оплаты.';
+    case 'next_month':
+      return 'Включены все занятия следующего месяца.';
+    case 'season':
+      return 'Каждый месяц рассчитан по своему тарифу. Скидка действует на занятия до конца сезона.';
+    default:
+      return 'Включены все занятия месяца.';
+  }
+}
+
+// MARK: The checkout
+
+export function CheckoutScreen() {
+  useTitle('Оплата абонемента');
+  const offers = quotes.value;
+  useEffect(() => {
+    if (!offers) navigate('membership', { replace: true });
+  }, [offers]);
+  if (!offers) return null;
+  return <Checkout offers={offers} />;
+}
+
+function Checkout({ offers }: { offers: Quotes }) {
+  const current = Math.max(1, schedule.value.frequency);
+  const [plan, setPlan] = useState<'month' | 'season'>('month');
+  const [choice, setChoice] = useState<number>(Math.min(current, 3));
+  const [custom, setCustom] = useState<number>(Math.max(current, 3));
+  // A month with two trainings or fewer left: the next one is offered with it, as the app does.
+  const [withNext, setWithNext] = useState(() => !!offers.twoMonths && (offers.month?.months.reduce((s, m) => s + m.count, 0) ?? 0) <= 2);
+  const [requestSent, setRequestSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const season = plan === 'season' && offers.season ? offers.season : null;
+  const twoMonths = plan === 'month' ? offers.twoMonths : null;
+  const selected = season ?? (withNext && twoMonths ? twoMonths : offers.month);
+  const chosen = choice === 3 ? custom : choice;
+  const requests = chosen !== current;
+
+  const pay = async () => {
+    if (!selected) return;
+    const kind = selected.kind === 'two_months' ? 'two_months' : selected.kind === 'season' ? 'season' : 'month';
+    setBusy(true);
+    try {
+      const start = await startPayment(kind);
+      const title = billTitle(start.quote);
+      if (start.payment.confirmation_url) {
+        window.open(start.payment.confirmation_url, '_blank', 'noopener');
+        leave();
+      } else {
+        openedBill.value = { payment: start.payment, title };
+        navigate('pay/bill', { replace: true });
+      }
+      if (start.quote.price !== selected.price) void infoBox('Tennis ID', `Расчёт обновился: к оплате ${rubles(start.quote.price)}.`);
+    } catch (error) {
+      void infoBox('Tennis ID', messageOf(error) || 'Не получилось создать счёт. Попробуйте ещё раз.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const request = () => {
+    playerChat.value?.sendText(`Хочу заниматься ${chosen} ${plural(chosen, ['раз', 'раза', 'раз'])} в неделю. Подберите, пожалуйста, группу и время.`, {
+      kind: 'payment',
+      detail: 'Частота занятий',
+    });
+    setRequestSent(true);
+  };
+
+  const upcoming = twoMonths?.months[twoMonths.months.length - 1];
+  const extra = twoMonths ? twoMonths.price - (offers.month?.price ?? 0) : 0;
+
+  return (
+    <div class="paypage" aria-busy={busy}>
+      <div class="paypage__wall" style={{ backgroundImage: `url(${wallUrl('calm')})` }} aria-hidden="true" />
+      <header class="paypage__bar">
+        <button type="button" class="icon-btn" aria-label="Закрыть" onClick={leave}>
+          <Icon name="close" />
+        </button>
+      </header>
+      <main class="paypage__main">
+        <h1 class="paypage__title">Абонемент</h1>
+        {(offers.season || twoMonths) && (
+          <div class="stack">
+            {offers.season && (
+              <Segmented
+                label="Период оплаты"
+                value={plan}
+                options={[
+                  { value: 'month', label: 'Месяц' },
+                  { value: 'season', label: 'Сезон' },
+                ]}
+                onChange={setPlan}
+              />
+            )}
+            {twoMonths && upcoming && (
+              <label class="next-month">
+                <span>
+                  <b>Включить следующий месяц</b>
+                  <small class="tabular">
+                    {twoMonths.savings > 0
+                      ? `${monthTitle(ms(upcoming.start))} · +${rubles(extra)} · экономия ${rubles(twoMonths.savings)}`
+                      : `${monthTitle(ms(upcoming.start))} · ${count(upcoming.count, LESSONS)} · +${rubles(extra)}`}
+                  </small>
+                </span>
+                <Toggle checked={withNext} onChange={setWithNext} label="Включить следующий месяц" />
+              </label>
+            )}
+          </div>
+        )}
+        <div class="frequency">
+          <p class="frequency__label" aria-hidden="true">
+            Занятий в неделю
+          </p>
+          <Segmented
+            label="Занятий в неделю"
+            value={choice}
+            options={[
+              { value: 1, label: '1 раз' },
+              { value: 2, label: '2 раза' },
+              { value: 3, label: 'Больше' },
+            ]}
+            onChange={(v) => {
+              setChoice(v);
+              setRequestSent(false);
+            }}
+          />
+          {choice === 3 && (
+            <div class="stepper appear">
+              <span class="tabular">{count(custom, LESSONS)} в неделю</span>
+              <span class="stepper__buttons">
+                <button type="button" aria-label="Меньше" disabled={custom <= 3} onClick={() => setCustom(custom - 1)}>
+                  −
+                </button>
+                <button type="button" aria-label="Больше" disabled={custom >= 8} onClick={() => setCustom(custom + 1)}>
+                  +
+                </button>
+              </span>
+            </div>
+          )}
+        </div>
+        <div class="quote" aria-live="polite">
+          {requests ? (
+            <p class="quote__note fade" key="request">
+              {requestSent
+                ? 'Запрос отправлен. Администратор подберёт группу и время, и здесь появится новая сумма.'
+                : 'Другую частоту подтверждает администратор: подберёт группу и время. После этого здесь появится новая сумма.'}
+            </p>
+          ) : selected ? (
+            <div class="fade" key={selected.kind}>
+              <p class="quote__kicker">К оплате</p>
+              <p class="quote__price tabular">{rubles(selected.price)}</p>
+              <p class="quote__title tabular">{quoteTitle(selected)}</p>
+              {selected.kind === 'season' && selected.savings > 0 && (
+                <p class="quote__discount">
+                  <s class="tabular">{rubles(selected.subtotal)}</s>
+                  <span class="pill pill--solid-clay tabular">
+                    {selected.savings * 100 === selected.subtotal * 10 ? '−10%' : `−${rubles(selected.savings)}`}
+                  </span>
+                </p>
+              )}
+              <Breakdown quote={selected} />
+              <p class="quote__note">{explanation(selected)}</p>
+            </div>
+          ) : (
+            <div class="fade" key="none">
+              <p class="quote__title">{plan === 'season' ? 'Продажа на сезон закрыта' : 'Нет занятий для оплаты'}</p>
+            </div>
+          )}
+        </div>
+        <button type="button" class="btn btn--plain paypage__question" onClick={() => writeAboutPayment(selected ? paymentTopic(selected) : 'Абонемент')}>
+          <Icon name="chat" />
+          <span>Вопрос по оплате</span>
+        </button>
+      </main>
+      <footer class="paypage__foot">
+        <button type="button" class="btn btn--plain" onClick={leave}>
+          Оплачу позже
+        </button>
+        {requests ? (
+          <Button block disabled={requestSent} onClick={request}>
+            {requestSent ? 'Запрос отправлен' : 'Отправить запрос'}
+          </Button>
+        ) : (
+          <Button block busy={busy} disabled={!selected} onClick={() => void pay()}>
+            Оплатить по СБП
+          </Button>
+        )}
+      </footer>
+    </div>
+  );
+}
+
+function Breakdown({ quote: q }: { quote: Quote }) {
+  const first = q.months[0];
+  if (!first) return null;
+  if (q.kind === 'two_months') {
+    return (
+      <div class="quote__breakdown tabular">
+        {q.months.map((m) => (
+          <p key={m.start}>
+            {monthTitle(ms(m.start))} · {m.count} × {rubles(m.session_price)}
+          </p>
+        ))}
+      </div>
+    );
+  }
+  if (!q.months.every((m) => m.session_price === first.session_price)) return null;
+  const total = q.months.reduce((sum, m) => sum + m.count, 0);
+  return (
+    <div class="quote__breakdown tabular">
+      <p>
+        {total} × {rubles(first.session_price)}
+      </p>
+    </div>
+  );
+}
+
+// MARK: The transfer
+
+export function TransferScreen() {
+  useTitle('Перевод по СБП');
+  const bill = openedBill.value ?? pendingPayment.value;
+  useEffect(() => {
+    if (!bill) navigate('membership', { replace: true });
+  }, [bill]);
+  if (!bill) return null;
+  return <Transfer payment={bill.payment} title={bill.title} />;
+}
+
+function Transfer({ payment, title }: { payment: Payment; title: string }) {
+  const [details, setDetails] = useState<TransferDetails | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [reported, setReported] = useState(!!payment.reported_at);
+  const [reporting, setReporting] = useState(false);
+  const [copied, setCopied] = useState<'amount' | 'phone' | null>(null);
+  useEffect(() => {
+    let live = true;
+    void transferDetails().then((d) => {
+      if (!live) return;
+      setDetails(d);
+      setLoaded(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  const complete = !!details && !!details.phone.trim() && !!details.banks.trim() && !!details.recipient.trim();
+  const amount = rubles(payment.amount);
+
+  const copy = async (what: 'amount' | 'phone') => {
+    const text = what === 'amount' ? String(payment.amount) : (normalizePhone(details?.phone ?? '') ?? digits(details?.phone ?? ''));
+    if (await copyText(text)) setCopied(what);
+  };
+
+  const report = async () => {
+    setReporting(true);
+    try {
+      await reportPayment(payment.id);
+      playerChat.value?.sendText(`Перевёл ${amount} по СБП — ${title.toLowerCase()}. Проверьте, пожалуйста.`, { kind: 'payment', detail: title });
+      setReported(true);
+    } catch (error) {
+      void infoBox('Tennis ID', messageOf(error));
+    } finally {
+      setReporting(false);
+    }
+  };
+
+  return (
+    <div class="paypage">
+      <div class="paypage__wall" style={{ backgroundImage: `url(${wallUrl('calm')})` }} aria-hidden="true" />
+      <header class="paypage__bar">
+        <button type="button" class="icon-btn" aria-label="Закрыть" onClick={leave}>
+          <Icon name="close" />
+        </button>
+      </header>
+      {reported ? (
+        <>
+          <main class="paypage__main paypage__main--center fade" key="done">
+            <span class="paid-mark" aria-hidden="true">
+              <Icon name="check" />
+            </span>
+            <h1 class="paypage__title">Перевод отмечен</h1>
+            <p class="lead tabular">{amount}</p>
+            <p class="quote__note">Клуб проверит перевод и подтвердит оплату — абонемент появится сам.</p>
+          </main>
+          <footer class="paypage__foot">
+            <Button block onClick={leave}>
+              Готово
+            </Button>
+          </footer>
+        </>
+      ) : (
+        <>
+          <main class="paypage__main fade" key="bill">
+            <div>
+              <h1 class="paypage__title">Перевод по СБП</h1>
+              <p class="paypage__sub">{title}</p>
+            </div>
+            <div class="transfer__amount">
+              <p class="quote__price tabular">{amount}</p>
+              <button type="button" class="btn btn--glass btn--sm" onClick={() => void copy('amount')}>
+                <Icon name={copied === 'amount' ? 'check' : 'copy'} />
+                <span>{copied === 'amount' ? 'Сумма скопирована' : 'Скопировать сумму'}</span>
+              </button>
+            </div>
+            {!loaded ? (
+              <div class="group transfer__details" aria-busy="true">
+                {['Номер', 'Банк', 'Получатель'].map((label) => (
+                  <div key={label} class="row">
+                    <span class="row__main dim">{label}</span>
+                    <Skeleton width={120} height={16} />
+                  </div>
+                ))}
+              </div>
+            ) : complete && details ? (
+              <>
+                <div class="group transfer__details">
+                  <div class="row">
+                    <span class="row__main dim">Номер</span>
+                    <span class="row__value transfer__phone">{formatPhone(details.phone)}</span>
+                    <button type="button" class="icon-btn icon-btn--sm icon-btn--bare" aria-label={copied === 'phone' ? 'Номер скопирован' : 'Скопировать номер'} onClick={() => void copy('phone')}>
+                      <Icon name={copied === 'phone' ? 'check' : 'copy'} />
+                    </button>
+                  </div>
+                  <div class="row">
+                    <span class="row__main dim">Банк</span>
+                    <span class="row__value">{details.banks}</span>
+                  </div>
+                  <div class="row">
+                    <span class="row__main dim">Получатель</span>
+                    <span class="row__value">{details.recipient}</span>
+                  </div>
+                </div>
+                <ol class="steps">
+                  <li>Скопируйте номер</li>
+                  <li>В банке — перевод по номеру телефона</li>
+                  <li>Скопируйте сумму и вставьте в банке</li>
+                </ol>
+              </>
+            ) : (
+              <p class="quote__note">Клуб ещё не указал, куда переводить. Оплатите в клубе — администратор отметит оплату, и абонемент появится сам.</p>
+            )}
+            <button type="button" class="btn btn--plain paypage__question" onClick={() => writeAboutPayment(title)}>
+              <Icon name="chat" />
+              <span>Вопрос по оплате</span>
+            </button>
+          </main>
+          <footer class="paypage__foot">
+            <Button block busy={reporting} disabled={!loaded || !complete} onClick={() => void report()}>
+              Я перевёл
+            </Button>
+          </footer>
+        </>
+      )}
+    </div>
+  );
+}

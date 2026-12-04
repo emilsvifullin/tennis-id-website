@@ -1,0 +1,556 @@
+import type { ComponentChildren } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import {
+  accountNotice,
+  busy,
+  clearNotice,
+  CODE_LENGTH,
+  codeProblem,
+  COPY,
+  dismissPendingCode,
+  emailProblem,
+  needsName,
+  needsNewPassword,
+  passwordProblem,
+  pendingCode,
+  requestRecovery,
+  resendCode,
+  savePlayerName,
+  session,
+  settleNotice,
+  signOut,
+  submit,
+  updatePassword,
+  verify,
+  type AuthNotice,
+  type NoticeField,
+} from '../../lib/auth';
+import { formatPhone, isBlankPhone, normalizePhone } from '../../lib/format';
+import { Icon } from '../../ui/icons';
+import { Button } from '../../ui/kit';
+import { wallUrl } from '../../ui/shell';
+
+/**
+ * Signing in and everything before the cabinet opens, as the app's `SignInView`: the welcome page with the
+ * wordmark, the sign-in and registration form, the code from the letter, the name of a new account, a new password.
+ */
+
+type Mode = 'welcome' | 'signIn' | 'registration' | 'recovery';
+
+export function AuthScreen() {
+  const [mode, setMode] = useState<Mode>(() => (needsName.value ? 'registration' : 'welcome'));
+  const [email, setEmail] = useState('');
+
+  useEffect(() => {
+    document.title = 'Вход — Tennis ID';
+  }, []);
+
+  let content: ComponentChildren;
+  if (needsNewPassword.value && session.value) content = <NewPasswordForm />;
+  else if (pendingCode.value) content = <CodeForm />;
+  else if (needsName.value) content = <NameForm />;
+  else if (mode === 'welcome') content = <Welcome onPick={setMode} />;
+  else if (mode === 'recovery') content = <RecoveryForm email={email} setEmail={setEmail} onBack={() => setMode('signIn')} />;
+  else content = <AccountForm mode={mode} setMode={setMode} email={email} setEmail={setEmail} />;
+
+  return (
+    <div class="auth">
+      <div class="auth__photo" style={{ backgroundImage: `url(${wallUrl('welcome')})` }} aria-hidden="true" />
+      <div class="auth__panel">
+        <div class="auth__brand" aria-label="Tennis ID">
+          TENNIS&nbsp;ID<i>.</i>
+        </div>
+        <div class="auth__content" key={contentKey(mode)}>
+          {content}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function contentKey(mode: Mode): string {
+  if (needsNewPassword.value && session.value) return 'new-password';
+  if (pendingCode.value) return 'code';
+  if (needsName.value) return 'name';
+  return mode;
+}
+
+function Welcome({ onPick }: { onPick: (mode: Mode) => void }) {
+  return (
+    <div class="auth__welcome">
+      <p class="auth__tagline">Личный кабинет теннисной школы: расписание, абонемент и&nbsp;чат с&nbsp;клубом.</p>
+      <Button block onClick={() => onPick('signIn')}>
+        Вход
+      </Button>
+      <AccountLink prompt="Нет аккаунта?" action="Создайте его" onClick={() => onPick('registration')} />
+    </div>
+  );
+}
+
+function AccountLink({ prompt, action, onClick }: { prompt: string; action: string; onClick: () => void }) {
+  return (
+    <p class="auth__switch">
+      <span>{prompt}</span>{' '}
+      <button type="button" onClick={onClick}>
+        {action}
+      </button>
+    </p>
+  );
+}
+
+function Notice({ notice, field }: { notice: AuthNotice | null; field: NoticeField | NoticeField[] }) {
+  const fields = Array.isArray(field) ? field : [field];
+  if (!notice || !fields.includes(notice.field)) return null;
+  return (
+    <p class={`notice${notice.isError ? ' notice--error' : ''}`} role={notice.isError ? 'alert' : 'status'}>
+      {notice.text}
+    </p>
+  );
+}
+
+function PasswordInput({
+  value,
+  onInput,
+  placeholder,
+  autoComplete,
+  id,
+  invalid,
+}: {
+  value: string;
+  onInput: (value: string) => void;
+  placeholder: string;
+  autoComplete: string;
+  id: string;
+  invalid?: boolean;
+}) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div class="field">
+      <label class="sr-only" for={id}>
+        {placeholder}
+      </label>
+      <input
+        id={id}
+        type={(shown ? 'text' : 'password') as 'text'}
+        value={value}
+        placeholder={placeholder}
+        autoComplete={autoComplete}
+        aria-invalid={invalid || undefined}
+        onInput={(e) => onInput((e.currentTarget as HTMLInputElement).value)}
+      />
+      <button
+        type="button"
+        class="icon-btn icon-btn--bare icon-btn--sm field__end"
+        aria-label={shown ? 'Скрыть пароль' : 'Показать пароль'}
+        aria-pressed={shown}
+        onClick={() => setShown(!shown)}
+      >
+        <Icon name={shown ? 'eyeOff' : 'eye'} />
+      </button>
+    </div>
+  );
+}
+
+function AccountForm({
+  mode,
+  setMode,
+  email,
+  setEmail,
+}: {
+  mode: 'signIn' | 'registration';
+  setMode: (mode: Mode) => void;
+  email: string;
+  setEmail: (email: string) => void;
+}) {
+  const [password, setPassword] = useState('');
+  const registration = mode === 'registration';
+  const notice = accountNotice.value;
+  const emailRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    clearNotice();
+    emailRef.current?.focus();
+  }, [mode]);
+
+  const onSubmit = (event: Event) => {
+    event.preventDefault();
+    const address = email.trim();
+    const problem = emailProblem(address) ?? (registration ? passwordProblem(password) : password ? null : COPY.emptyPassword);
+    if (problem) {
+      accountNotice.value = problem;
+      return;
+    }
+    void submit(address, password, registration);
+  };
+
+  return (
+    <form class="auth__form" onSubmit={onSubmit} noValidate>
+      <h1 class="auth__title">{registration ? 'Регистрация' : 'Вход'}</h1>
+      <div class="fields">
+        <div class="field">
+          <label class="sr-only" for="auth-email">
+            Электронная почта
+          </label>
+          <input
+            ref={emailRef}
+            id="auth-email"
+            type="email"
+            inputMode="email"
+            autoComplete={registration ? 'email' : 'username'}
+            autoCapitalize="none"
+            spellcheck={false}
+            placeholder="Электронная почта"
+            value={email}
+            aria-invalid={notice?.field === 'email' || undefined}
+            onInput={(e) => {
+              setEmail((e.currentTarget as HTMLInputElement).value);
+              settleNotice('email');
+            }}
+          />
+        </div>
+        <PasswordInput
+          id="auth-password"
+          value={password}
+          placeholder="Пароль"
+          autoComplete={registration ? 'new-password' : 'current-password'}
+          invalid={notice?.field === 'password'}
+          onInput={(value) => {
+            setPassword(value);
+            settleNotice('password');
+          }}
+        />
+      </div>
+      <Notice notice={notice} field={['email', 'password', 'general', 'code']} />
+      {!registration && (
+        <button type="button" class="auth__forgot" onClick={() => setMode('recovery')}>
+          Забыли пароль?
+        </button>
+      )}
+      <div class="auth__actions">
+        <Button type="submit" block busy={busy.value}>
+          {registration ? 'Создать аккаунт' : 'Войти'}
+        </Button>
+        {registration ? (
+          <AccountLink prompt="Уже есть аккаунт?" action="Войдите" onClick={() => setMode('signIn')} />
+        ) : (
+          <AccountLink prompt="Нет аккаунта?" action="Создайте его" onClick={() => setMode('registration')} />
+        )}
+        {registration && (
+          <p class="auth__policy">
+            Создавая аккаунт, вы соглашаетесь с{' '}
+            <a href="../privacy/" target="_blank" rel="noopener">
+              политикой конфиденциальности
+            </a>
+          </p>
+        )}
+      </div>
+    </form>
+  );
+}
+
+function RecoveryForm({ email, setEmail, onBack }: { email: string; setEmail: (email: string) => void; onBack: () => void }) {
+  const notice = accountNotice.value;
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    clearNotice();
+    ref.current?.focus();
+  }, []);
+  const onSubmit = (event: Event) => {
+    event.preventDefault();
+    const address = email.trim();
+    const problem = emailProblem(address);
+    if (problem) {
+      accountNotice.value = problem;
+      return;
+    }
+    void requestRecovery(address);
+  };
+  return (
+    <form class="auth__form" onSubmit={onSubmit} noValidate>
+      <BackButton onClick={onBack} />
+      <h1 class="auth__title">Восстановление пароля</h1>
+      <div class="fields">
+        <div class="field">
+          <label class="sr-only" for="recovery-email">
+            Электронная почта
+          </label>
+          <input
+            ref={ref}
+            id="recovery-email"
+            type="email"
+            inputMode="email"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellcheck={false}
+            placeholder="Электронная почта"
+            value={email}
+            aria-invalid={notice?.field === 'email' || undefined}
+            onInput={(e) => {
+              setEmail((e.currentTarget as HTMLInputElement).value);
+              settleNotice('email');
+            }}
+          />
+        </div>
+      </div>
+      <Notice notice={notice} field={['email', 'general']} />
+      <div class="auth__actions">
+        <Button type="submit" block busy={busy.value}>
+          Получить код
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function BackButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" class="page__back auth__back" onClick={onClick}>
+      <Icon name="chevronLeft" />
+      Назад
+    </button>
+  );
+}
+
+const RESEND_AFTER_S = 60;
+
+function CodeForm() {
+  const pending = pendingCode.value;
+  const [code, setCode] = useState('');
+  const [now, setNow] = useState(Date.now());
+  const notice = accountNotice.value;
+  const ref = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    ref.current?.focus();
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  if (!pending) return null;
+  const wait = Math.max(0, RESEND_AFTER_S - Math.floor((now - pending.sentAt) / 1000));
+
+  const send = (value: string) => {
+    const problem = codeProblem(value);
+    if (problem) {
+      accountNotice.value = problem;
+      return;
+    }
+    void verify(value);
+  };
+
+  return (
+    <form
+      class="auth__form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        send(code);
+      }}
+      noValidate
+    >
+      <BackButton onClick={dismissPendingCode} />
+      <h1 class="auth__title">Проверьте почту</h1>
+      <p class="auth__lead">
+        Введите код, отправленный на <b>{pending.email}</b>
+      </p>
+      <div class="fields">
+        <div class="field">
+          <label class="sr-only" for="auth-code">
+            Код
+          </label>
+          <input
+            ref={ref}
+            id="auth-code"
+            class="auth__code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            pattern="[0-9]*"
+            maxLength={CODE_LENGTH}
+            placeholder="Код"
+            value={code}
+            aria-invalid={(notice?.field === 'code' && notice.isError) || undefined}
+            onInput={(e) => {
+              const value = (e.currentTarget as HTMLInputElement).value.replace(/\D/g, '').slice(0, CODE_LENGTH);
+              (e.currentTarget as HTMLInputElement).value = value;
+              setCode(value);
+              settleNotice('code');
+              // A full code goes at once, as the app does when the last digit is typed.
+              if (value.length === CODE_LENGTH && !busy.value) void verify(value);
+            }}
+          />
+        </div>
+      </div>
+      <Notice notice={notice} field={['code', 'general']} />
+      <div class="auth__actions">
+        <Button type="submit" block busy={busy.value}>
+          Подтвердить
+        </Button>
+        <button
+          type="button"
+          class="auth__resend"
+          disabled={wait > 0 || busy.value}
+          onClick={async () => {
+            if (await resendCode()) setNow(Date.now());
+          }}
+        >
+          {wait > 0 ? `Отправить повторно через ${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, '0')}` : 'Отправить код повторно'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function NameForm() {
+  const meta = session.value?.user.user_metadata ?? {};
+  const [first, setFirst] = useState<string>(String(meta.first_name ?? ''));
+  const [last, setLast] = useState<string>(String(meta.last_name ?? ''));
+  const [phone, setPhone] = useState<string>(meta.phone ? formatPhone(String(meta.phone)) : '');
+  const notice = accountNotice.value;
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    clearNotice();
+    ref.current?.focus();
+  }, []);
+
+  const onSubmit = (event: Event) => {
+    event.preventDefault();
+    if (!first.trim() || !last.trim()) {
+      accountNotice.value = COPY.nameRequired;
+      return;
+    }
+    let normalized: string | null = null;
+    if (!isBlankPhone(phone)) {
+      normalized = normalizePhone(phone);
+      if (!normalized) {
+        accountNotice.value = COPY.badPhone;
+        return;
+      }
+    }
+    void savePlayerName(first, last, normalized);
+  };
+
+  return (
+    <form class="auth__form" onSubmit={onSubmit} noValidate>
+      <h1 class="auth__title">Как Вас зовут?</h1>
+      <div class="fields">
+        <div class="field">
+          <label class="sr-only" for="name-first">
+            Имя
+          </label>
+          <input
+            ref={ref}
+            id="name-first"
+            autoComplete="given-name"
+            placeholder="Имя"
+            value={first}
+            aria-invalid={(notice?.field === 'name' && !first.trim()) || undefined}
+            onInput={(e) => {
+              setFirst((e.currentTarget as HTMLInputElement).value);
+              settleNotice('name');
+            }}
+          />
+        </div>
+        <div class="field">
+          <label class="sr-only" for="name-last">
+            Фамилия
+          </label>
+          <input
+            id="name-last"
+            autoComplete="family-name"
+            placeholder="Фамилия"
+            value={last}
+            aria-invalid={(notice?.field === 'name' && !last.trim()) || undefined}
+            onInput={(e) => {
+              setLast((e.currentTarget as HTMLInputElement).value);
+              settleNotice('name');
+            }}
+          />
+        </div>
+        <div class="field">
+          <label class="sr-only" for="name-phone">
+            Телефон для связи
+          </label>
+          <input
+            id="name-phone"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            placeholder="Телефон для связи"
+            value={phone}
+            onInput={(e) => {
+              const input = e.currentTarget as HTMLInputElement;
+              const next = isBlankPhone(input.value) ? input.value.trim() : formatPhone(input.value);
+              input.value = next;
+              setPhone(next);
+              settleNotice('general');
+            }}
+          />
+        </div>
+      </div>
+      <Notice notice={notice} field={['name', 'general']} />
+      <div class="auth__actions">
+        <Button type="submit" block busy={busy.value}>
+          Продолжить
+        </Button>
+        <button type="button" class="auth__resend" onClick={() => void signOut()}>
+          Выйти из аккаунта
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function NewPasswordForm() {
+  const [password, setPassword] = useState('');
+  const [repeat, setRepeat] = useState('');
+  const notice = accountNotice.value;
+  useEffect(() => {
+    clearNotice();
+    document.getElementById('new-password')?.focus();
+  }, []);
+  const onSubmit = (event: Event) => {
+    event.preventDefault();
+    const problem = passwordProblem(password) ?? (!repeat ? COPY.emptyRepeat : repeat !== password ? COPY.passwordsDiffer : null);
+    if (problem) {
+      accountNotice.value = problem;
+      return;
+    }
+    void updatePassword(password);
+  };
+  return (
+    <form class="auth__form" onSubmit={onSubmit} noValidate>
+      <BackButton onClick={() => void signOut()} />
+      <h1 class="auth__title">Новый пароль</h1>
+      <input type="email" autoComplete="username" value={session.value?.user.email ?? ''} hidden readOnly />
+      <div class="fields">
+        <PasswordInput
+          id="new-password"
+          value={password}
+          placeholder="Новый пароль"
+          autoComplete="new-password"
+          invalid={notice?.field === 'password'}
+          onInput={(value) => {
+            setPassword(value);
+            settleNotice('password');
+          }}
+        />
+        <PasswordInput
+          id="repeat-password"
+          value={repeat}
+          placeholder="Повторите пароль"
+          autoComplete="new-password"
+          invalid={notice?.field === 'repeatPassword'}
+          onInput={(value) => {
+            setRepeat(value);
+            settleNotice('repeatPassword');
+          }}
+        />
+      </div>
+      <Notice notice={notice} field={['password', 'repeatPassword', 'general']} />
+      <div class="auth__actions">
+        <Button type="submit" block busy={busy.value}>
+          Сохранить пароль
+        </Button>
+      </div>
+    </form>
+  );
+}

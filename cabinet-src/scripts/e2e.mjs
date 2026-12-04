@@ -1,0 +1,308 @@
+#!/usr/bin/env node
+/**
+ * End-to-end check of the cabinet's calls against the live project, with accounts of its own.
+ *
+ *   SUPABASE_SECRET_KEY=… SUPABASE_ACCESS_TOKEN=… node scripts/e2e.mjs seed     test player + admin, a court, groups, sessions
+ *   SUPABASE_SECRET_KEY=… SUPABASE_ACCESS_TOKEN=… node scripts/e2e.mjs run      seed, go through the flows, clean up
+ *   SUPABASE_SECRET_KEY=… SUPABASE_ACCESS_TOKEN=… node scripts/e2e.mjs cleanup  remove everything `seed` made
+ *
+ * The secret key is the project's (Settings → API keys); the access token is the Supabase CLI's, used only to make the
+ * test admin an admin (`tennis.set_role`) and to remove the test court and groups. Nothing else in the database is
+ * touched: every row this script makes is remembered in the state file (E2E_STATE, a temporary file by default) and
+ * only those rows are removed. Passwords live in that file only and are never printed.
+ */
+import { createClient } from '@supabase/supabase-js';
+import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const PROJECT = 'xnxhlfuncxyzdfdmqlkb';
+const URL = `https://${PROJECT}.supabase.co`;
+const PUBLISHABLE = 'sb_publishable_Ij5UIKkrMHbdPOZeSo6gqw_2XkYypC_';
+const STATE = process.env.E2E_STATE || join(tmpdir(), 'tennis-cabinet-e2e.json');
+const SECRET = process.env.SUPABASE_SECRET_KEY;
+
+if (!SECRET) {
+  console.error('SUPABASE_SECRET_KEY is required.');
+  process.exit(2);
+}
+
+const service = createClient(URL, SECRET, { auth: { persistSession: false, autoRefreshToken: false } });
+const loadState = () => (existsSync(STATE) ? JSON.parse(readFileSync(STATE, 'utf8')) : null);
+const saveState = (state) => {
+  writeFileSync(STATE, JSON.stringify(state, null, 2));
+  chmodSync(STATE, 0o600);
+};
+
+/** SQL through the CLI, for the two things the API cannot do. Values are UUIDs and e-mails this script made. */
+function sql(query) {
+  if (!process.env.SUPABASE_ACCESS_TOKEN) throw new Error('SUPABASE_ACCESS_TOKEN is required for this step.');
+  execFileSync('supabase', ['db', 'query', '--linked', '--project-ref', PROJECT, query], { stdio: ['ignore', 'ignore', 'inherit'] });
+}
+const uuidList = (ids) => {
+  ids.forEach((id) => {
+    if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error(`not a uuid: ${id}`);
+  });
+  return `array[${ids.map((id) => `'${id}'`).join(',')}]::uuid[]`;
+};
+
+async function signIn(account) {
+  const client = createClient(URL, PUBLISHABLE, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { error } = await client.auth.signInWithPassword({ email: account.email, password: account.password });
+  if (error) throw new Error(`sign-in ${account.email}: ${error.message}`);
+  return client;
+}
+
+async function call(client, fn, args = {}) {
+  const { data, error } = await client.rpc(fn, args);
+  if (error) throw new Error(`${fn}: ${error.message}`);
+  return data;
+}
+
+async function expectError(client, fn, args, code) {
+  const { error } = await client.rpc(fn, args);
+  if (!error || !error.message.includes(code)) throw new Error(`${fn}: expected ${code}, got ${error ? error.message : 'success'}`);
+}
+
+let passed = 0;
+async function step(name, run) {
+  try {
+    await run();
+    passed += 1;
+    console.log(`  ✓ ${name}`);
+  } catch (error) {
+    console.error(`  ✗ ${name}\n    ${error.message}`);
+    throw error;
+  }
+}
+
+function assert(ok, message) {
+  if (!ok) throw new Error(message);
+}
+
+// MARK: Seed
+
+async function seed() {
+  if (loadState()) throw new Error(`State file exists (${STATE}): run cleanup first.`);
+  const tag = randomBytes(3).toString('hex');
+  const make = (role, first, last) => ({ role, email: `cabinet-e2e-${tag}-${role}@example.com`, password: randomBytes(18).toString('base64url'), first, last });
+  const state = { tag, accounts: { player: make('player', 'Тест', 'Игрок'), admin: make('admin', 'Тест', 'Администратор') }, courts: [], groups: [], trials: [] };
+  saveState(state);
+
+  for (const account of Object.values(state.accounts)) {
+    const { data, error } = await service.auth.admin.createUser({
+      email: account.email,
+      password: account.password,
+      email_confirm: true,
+      user_metadata: { first_name: account.first, last_name: account.last, phone: '+7 900 000-00-00' },
+    });
+    if (error) throw new Error(`createUser: ${error.message}`);
+    account.id = data.user.id;
+    saveState(state);
+  }
+  sql(`select tennis.set_role('${state.accounts.admin.email}', 'admin')`);
+
+  const admin = await signIn(state.accounts.admin);
+  const player = await signIn(state.accounts.player);
+  await call(admin, 'tennis_me');
+  await call(player, 'tennis_me');
+  state.transferBefore = await call(admin, 'tennis_transfer_details');
+  saveState(state);
+
+  const court = await call(admin, 'tennis_admin_save_court', { p_id: null, p_name: `E2E корт ${tag}`, p_address: 'Москва, ул. Живописная, 21', p_short_address: 'Живописная, 21' });
+  state.courts.push(court.id);
+  saveState(state);
+  const tuesday = await call(admin, 'tennis_admin_save_group', { p_id: null, p_title: `E2E вторник ${tag}`, p_court: court.id, p_weekday: 2, p_starts_at: '19:30', p_duration: 90, p_capacity: 6, p_coach: 'Тренер' });
+  state.groups.push(tuesday.id);
+  saveState(state);
+  const saturday = await call(admin, 'tennis_admin_save_group', { p_id: null, p_title: `E2E суббота ${tag}`, p_court: court.id, p_weekday: 6, p_starts_at: '10:00', p_duration: 60, p_capacity: 4, p_coach: '' });
+  state.groups.push(saturday.id);
+  saveState(state);
+
+  const first = new Date(Date.now() + 3 * 3600_000);
+  const from = `${first.getUTCFullYear()}-${String(first.getUTCMonth() + 1).padStart(2, '0')}-01`;
+  const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 2, 0));
+  const to = last.toISOString().slice(0, 10);
+  await call(admin, 'tennis_admin_generate_all', { p_groups: state.groups, p_from: from, p_to: to });
+  await call(admin, 'tennis_admin_set_members', { p_group: tuesday.id, p_players: [state.accounts.player.id], p_member: true, p_beyond_places: false });
+  await call(admin, 'tennis_admin_set_members', { p_group: saturday.id, p_players: [state.accounts.player.id], p_member: true, p_beyond_places: false });
+  await call(admin, 'tennis_admin_set_level', { p_player: state.accounts.player.id, p_level: 'beginner' }).catch(() => undefined);
+  saveState(state);
+  return state;
+}
+
+// MARK: Flows
+
+async function run() {
+  const state = await seed();
+  console.log('Seeded test accounts, a court, two groups and their sessions.');
+  const admin = await signIn(state.accounts.admin);
+  const player = await signIn(state.accounts.player);
+  const playerId = state.accounts.player.id;
+
+  try {
+    await step('player sees the schedule of both groups', async () => {
+      const now = Date.now();
+      const s = await call(player, 'tennis_schedule', { p_from: new Date(now - 40 * 86400_000).toISOString(), p_to: new Date(now + 70 * 86400_000).toISOString() });
+      assert(Array.isArray(s.sessions) ? s.sessions.length > 0 : JSON.stringify(s).includes('starts_at'), 'no sessions in the schedule');
+    });
+
+    let payment;
+    await step('player gets a quote and starts a payment', async () => {
+      const quote = await call(player, 'tennis_quote', { p_kind: 'month' });
+      assert(quote && quote.price > 0, `quote: ${JSON.stringify(quote)}`);
+      const started = await call(player, 'tennis_start_payment', { p_kind: 'month' });
+      payment = started.payment;
+      assert(payment && payment.status === 'pending', 'payment not pending');
+    });
+
+    await step('club sets transfer details; player reports the transfer', async () => {
+      await call(admin, 'tennis_admin_set_transfer_details', { p_phone: '+79000000000', p_banks: 'Тест Банк', p_recipient: 'Тест Т.' });
+      const details = await call(player, 'tennis_transfer_details');
+      assert(details.banks === 'Тест Банк', 'details not saved');
+      await call(player, 'tennis_report_payment', { p_payment: payment.id });
+    });
+
+    await step('club sees and confirms the payment; player has a paid pass', async () => {
+      const list = await call(admin, 'tennis_admin_payments', { p_status: null });
+      assert(JSON.stringify(list).includes(payment.id), 'payment not listed for the club');
+      await call(admin, 'tennis_admin_confirm_payment', { p_payment: payment.id, p_method: 'transfer' });
+      await expectError(admin, 'tennis_admin_confirm_payment', { p_payment: payment.id, p_method: 'transfer' }, 'payment_not_pending');
+      const passes = await call(player, 'tennis_my_passes');
+      assert(JSON.stringify(passes).includes('"paid"'), 'no paid pass');
+    });
+
+    let upcoming;
+    await step('player cancels a training and restores it', async () => {
+      const now = Date.now();
+      const s = await call(player, 'tennis_schedule', { p_from: new Date(now).toISOString(), p_to: new Date(now + 70 * 86400_000).toISOString() });
+      const sessions = (s.sessions ?? []).filter((x) => Date.parse(x.starts_at) > now + 2 * 86400_000);
+      upcoming = sessions[0];
+      assert(upcoming, 'no session two days ahead');
+      await call(player, 'tennis_cancel_session', { p_session: upcoming.id });
+      await call(player, 'tennis_restore_session', { p_session: upcoming.id });
+    });
+
+    await step('club cancels a session with a note and restores it', async () => {
+      await call(admin, 'tennis_admin_cancel_session', { p_session: upcoming.id, p_note: 'Корт закрыт (тест)', p_replacements: [] });
+      const roster = await call(admin, 'tennis_admin_roster', { p_session: upcoming.id });
+      assert(roster, 'no roster');
+      await call(admin, 'tennis_admin_restore_session', { p_session: upcoming.id });
+    });
+
+    await step('chat: player writes, club answers, both read', async () => {
+      const first = await call(player, 'tennis_support_send', { p_id: crypto.randomUUID(), p_text: 'Здравствуйте! Это тест кабинета.' });
+      assert(first, 'player message not saved');
+      const threads = await call(admin, 'tennis_admin_threads', { p_search: null });
+      assert(JSON.stringify(threads).includes(playerId), 'thread not listed for the club');
+      await call(admin, 'tennis_support_read', { p_player: playerId });
+      const reply = crypto.randomUUID();
+      await call(admin, 'tennis_support_send', { p_id: reply, p_text: 'Ответ клуба (тест).', p_player: playerId });
+      await call(admin, 'tennis_support_edit', { p_id: reply, p_text: 'Ответ клуба, исправленный (тест).' });
+      const history = await call(player, 'tennis_support_history', {});
+      assert(JSON.stringify(history).includes('исправленный'), 'edit not visible to the player');
+      await call(player, 'tennis_support_read', {});
+      await call(admin, 'tennis_support_delete', { p_ids: [reply], p_for_everyone: true, p_player: playerId });
+    });
+
+    await step('club: players, levels, groups, archive', async () => {
+      const players = await call(admin, 'tennis_admin_players', { p_search: 'Тест' });
+      assert(JSON.stringify(players).includes(playerId), 'player not found by name');
+      const one = await call(admin, 'tennis_admin_player', { p_player: playerId });
+      assert(one, 'no player card');
+      const catalog = await call(admin, 'tennis_admin_catalog');
+      assert(JSON.stringify(catalog).includes(state.groups[0]), 'group not in the catalog');
+      await call(admin, 'tennis_admin_move_member', { p_player: playerId, p_from: state.groups[1], p_to: state.groups[0], p_beyond_places: true }).catch((error) => {
+        if (!/already|member/.test(error.message)) throw error;
+      });
+    });
+
+    await step('settings and profile', async () => {
+      await call(player, 'tennis_update_settings', { p_settings: { notify_support: false } });
+      const me = await call(player, 'tennis_me');
+      assert(me.notify_support === false, 'setting not saved');
+      await call(player, 'tennis_update_profile', { p_first_name: 'Тест', p_last_name: 'Игрок-2', p_phone: '+7 900 000-00-01' });
+    });
+
+    await step('browser notifications: subscribe and unsubscribe', async () => {
+      const endpoint = `https://push.example.com/e2e/${state.tag}`;
+      const p256dh = Buffer.alloc(65, 4).toString('base64url');
+      await call(player, 'tennis_register_web_push', { p_endpoint: endpoint, p_p256dh: p256dh, p_auth: Buffer.alloc(16, 1).toString('base64url'), p_club_prefs: {} });
+      await expectError(player, 'tennis_register_web_push', { p_endpoint: 'http://insecure', p_p256dh: p256dh, p_auth: 'x', p_club_prefs: {} }, 'bad_subscription');
+      await call(player, 'tennis_unregister_web_push', { p_endpoint: endpoint });
+    });
+
+    await step('a stranger cannot call club functions', async () => {
+      const { error } = await player.rpc('tennis_admin_players', { p_search: null });
+      assert(error, 'player could list players');
+    });
+
+    console.log(`\n${passed} checks passed.`);
+  } finally {
+    await cleanup();
+  }
+}
+
+// MARK: Cleanup
+
+async function cleanup() {
+  const state = loadState();
+  if (!state) {
+    console.log('Nothing to clean up.');
+    return;
+  }
+  const { admin: adminAccount, player } = state.accounts;
+  if (adminAccount.id && state.transferBefore) {
+    const admin = await signIn(adminAccount).catch(() => null);
+    if (admin) {
+      const t = state.transferBefore;
+      await call(admin, 'tennis_admin_set_transfer_details', { p_phone: t.phone ?? '', p_banks: t.banks ?? '', p_recipient: t.recipient ?? '' }).catch((e) => console.error(e.message));
+    }
+  }
+  for (const account of [player, adminAccount]) {
+    if (!account.id) continue;
+    for (const folder of [account.id]) {
+      const paths = await listAll(folder);
+      if (paths.length) await service.storage.from('tennis-support').remove(paths);
+    }
+  }
+  if (state.groups.length) sql(`delete from tennis.groups where id = any(${uuidList(state.groups)})`);
+  // Groups and courts made by hand in the cabinet while testing carry the run's tag in their names.
+  if (/^[0-9a-f]{6}$/.test(state.tag)) {
+    sql(`delete from tennis.groups where title like 'E2E %${state.tag}%'`);
+    sql(`delete from tennis.courts where name like 'E2E %${state.tag}%'`);
+  }
+  if (state.courts.length) sql(`delete from tennis.courts where id = any(${uuidList(state.courts)})`);
+  if (state.trials.length) sql(`delete from tennis.trial_requests where id = any(${uuidList(state.trials)})`);
+  for (const account of [player, adminAccount]) {
+    if (!account.id) continue;
+    const { error } = await service.auth.admin.deleteUser(account.id);
+    if (error && !/not found/i.test(error.message)) throw new Error(`deleteUser: ${error.message}`);
+  }
+  rmSync(STATE);
+  console.log('Removed the test accounts and everything they made.');
+}
+
+async function listAll(prefix) {
+  const out = [];
+  const { data } = await service.storage.from('tennis-support').list(prefix, { limit: 1000 });
+  for (const item of data ?? []) {
+    const path = `${prefix}/${item.name}`;
+    if (item.id) out.push(path);
+    else out.push(...(await listAll(path)));
+  }
+  return out;
+}
+
+const command = process.argv[2];
+const commands = { seed: async () => (await seed(), console.log(`Seeded. Accounts are in ${STATE}.`)), run, cleanup };
+if (!commands[command]) {
+  console.error('Usage: node scripts/e2e.mjs seed | run | cleanup');
+  process.exit(2);
+}
+commands[command]().catch((error) => {
+  console.error(error.message);
+  process.exit(1);
+});

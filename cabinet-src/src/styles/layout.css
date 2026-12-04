@@ -1,0 +1,106 @@
+/* ---------- Shell: tab bar on a phone, sidebar on a wide screen ---------- */
+.shell { min-height: 100vh; min-height: 100dvh; }
+.shell__main { position: relative; min-height: 100vh; min-height: 100dvh; padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 32px); }
+
+.tabbar {
+  position: fixed; z-index: 50;
+  left: 50%; bottom: calc(var(--safe-bottom) + 10px);
+  transform: translateX(-50%);
+  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+  width: min(420px, calc(100% - 24px)); height: var(--tabbar-h);
+  padding: 5px;
+  border-radius: 999px;
+  background: rgba(26, 25, 24, 0.72);
+  box-shadow: inset 0 0 0 1px var(--glass-line), inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 14px 40px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(28px) saturate(170%); -webkit-backdrop-filter: blur(28px) saturate(170%);
+}
+.tabbar a {
+  position: relative;
+  display: grid; justify-items: center; align-content: center; gap: 2px;
+  border-radius: 999px;
+  color: var(--fg-3); text-decoration: none;
+  font-size: 11px; font-weight: 600; letter-spacing: 0.01em;
+  transition: color var(--quick), background-color var(--quick);
+}
+.tabbar a svg { width: 24px; height: 24px; }
+.tabbar a[aria-current="page"] { color: var(--clay-text); background: rgba(255, 255, 255, 0.08); }
+.tabbar a:active { transform: scale(0.96); }
+.tabbar .badge { position: absolute; top: 4px; left: calc(50% + 6px); }
+
+.sidebar { display: none; }
+
+@media (min-width: 900px) {
+  .shell { display: grid; grid-template-columns: 248px 1fr; }
+  .shell__main { padding-bottom: 48px; min-width: 0; }
+  .tabbar { display: none; }
+  .sidebar {
+    position: sticky; top: 0; height: 100vh; height: 100dvh;
+    display: flex; flex-direction: column; gap: 4px;
+    padding: 28px 16px 20px;
+    border-right: 1px solid var(--line);
+    background: rgba(13, 13, 12, 0.96);
+  }
+  .sidebar__brand { display: flex; align-items: baseline; gap: 0; margin: 0 12px 28px; font: 700 20px/1 var(--sans); letter-spacing: 0.02em; text-decoration: none; }
+  .sidebar__brand i { color: var(--clay); font-style: normal; }
+  .sidebar__role { margin: -18px 12px 24px; }
+  .sidebar nav { display: grid; gap: 2px; }
+  .sidebar nav a {
+    position: relative; display: flex; align-items: center; gap: 12px;
+    min-height: 44px; padding: 0 12px; border-radius: 12px;
+    color: var(--fg-2); text-decoration: none; font-size: 16px; font-weight: 500;
+    transition: background-color var(--quick), color var(--quick);
+  }
+  .sidebar nav a svg { width: 22px; height: 22px; }
+  .sidebar nav a:hover { background: rgba(245, 244, 240, 0.05); color: var(--fg); }
+  .sidebar nav a[aria-current="page"] { background: rgba(244, 117, 50, 0.12); color: var(--fg); }
+  .sidebar nav a[aria-current="page"] svg { color: var(--clay-text); }
+  .sidebar nav .badge { margin-left: auto; }
+  .sidebar__foot { margin-top: auto; display: grid; gap: 10px; padding: 14px 12px 0; border-top: 1px solid var(--line); }
+  .sidebar__me { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .sidebar__me span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; color: var(--fg-2); }
+}
+
+/* ---------- Page with the tab's photo at its top ---------- */
+.wall {
+  position: absolute; inset: 0 0 auto 0; z-index: 0;
+  height: min(78vh, 720px);
+  background-size: cover; background-position: center top;
+  pointer-events: none;
+}
+.wall::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(to bottom, rgba(8, 8, 8, 0.4) 0%, rgba(8, 8, 8, 0.12) 22%, rgba(8, 8, 8, 0.55) 55%, var(--black) 100%);
+}
+@media (min-width: 900px) {
+  .wall { height: min(64vh, 620px); }
+  .wall::after { background: linear-gradient(to bottom, rgba(8, 8, 8, 0.55) 0%, rgba(8, 8, 8, 0.35) 30%, rgba(8, 8, 8, 0.75) 62%, var(--black) 100%); }
+}
+.page { position: relative; z-index: 1; width: 100%; max-width: 720px; margin: 0 auto; padding: calc(var(--safe-top) + 18px) var(--gutter) 0; }
+.page--wide { max-width: 1240px; }
+@media (min-width: 600px) { .page { padding-left: 24px; padding-right: 24px; } }
+@media (min-width: 900px) { .page { padding-top: 40px; padding-left: 40px; padding-right: 40px; } }
+.page__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; margin-bottom: 18px; }
+.page__title { padding: 0 4px; font-size: 34px; line-height: 41px; font-weight: 600; letter-spacing: -0.01em; text-shadow: 0 2px 12px rgba(8, 8, 8, 0.35); }
+.page__actions { display: flex; gap: 8px; }
+.page__back { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 6px -8px; padding: 6px 8px; border: 0; background: none; color: var(--clay-text); font-size: 17px; text-decoration: none; }
+.page__back svg { width: 20px; height: 20px; }
+.section { margin-top: 28px; }
+.section__title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 4px 12px; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+.section__title small { font-size: 15px; font-weight: 500; color: var(--fg-3); }
+.stack { display: grid; gap: 12px; }
+.stack--lg { gap: 18px; }
+.cluster { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.split { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.caption { color: var(--fg-3); font-size: 14px; line-height: 1.4; }
+.lead { color: var(--fg-2); font-size: 17px; line-height: 1.45; }
+
+.avatar { display: inline-grid; place-items: center; flex: none; overflow: hidden; border-radius: 50%; background: #2a2927; color: var(--chalk); font-weight: 600; letter-spacing: 0.01em; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+/* ---------- Master and detail, for the club's lists on a wide screen ---------- */
+.md { display: grid; gap: 20px; }
+@media (min-width: 1100px) {
+  .md { grid-template-columns: minmax(320px, 380px) 1fr; align-items: start; }
+  .md__list { position: sticky; top: 24px; max-height: calc(100dvh - 48px); overflow-y: auto; }
+  .md__detail:empty { display: none; }
+}
