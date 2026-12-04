@@ -1,6 +1,6 @@
 import { computed, signal } from '@preact/signals';
 import type { AuthError, Session } from '@supabase/supabase-js';
-import { backend, forgetKept, setKeptUser } from './backend';
+import { backend, forgetKept, hasStoredSession, setKeptUser } from './backend';
 import { isNetworkError } from './errors';
 import { forgetPush } from './push';
 import { storage } from './storage';
@@ -141,7 +141,11 @@ export interface PendingCode {
 // MARK: State
 
 export const session = signal<Session | null>(null);
-export const restoring = signal(true);
+/**
+ * Whether a saved sign-in is still being read. With nothing saved there is nothing to wait for: the sign-in form shows
+ * at once, without waiting for the server to answer.
+ */
+export const restoring = signal(hasStoredSession());
 export const busy = signal(false);
 /** What the open form says under its fields. */
 export const accountNotice = signal<AuthNotice | null>(null);

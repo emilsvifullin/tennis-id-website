@@ -31,14 +31,20 @@ import { Button } from '../../ui/kit';
 import { wallUrl } from '../../ui/shell';
 
 /**
- * Signing in and everything before the cabinet opens, as the app's `SignInView`: the welcome page with the
- * wordmark, the sign-in and registration form, the code from the letter, the name of a new account, a new password.
+ * Signing in and everything before the cabinet opens: the wordmark and the sign-in form at once (no welcome page to
+ * tap through), registration and recovery a tap away, the code from the letter, the name of a new account, a new
+ * password.
  */
 
-type Mode = 'welcome' | 'signIn' | 'registration' | 'recovery';
+type Mode = 'signIn' | 'registration' | 'recovery';
+
+/** A keyboard of its own (a computer) gets the cursor in the first field; a phone keeps its keyboard down until a tap. */
+function focusOnDesktop(input: HTMLInputElement | null): void {
+  if (input && window.matchMedia('(hover: hover) and (pointer: fine)').matches) input.focus({ preventScroll: true });
+}
 
 export function AuthScreen() {
-  const [mode, setMode] = useState<Mode>(() => (needsName.value ? 'registration' : 'welcome'));
+  const [mode, setMode] = useState<Mode>(() => (needsName.value ? 'registration' : 'signIn'));
   const [email, setEmail] = useState('');
 
   useEffect(() => {
@@ -49,9 +55,11 @@ export function AuthScreen() {
   if (needsNewPassword.value && session.value) content = <NewPasswordForm />;
   else if (pendingCode.value) content = <CodeForm />;
   else if (needsName.value) content = <NameForm />;
-  else if (mode === 'welcome') content = <Welcome onPick={setMode} />;
   else if (mode === 'recovery') content = <RecoveryForm email={email} setEmail={setEmail} onBack={() => setMode('signIn')} />;
   else content = <AccountForm mode={mode} setMode={setMode} email={email} setEmail={setEmail} />;
+
+  // The wordmark's line stays put while sign-in, registration and recovery change under it.
+  const accountStep = !(needsNewPassword.value && session.value) && !pendingCode.value && !needsName.value;
 
   return (
     <div class="auth">
@@ -60,6 +68,7 @@ export function AuthScreen() {
         <div class="auth__brand" aria-label="Tennis ID">
           TENNIS&nbsp;ID<i>.</i>
         </div>
+        {accountStep && <p class="auth__tagline">Личный кабинет теннисной школы: расписание, абонемент и&nbsp;чат с&nbsp;клубом.</p>}
         <div class="auth__content" key={contentKey(mode)}>
           {content}
         </div>
@@ -73,18 +82,6 @@ function contentKey(mode: Mode): string {
   if (pendingCode.value) return 'code';
   if (needsName.value) return 'name';
   return mode;
-}
-
-function Welcome({ onPick }: { onPick: (mode: Mode) => void }) {
-  return (
-    <div class="auth__welcome">
-      <p class="auth__tagline">Личный кабинет теннисной школы: расписание, абонемент и&nbsp;чат с&nbsp;клубом.</p>
-      <Button block onClick={() => onPick('signIn')}>
-        Вход
-      </Button>
-      <AccountLink prompt="Нет аккаунта?" action="Создайте его" onClick={() => onPick('registration')} />
-    </div>
-  );
 }
 
 function AccountLink({ prompt, action, onClick }: { prompt: string; action: string; onClick: () => void }) {
@@ -132,6 +129,7 @@ function PasswordInput({
       <input
         id={id}
         type={(shown ? 'text' : 'password') as 'text'}
+        name="password"
         value={value}
         placeholder={placeholder}
         autoComplete={autoComplete}
@@ -169,7 +167,7 @@ function AccountForm({
 
   useEffect(() => {
     clearNotice();
-    emailRef.current?.focus();
+    focusOnDesktop(emailRef.current);
   }, [mode]);
 
   const onSubmit = (event: Event) => {
@@ -194,6 +192,7 @@ function AccountForm({
           <input
             ref={emailRef}
             id="auth-email"
+            name="email"
             type="email"
             inputMode="email"
             autoComplete={registration ? 'email' : 'username'}
@@ -253,7 +252,7 @@ function RecoveryForm({ email, setEmail, onBack }: { email: string; setEmail: (e
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
     clearNotice();
-    ref.current?.focus();
+    focusOnDesktop(ref.current);
   }, []);
   const onSubmit = (event: Event) => {
     event.preventDefault();
@@ -277,6 +276,7 @@ function RecoveryForm({ email, setEmail, onBack }: { email: string; setEmail: (e
           <input
             ref={ref}
             id="recovery-email"
+            name="email"
             type="email"
             inputMode="email"
             autoComplete="username"
