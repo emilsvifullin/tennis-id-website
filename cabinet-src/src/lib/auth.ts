@@ -1,6 +1,6 @@
 import { computed, signal } from '@preact/signals';
 import type { AuthError, Session } from '@supabase/supabase-js';
-import { backend, forgetKept, hasStoredSession, setKeptUser } from './backend';
+import { backend, forgetKept, hasStoredSession, recoverOrigin, setKeptUser } from './backend';
 import { isNetworkError } from './errors';
 import { forgetPush } from './push';
 import { storage } from './storage';
@@ -215,7 +215,13 @@ async function perform(request: Request, work: () => Promise<void>): Promise<voi
   if (busy.value) return;
   busy.value = true;
   try {
-    await work();
+    try {
+      await work();
+    } catch (error) {
+      // The address stopped answering since the page loaded: once more through the one that answers now.
+      if (!(await recoverOrigin(error))) throw error;
+      await work();
+    }
   } catch (error) {
     accountNotice.value = noticeFor(error, request);
   } finally {

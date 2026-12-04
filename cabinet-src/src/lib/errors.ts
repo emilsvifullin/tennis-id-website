@@ -78,6 +78,18 @@ export function isNetworkError(error: unknown): boolean {
   );
 }
 
+/**
+ * Whether a request failed before it left the browser, so that sending it once more, to another address, cannot do
+ * anything twice. A request that ran out of time or was cut off may have reached the server: it is never repeated.
+ */
+export function neverSent(error: unknown): boolean {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+  const text = String((error as ServerError)?.message ?? error ?? '');
+  const name = (error as ServerError)?.name ?? '';
+  if (name === 'TimeoutError' || name === 'AbortError' || /time ?out|timed out|abort/i.test(text)) return false;
+  return /Failed to fetch|NetworkError|Load failed|fetch failed/i.test(text);
+}
+
 export function toApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error;
   if (isNetworkError(error)) return new ApiError('network', NETWORK_MESSAGE);

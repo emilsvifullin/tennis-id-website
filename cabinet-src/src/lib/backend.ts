@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { API_ORIGINS, ORIGIN_TIMEOUT_MS, PROJECT_ORIGIN, PUBLISHABLE_KEY, SUPPORT_BUCKET } from '../config';
-import { ApiError, toApiError } from './errors';
+import { ApiError, neverSent, toApiError } from './errors';
 import { storage } from './storage';
 
 /**
@@ -104,14 +104,33 @@ export async function findReachableOrigin(): Promise<string | null> {
   return null;
 }
 
+let searching: Promise<string | null> | null = null;
+
+/**
+ * After a request that never left the browser: looks once for an address that answers, moving the connection there.
+ * True when one did, and the request is worth sending once more on `backend.client`. Failures at the same moment
+ * share one search.
+ */
+export async function recoverOrigin(error: unknown): Promise<boolean> {
+  if (!neverSent(error)) return false;
+  searching ??= findReachableOrigin().finally(() => {
+    searching = null;
+  });
+  return (await searching) !== null;
+}
+
+async function call(fn: string, params: Record<string, unknown>): Promise<{ data: unknown; error: unknown }> {
+  try {
+    return await client.rpc(fn, params);
+  } catch (error) {
+    return { data: null, error };
+  }
+}
+
 /** Calls a `public.tennis_*` function and returns its answer, or throws an `ApiError` in the club's words. */
 export async function rpc<T>(fn: string, params: Record<string, unknown> = {}): Promise<T> {
-  let result;
-  try {
-    result = await client.rpc(fn, params);
-  } catch (error) {
-    throw toApiError(error);
-  }
+  let result = await call(fn, params);
+  if (result.error && (await recoverOrigin(result.error))) result = await call(fn, params);
   if (result.error) throw toApiError(result.error);
   if (KEPT.has(fn)) keep(fn, result.data);
   return result.data as T;
