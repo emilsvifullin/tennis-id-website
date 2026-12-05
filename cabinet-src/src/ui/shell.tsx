@@ -174,10 +174,12 @@ function useViewTransition(view: { current: HTMLDivElement | null }): void {
     // Back up the section, the page comes back scrolled where it was left, as a navigation stack keeps it.
     const backUp = swipedBack || ((before[0] ?? '') === (path[0] ?? '') && path.length < before.length);
     const scroll = backUp && before.join('/') !== key ? scrollBehind(location.hash) : null;
+    // A page come back to stands as it was left (as the copy under a swipe showed it): none of its blocks come in
+    // again, as if it were opened anew. It stays so until the next page.
+    node?.classList.toggle('is-still', backUp && before.join('/') !== key);
     markRestored(scroll === null ? '' : location.hash);
     if (scroll !== null) window.scrollTo(0, scroll);
     if (node && swipedBack) {
-      // Back by a swipe: the page it led to simply stands where the swiped one was.
       clearSwipedBack();
       return;
     }

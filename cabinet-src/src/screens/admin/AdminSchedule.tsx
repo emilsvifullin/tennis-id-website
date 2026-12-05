@@ -139,18 +139,16 @@ export function AdminSchedule() {
 
   // A swipe anywhere below the strip turns the day, as the app's drag does: the list follows the finger, and past a
   // third of the way (or with a quick flick) the next day comes in from that side; otherwise it settles back.
+  // A day without trainings stays still under the finger: only the chosen day on the strip moves.
   const dayRef = useRef<HTMLDivElement>(null);
-  const [swipes, setSwipes] = useState(0);
+  const empty = week && !daySessions.length;
   const daySwipe = useDaySwipe(
-    () => dayRef.current?.firstElementChild as HTMLElement | null,
-    (by) => {
-      setSwipes((n) => n + 1);
-      go(addDays(chosenDay.value, by));
-    },
+    () => (empty ? null : (dayRef.current?.firstElementChild as HTMLElement | null)),
+    (by) => go(addDays(chosenDay.value, by)),
   );
-  // From one day without trainings to another nothing on the page changes, so a tap on a day does not slide the
-  // same «Тренировок нет» out and in again; only a swipe, which moved it with the finger, brings the next one in.
-  const pageKey = week && !daySessions.length ? `empty-${swipes}` : String(selected);
+  // From one day without trainings to another nothing on the page changes, by a tap or a swipe: the same
+  // «Тренировок нет» stays where it is, and only the orange day on the strip moves.
+  const pageKey = empty ? 'empty' : String(selected);
 
   const menu = (anchor: HTMLElement) =>
     openMenu(anchor, [
@@ -202,7 +200,7 @@ export function AdminSchedule() {
         <WeekStrip start={start} selected={selected} week={week} onWeek={shiftWeek} />
 
         <div ref={dayRef} class="admin-day" {...daySwipe}>
-          <div key={pageKey} class={`admin-day__page${direction.value ? ` is-${direction.value}` : ''}`}>
+          <div key={pageKey} class={`admin-day__page${direction.value && !empty ? ` is-${direction.value}` : ''}`}>
             <DayList week={week} sessions={daySessions} onPlan={() => setPlans(true)} />
           </div>
         </div>

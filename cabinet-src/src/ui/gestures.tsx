@@ -177,7 +177,7 @@ const backLink = () => document.querySelector<HTMLAnchorElement>('#main > .view 
  * Pages left behind, as they last looked and where they were scrolled: what a swipe back shows under the page it
  * takes away, as iOS keeps the screen under the one pushed onto it. The router hands over each page as it is left.
  */
-const behind = new Map<string, { page: HTMLElement; scroll: number }>();
+const behind = new Map<string, { page: HTMLElement; scroll: number; quiet: boolean }>();
 
 onLeave((from) => {
   const view = pageView();
@@ -189,7 +189,7 @@ onLeave((from) => {
   page.inert = true;
   page.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
   behind.delete(from);
-  behind.set(from, { page, scroll: window.scrollY });
+  behind.set(from, { page, scroll: window.scrollY, quiet: !!document.querySelector('.walls__shade.is-on') });
   if (behind.size > 12) behind.delete(behind.keys().next().value as string);
 });
 
@@ -219,6 +219,8 @@ type Pop = {
   move(x: number): void;
   /** Let go, moving at this speed (px per ms, to the right is positive): the page leaves or comes back. */
   release(velocity: number): void;
+  /** Takes the page away to the right whatever the finger did: the back button runs the same motion as the swipe. */
+  go(velocity?: number): void;
   end(): void;
 };
 
@@ -282,6 +284,11 @@ function startPop(node: HTMLElement, link: HTMLAnchorElement): Pop {
   node.getAnimations().forEach((a) => a.cancel());
   node.style.transition = 'none';
   node.classList.add('is-swiping');
+  // The photo at the top is darker behind a pushed page: it lightens with the swipe, not all at once at its end.
+  const dim = document.querySelector<HTMLElement>('.walls__shade');
+  const dimFrom = dim?.classList.contains('is-on') ? 1 : 0;
+  const dimTo = saved ? (saved.quiet ? 1 : 0) : dimFrom;
+  if (dim && dimFrom !== dimTo) dim.style.transition = 'none';
 
   let x = 0;
   let leaving = false;
@@ -297,11 +304,23 @@ function startPop(node: HTMLElement, link: HTMLAnchorElement): Pop {
       page.style.transform = `translate(${-0.3 * width * left}px, ${lift}px)`;
       shade.style.opacity = String(0.45 * left);
     }
+    if (dim && dimFrom !== dimTo) dim.style.opacity = String(dimFrom + (dimTo - dimFrom) * (x / width));
   };
   const clean = () => {
     alive = false;
     stop();
     frame?.remove();
+    if (dim && dimFrom !== dimTo) {
+      // Gone back, the new page sets the shade itself a moment later; until then it stays where the swipe left it.
+      const settled = leaving;
+      window.setTimeout(
+        () => {
+          dim.style.opacity = '';
+          requestAnimationFrame(() => (dim.style.transition = ''));
+        },
+        settled ? 150 : 0,
+      );
+    }
     node.style.transform = '';
     node.style.transition = '';
     node.classList.remove('is-swiping');
@@ -327,8 +346,12 @@ function startPop(node: HTMLElement, link: HTMLAnchorElement): Pop {
         stop = spring(x, 0, velocity, paint, clean);
         return;
       }
+      pop.go(Math.max(velocity, 0.6));
+    },
+    go(velocity = 0) {
+      if (!alive || leaving) return;
       leaving = true;
-      stop = spring(x, width, Math.max(velocity, 0.6), paint, () => {
+      stop = spring(x, width, velocity, paint, () => {
         swipedBack = true;
         // The page stays out of sight until the one it goes back to takes its place (see `useViewTransition`).
         location.hash = target;
@@ -344,6 +367,9 @@ function startPop(node: HTMLElement, link: HTMLAnchorElement): Pop {
   paint(0);
   return pop;
 }
+
+/** Whether the page this link goes back to was kept, so that it can be shown under the page taken away. */
+const kept = (link: HTMLAnchorElement) => behind.has(link.getAttribute('href') ?? '');
 
 /** The finger's speed over its last moments, in px per ms. */
 function tracker() {
@@ -457,6 +483,18 @@ export function useEdgeBack(view: { current: HTMLDivElement | null }): void {
       }
     };
 
+    // The back button takes the page away just as a swipe does, the page it goes back to appearing from under it.
+    const onClick = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a') : null;
+      const node = view.current;
+      if (!link || !node || link !== backLink() || current || !kept(link)) return;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      event.preventDefault();
+      current = startPop(node, link);
+      current.go();
+    };
+
     const coarse = window.matchMedia('(pointer: coarse)').matches;
     if (coarse) {
       window.addEventListener('touchstart', onStart, { passive: true });
@@ -465,7 +503,9 @@ export function useEdgeBack(view: { current: HTMLDivElement | null }): void {
       window.addEventListener('touchcancel', onEnd, { passive: true });
     }
     window.addEventListener('wheel', onWheel, { passive: false });
+    document.addEventListener('click', onClick);
     return () => {
+      document.removeEventListener('click', onClick);
       window.removeEventListener('touchstart', onStart);
       window.removeEventListener('touchmove', onMove);
       window.removeEventListener('touchend', onEnd);

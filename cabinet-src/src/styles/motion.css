@@ -148,7 +148,13 @@ html:has(#splash:not(.is-leaving)) #app * { animation-play-state: paused !import
    copy, as it was left, so nothing in it rises in or moves again. */
 .view-under { position: absolute; z-index: 1; overflow: hidden; pointer-events: none; }
 .view-under > .view--behind { position: absolute; top: 0; left: 0; will-change: transform; }
-.view--behind, .view--behind * { animation-duration: 0s !important; animation-delay: 0s !important; transition: none !important; }
+/* A page come back to by a swipe stands as it was left, as the copy under the finger showed it: nothing in it
+   rises or fades in again (`useViewTransition`). The copy itself is just as still. The large title keeps its fold
+   with the scroll. */
+:is(.view.is-still, .view--behind) :is(.page, .subpage, .admin-schedule) > *,
+:is(.view.is-still, .view--behind) :is(.page, .subpage, .admin-schedule) > * :not(.page__title, .me__name),
+:is(.view.is-still, .view--behind) :is(.badge, .chats-split *) { animation: none !important; }
+.view--behind * { transition: none !important; }
 .view-under__shade { position: absolute; inset: 0; background: #000; opacity: 0; }
 /* A row the swipe began on is not being pressed: no lit, shrunk row riding away with the page. */
 .view.is-swiping :is(a.row, button.row, .thread, .option-row--link):active { background-color: transparent; }
