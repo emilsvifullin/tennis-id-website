@@ -142,5 +142,14 @@ html:has(#splash:not(.is-leaving)) #app * { animation-play-state: paused !import
 .ptr.is-busy svg { animation: spin 0.8s linear infinite; }
 
 /* ---------- Swipe back from the edge ---------- */
-/* The page being taken back casts a shadow on its left edge, over the dark under it, as a pushed page on iOS. */
-.view.is-swiping { box-shadow: -18px 0 40px rgba(0, 0, 0, 0.5); }
+/* The page being taken back casts a shadow on its left edge, over the page under it, as a pushed page on iOS. */
+.view.is-swiping { box-shadow: -18px 0 40px rgba(0, 0, 0, 0.5); will-change: transform; }
+/* The page it goes back to, seen through a window from the left edge to the swiped page's edge (`startPop`): a still
+   copy, as it was left, so nothing in it rises in or moves again. */
+.view-under { position: absolute; z-index: 1; overflow: hidden; pointer-events: none; }
+.view-under > .view--behind { position: absolute; top: 0; left: 0; will-change: transform; }
+.view--behind, .view--behind * { animation-duration: 0s !important; animation-delay: 0s !important; transition: none !important; }
+.view-under__shade { position: absolute; inset: 0; background: #000; opacity: 0; }
+/* A row the swipe began on is not being pressed: no lit, shrunk row riding away with the page. */
+.view.is-swiping :is(a.row, button.row, .thread, .option-row--link):active { background-color: transparent; }
+.view.is-swiping :is(a, button, .stat-tile, .day, .chip):active { transform: none; }

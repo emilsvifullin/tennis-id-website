@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useWide } from '../lib/hooks';
 import { signOut } from '../lib/auth';
 import { href, navigate, route } from '../lib/router';
-import { clearSwipedBack, PullToRefresh, swipedBack, useEdgeBack } from './gestures';
+import { clearSwipedBack, endSwipeBack, markRestored, PullToRefresh, scrollBehind, swipedBack, useEdgeBack } from './gestures';
 import { Icon, type IconName } from './icons';
 import { Avatar } from './kit';
 import { confirmBox, openPopover } from './overlays';
@@ -164,12 +164,18 @@ function useViewTransition(view: { current: HTMLDivElement | null }): void {
     const node = view.current;
     // Whatever a gesture left on the view (a swipe back or a pull in the middle of its motion), the new page stands
     // in its place: never off to the side or lowered, with only the photo behind it to see.
+    endSwipeBack();
     if (node && (swipedBack || node.style.transform || node.classList.contains('is-swiping'))) {
       node.getAnimations().forEach((a) => a.cancel());
       node.style.transform = '';
       node.style.transition = '';
       node.classList.remove('is-swiping');
     }
+    // Back up the section, the page comes back scrolled where it was left, as a navigation stack keeps it.
+    const backUp = swipedBack || ((before[0] ?? '') === (path[0] ?? '') && path.length < before.length);
+    const scroll = backUp && before.join('/') !== key ? scrollBehind(location.hash) : null;
+    markRestored(scroll === null ? '' : location.hash);
+    if (scroll !== null) window.scrollTo(0, scroll);
     if (node && swipedBack) {
       // Back by a swipe: the page it led to simply stands where the swiped one was.
       clearSwipedBack();

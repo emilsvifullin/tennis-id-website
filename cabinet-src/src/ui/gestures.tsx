@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { refreshAll } from '../lib/refresh';
+import { onLeave } from '../lib/router';
 
 /**
  * The phone's own gestures for the cabinet, as the app has them: pulling the page down at its top fetches it again,
@@ -173,126 +174,286 @@ export function clearSwipedBack(): void {
 const backLink = () => document.querySelector<HTMLAnchorElement>('#main > .view .subbar__back, #main > .view .page__back, #main > .view .chat__back');
 
 /**
+ * Pages left behind, as they last looked and where they were scrolled: what a swipe back shows under the page it
+ * takes away, as iOS keeps the screen under the one pushed onto it. The router hands over each page as it is left.
+ */
+const behind = new Map<string, { page: HTMLElement; scroll: number }>();
+
+onLeave((from) => {
+  const view = pageView();
+  if (!view || !from) return;
+  const page = view.cloneNode(true) as HTMLElement;
+  page.removeAttribute('style');
+  page.className = 'view view--behind';
+  page.setAttribute('aria-hidden', 'true');
+  page.inert = true;
+  page.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
+  behind.delete(from);
+  behind.set(from, { page, scroll: window.scrollY });
+  if (behind.size > 12) behind.delete(behind.keys().next().value as string);
+});
+
+/** Where the page at this address was scrolled when it was left, if it was. */
+export function scrollBehind(hash: string): number | null {
+  return behind.get(hash)?.scroll ?? null;
+}
+
+/** The page coming back was put where it had been scrolled: a page that would start at its top leaves it there. */
+let restored = '';
+export function markRestored(hash: string): void {
+  restored = hash;
+}
+export const cameBackTo = () => restored !== '' && restored === location.hash;
+
+/** The swipe back under way, if any: the route changing under it ends it (see `useViewTransition`). */
+let current: Pop | null = null;
+export function endSwipeBack(): void {
+  current?.end();
+  current = null;
+}
+
+type Pop = {
+  /** The page has been moved this far to the right. */
+  readonly x: number;
+  readonly leaving: boolean;
+  move(x: number): void;
+  /** Let go, moving at this speed (px per ms, to the right is positive): the page leaves or comes back. */
+  release(velocity: number): void;
+  end(): void;
+};
+
+/** A critically damped spring, as UIKit finishes a gesture: it starts at the finger's speed and settles with no bounce. */
+function spring(from: number, to: number, velocity: number, paint: (x: number) => void, done: () => void): () => void {
+  if (reducedMotion()) {
+    paint(to);
+    done();
+    return () => undefined;
+  }
+  const w = 19;
+  const x0 = from - to;
+  const v0 = velocity * 1000;
+  const t0 = performance.now();
+  let frame = requestAnimationFrame(function step(now) {
+    const t = (now - t0) / 1000;
+    const e = Math.exp(-w * t);
+    const off = (x0 + (v0 + w * x0) * t) * e;
+    const speed = (v0 - w * (v0 + w * x0) * t) * e;
+    if ((Math.abs(off) < 0.5 && Math.abs(speed) < 30) || t > 1.2) {
+      paint(to);
+      done();
+      return;
+    }
+    paint(to + off);
+    frame = requestAnimationFrame(step);
+  });
+  return () => cancelAnimationFrame(frame);
+}
+
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * Takes the page on the screen back by hand. The page follows the finger with a shadow on its edge, and the one it
+ * goes back to shows under it, a third of the way out to the left and dimmed, coming into place as the top one goes.
+ */
+function startPop(node: HTMLElement, link: HTMLAnchorElement): Pop {
+  const width = node.offsetWidth || window.innerWidth;
+  const target = link.getAttribute('href') ?? '#/';
+  const saved = behind.get(target);
+  let frame: HTMLDivElement | null = null;
+  let page: HTMLElement | null = null;
+  let shade: HTMLDivElement | null = null;
+  let lift = 0;
+  if (saved) {
+    // A window over the page beneath, from the left edge to the edge of the page being taken: the top page's own
+    // see-through glass shows the photo, not the page under it.
+    frame = document.createElement('div');
+    frame.className = 'view-under';
+    const top = node.getBoundingClientRect().top;
+    frame.style.cssText = `top:${node.offsetTop}px;left:${node.offsetLeft}px;width:0;height:${Math.max(0, window.innerHeight - top)}px`;
+    page = saved.page;
+    page.style.width = `${width}px`;
+    // The page beneath stands where it was scrolled when it was left, and it is scrolled there again on arriving.
+    lift = window.scrollY - saved.scroll;
+    shade = document.createElement('div');
+    shade.className = 'view-under__shade';
+    frame.append(page, shade);
+    node.before(frame);
+  }
+  node.getAnimations().forEach((a) => a.cancel());
+  node.style.transition = 'none';
+  node.classList.add('is-swiping');
+
+  let x = 0;
+  let leaving = false;
+  let stop: () => void = () => undefined;
+  let alive = true;
+  const paint = (to: number) => {
+    if (!alive) return;
+    x = Math.max(0, Math.min(width, to));
+    node.style.transform = x ? `translateX(${x}px)` : '';
+    if (frame && page && shade) {
+      const left = 1 - x / width;
+      frame.style.width = `${x}px`;
+      page.style.transform = `translate(${-0.3 * width * left}px, ${lift}px)`;
+      shade.style.opacity = String(0.45 * left);
+    }
+  };
+  const clean = () => {
+    alive = false;
+    stop();
+    frame?.remove();
+    node.style.transform = '';
+    node.style.transition = '';
+    node.classList.remove('is-swiping');
+    if (current === pop) current = null;
+  };
+  const pop: Pop = {
+    get x() {
+      return x;
+    },
+    get leaving() {
+      return leaving;
+    },
+    move(to) {
+      if (leaving) return;
+      stop();
+      paint(to);
+    },
+    release(velocity) {
+      if (!alive || leaving) return;
+      // Where the page would come to rest at this speed: past a quarter of the width, or flicked, it goes.
+      const go = velocity > -0.1 && ((velocity > 0.3 && x > 16) || x + velocity * 180 > width / 4);
+      if (!go) {
+        stop = spring(x, 0, velocity, paint, clean);
+        return;
+      }
+      leaving = true;
+      stop = spring(x, width, Math.max(velocity, 0.6), paint, () => {
+        swipedBack = true;
+        // The page stays out of sight until the one it goes back to takes its place (see `useViewTransition`).
+        location.hash = target;
+        window.setTimeout(() => {
+          if (!swipedBack || !alive) return;
+          swipedBack = false;
+          clean();
+        }, 600);
+      });
+    },
+    end: clean,
+  };
+  paint(0);
+  return pop;
+}
+
+/** The finger's speed over its last moments, in px per ms. */
+function tracker() {
+  let points: { x: number; t: number }[] = [];
+  return {
+    add(x: number) {
+      const t = performance.now();
+      points.push({ x, t });
+      points = points.filter((p) => t - p.t < 90);
+    },
+    speed() {
+      if (points.length < 2) return 0;
+      const a = points[0];
+      const b = points[points.length - 1];
+      return (b.x - a.x) / Math.max(8, b.t - a.t);
+    },
+    clear() {
+      points = [];
+    },
+  };
+}
+
+/**
  * A swipe to the right takes the page back, as a navigation stack does on iOS: the page follows the finger from
- * wherever the swipe starts and, let go past a fifth of the screen or with a flick, slides away while the page under
- * it appears; a shorter one brings it back. A trackpad's two-finger swipe does the same on a computer.
+ * wherever the swipe starts, the page it goes back to shows from under it, and let go it springs on at the finger's
+ * speed, away or back into place. A page springing back can be caught again. A trackpad's two-finger swipe does the
+ * same on a computer.
  */
 export function useEdgeBack(view: { current: HTMLDivElement | null }): void {
   useEffect(() => {
-    let start: { x: number; y: number; t: number } | null = null;
+    let start: { x: number; y: number; base: number } | null = null;
     let back: HTMLAnchorElement | null = null;
     let active = false;
-    let dx = 0;
+    const speed = tracker();
 
     const reset = () => {
       start = null;
       back = null;
       active = false;
-      dx = 0;
+      speed.clear();
     };
-    const follow = (node: HTMLElement, x: number) => {
-      if (!node.classList.contains('is-swiping')) {
-        node.getAnimations().forEach((a) => a.cancel());
-        node.style.transition = 'none';
-        node.classList.add('is-swiping');
-      }
-      node.style.transform = x ? `translateX(${x}px)` : '';
-    };
-    const putBack = (node: HTMLElement) => {
-      const from = node.style.transform;
-      node.style.transform = '';
-      node.classList.remove('is-swiping');
-      if (from) node.animate([{ transform: from }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
-    };
-    const goBack = (node: HTMLElement, link: HTMLAnchorElement) => {
-      const width = window.innerWidth;
-      const from = node.style.transform || 'none';
-      const out = node.animate([{ transform: from }, { transform: `translateX(${width}px)` }], {
-        duration: 220,
-        easing: 'cubic-bezier(0.25, 0.1, 0.25, 1)',
-        fill: 'forwards',
-      });
-      // Whatever ends the slide (it finishing, or the page changing under it), the view is left in its place.
-      const clean = () => {
-        node.style.transform = '';
-        node.classList.remove('is-swiping');
-      };
-      out.oncancel = clean;
-      out.onfinish = () => {
-        swipedBack = true;
-        // The page stays out of sight until the one it goes back to takes its place (see `useViewTransition`).
-        location.hash = link.getAttribute('href') ?? '#/';
-        window.setTimeout(() => {
-          if (!swipedBack) return;
-          swipedBack = false;
-          out.cancel();
-          clean();
-        }, 600);
-      };
-    };
-
     const onStart = (event: TouchEvent) => {
       reset();
       if (event.touches.length !== 1 || covered() || insideSideways(event.target)) return;
       if (!(event.target instanceof Element) || !event.target.closest('#main')) return;
+      if (current?.leaving) return;
       back = backLink();
       const touch = event.touches[0];
-      if (back) start = { x: touch.clientX, y: touch.clientY, t: performance.now() };
+      // A page still springing back into place is caught where it is.
+      if (back) start = { x: touch.clientX, y: touch.clientY, base: current?.x ?? 0 };
     };
     const onMove = (event: TouchEvent) => {
       const node = view.current;
-      if (!start || !node) return;
+      if (!start || !node || !back) return;
       const touch = event.touches[0];
       const x = touch.clientX - start.x;
       const y = touch.clientY - start.y;
       if (!active) {
-        if (Math.abs(x) < 8 && Math.abs(y) < 8) return;
-        // Up, down or to the left: a scroll, not the way back.
-        if (x <= 0 || Math.abs(y) * 1.2 > x) return reset();
+        if (start.base === 0) {
+          if (Math.abs(x) < 8 && Math.abs(y) < 8) return;
+          // Up, down or to the left: a scroll, not the way back.
+          if (x <= 0 || Math.abs(y) * 1.2 > x) return reset();
+        }
         active = true;
+        if (!current) current = startPop(node, back);
+        // From where the finger is now: the page does not jump by the few points it took to tell the direction.
+        start.x = touch.clientX;
+        start.base = current.x;
       }
       // The page moves across only: no scroll of it under the finger while it is being taken back.
       if (event.cancelable) event.preventDefault();
-      dx = Math.max(0, x);
-      follow(node, dx);
+      speed.add(touch.clientX);
+      current?.move(start.base + touch.clientX - start.x);
     };
     const onEnd = () => {
-      const node = view.current;
-      const link = back;
-      if (!start || !active || !node || !link) return reset();
-      const speed = dx / Math.max(1, performance.now() - start.t);
-      const done = dx > window.innerWidth / 5 || (dx > 30 && speed > 0.3);
+      if (active) current?.release(speed.speed());
       reset();
-      if (done) goBack(node, link);
-      else putBack(node);
     };
 
     // The trackpad: horizontal wheel steps while two fingers move, no touch to start or end it, so a pause ends it.
     let wheelX = 0;
-    let wheelLink: HTMLAnchorElement | null = null;
     let wheelDone = false;
     let idle = 0;
+    const wheelSpeed = tracker();
     const onWheel = (event: WheelEvent) => {
       if (Math.abs(event.deltaX) <= Math.abs(event.deltaY) || event.ctrlKey) return;
       if (!(event.target instanceof Element) || !event.target.closest('#main') || covered() || insideSideways(event.target)) return;
       const node = view.current;
-      const link = wheelLink ?? backLink();
-      if (!node || !link) return;
+      const link = backLink();
+      if (!node || (!link && !wheelDone)) return;
       event.preventDefault();
       window.clearTimeout(idle);
       idle = window.setTimeout(() => {
-        if (!wheelDone && view.current) putBack(view.current);
+        if (!wheelDone) current?.release(0);
         wheelX = 0;
-        wheelLink = null;
         wheelDone = false;
+        wheelSpeed.clear();
       }, 160);
-      if (wheelDone) return;
-      wheelLink = link;
+      if (wheelDone || !link) return;
+      if (!current) {
+        if (event.deltaX >= 0) return;
+        current = startPop(node, link);
+        wheelX = 0;
+      }
       wheelX = Math.max(0, wheelX - event.deltaX);
-      follow(node, wheelX * 0.9);
+      wheelSpeed.add(wheelX * 0.9);
+      current.move(wheelX * 0.9);
       if (wheelX > 110) {
         wheelDone = true;
-        goBack(node, link);
+        current.release(Math.max(0.8, wheelSpeed.speed()));
       }
     };
 
@@ -311,6 +472,7 @@ export function useEdgeBack(view: { current: HTMLDivElement | null }): void {
       window.removeEventListener('touchcancel', onEnd);
       window.removeEventListener('wheel', onWheel);
       window.clearTimeout(idle);
+      endSwipeBack();
     };
   }, [view]);
 }

@@ -4,6 +4,7 @@ import { rubles } from '../../lib/format';
 import type { AttendanceStatus } from '../../lib/models';
 import { dayMonth, monthShort, parts, time, daysBetween } from '../../lib/moscow';
 import { href } from '../../lib/router';
+import { cameBackTo } from '../../ui/gestures';
 import { Icon, type IconName } from '../../ui/icons';
 import { Avatar, Button, Skeleton } from '../../ui/kit';
 import { openMenu } from '../../ui/overlays';
@@ -124,7 +125,8 @@ export function SubPage({
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
   useEffect(() => {
-    window.scrollTo(0, 0);
+    // A page opened from its list starts at its top; one come back to keeps where it was left.
+    if (!cameBackTo()) window.scrollTo(0, 0);
   }, [back, title]);
   useWall(wall, true);
   return (

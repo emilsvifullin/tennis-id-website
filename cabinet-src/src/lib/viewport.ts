@@ -22,6 +22,8 @@ export function followViewport(): void {
   };
   window.addEventListener('touchend', lift, { passive: true });
   window.addEventListener('touchcancel', lift, { passive: true });
+  // The keyboard has been up since the page was last put back: only then can the page have been panned and left.
+  let panned = false;
   let frame = 0;
   const sync = () => {
     cancelAnimationFrame(frame);
@@ -30,12 +32,15 @@ export function followViewport(): void {
       root.style.setProperty('--app-h', `${height}px`);
       const keyboard = window.innerHeight - vv.height > 140;
       root.classList.toggle('has-keyboard', keyboard);
+      if (keyboard) panned = true;
       const focused = document.activeElement as HTMLElement | null;
       const typing = !!focused?.matches(fields);
       if (root.scrollHeight <= height + 2) {
-        // Panned away and left there (by the keyboard), not pulled past the top: a finger on the screen or a scroll
-        // below zero is the page's rubber band, and pulling it back each frame would make it shake.
-        if (!touching && (window.scrollY > 0 || vv.offsetTop > 0)) window.scrollTo(0, 0);
+        // Panned away and left there by the keyboard. Anything else moving a page this short is its rubber band, the
+        // finger pulling it or the page springing back after it: iOS brings it home smoothly, and putting it back
+        // here at once would cut the spring short with a jerk.
+        if (!touching && panned && (window.scrollY > 0 || vv.offsetTop > 0)) window.scrollTo(0, 0);
+        if (!keyboard && !touching) panned = false;
       } else if (keyboard && typing) {
         focused?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       }

@@ -19,7 +19,15 @@ function read(): Route {
 
 export const route = signal<Route>(read());
 
-window.addEventListener('hashchange', () => {
+/** Told the address of the page being left, while it is still on the screen (the swipe back keeps a copy of it). */
+const leavers: ((from: string) => void)[] = [];
+export function onLeave(run: (from: string) => void): void {
+  leavers.push(run);
+}
+
+window.addEventListener('hashchange', (event) => {
+  const from = new URL(event.oldURL).hash;
+  leavers.forEach((run) => run(from));
   route.value = read();
 });
 
@@ -32,6 +40,8 @@ export function navigate(path: string, { replace = false } = {}): void {
   const next = href(path);
   if (location.hash === next) return;
   if (replace) {
+    const from = location.hash;
+    leavers.forEach((run) => run(from));
     // A fresh state: an open sheet's history entry becomes the new page's own, and is not taken back on closing.
     history.replaceState(null, '', next);
     route.value = read();
