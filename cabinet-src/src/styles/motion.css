@@ -118,3 +118,6 @@
 .chats-split__empty > * { animation: rise-in 0.5s var(--ease-smooth) 0.14s both; }
 .chats-split__empty svg { animation: rise-in 0.5s var(--ease-smooth) 0.14s both, empty-float 4s ease-in-out 0.7s infinite alternate; }
 @keyframes empty-float { to { transform: translateY(-5px); } }
+
+/* Under the launch splash the first screen waits, already laid out: its entrance plays as the splash lets it in. */
+html:has(#splash:not(.is-leaving)) #app * { animation-play-state: paused !important; }

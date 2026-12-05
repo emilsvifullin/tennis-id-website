@@ -660,3 +660,27 @@
     });
   });
 })();
+
+
+// Заставка, как холодный запуск приложения: уходит, когда страница загрузилась (не дольше 3 с) и полоса света
+// прошла по мячу до конца. Пока она видна, первый экран стоит; он поднимается, пока заставка гаснет.
+(function () {
+  var splash = document.getElementById("splash");
+  var root = document.documentElement;
+  if (!splash) return;
+  if (!root.classList.contains("splash-on")) { splash.remove(); return; }
+  var released = false;
+  function release() {
+    if (released) return;
+    released = true;
+    var runs = splash.getAnimations ? splash.getAnimations({ subtree: true }).filter(function (a) { return a.animationName === "splash-sweep"; }) : [];
+    Promise.all(runs.map(function (a) { return a.finished.catch(function () {}); })).then(function () {
+      splash.classList.add("is-leaving");
+      root.classList.remove("splash-on");
+      setTimeout(function () { splash.remove(); }, 1000);
+    });
+  }
+  if (document.readyState === "complete") release();
+  else window.addEventListener("load", release);
+  setTimeout(release, 3000);
+})();

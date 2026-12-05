@@ -25,8 +25,27 @@
   <link rel="preload" href="assets/fonts/mono-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" as="image" type="image/avif" media="(max-width: 760px)" imagesrcset="assets/photos/hero-tall-480.avif 480w, assets/photos/hero-tall-735.avif 735w" imagesizes="100vw" fetchpriority="high">
   <link rel="preload" as="image" type="image/avif" media="(min-width: 761px)" imagesrcset="assets/photos/hero-wide-1280.avif 1280w, assets/photos/hero-wide-1920.avif 1920w" imagesizes="100vw" fetchpriority="high">
+  <link rel="preload" href="assets/img/launch-ball.webp" as="image" type="image/webp">
+  <link rel="preload" href="assets/img/launch-mark.webp" as="image" type="image/webp">
   <link rel="stylesheet" href="assets/site.css?v=5a89f027">
-  <script>document.documentElement.classList.add("js");try{localStorage.getItem("tennis-id-auth")&&document.documentElement.classList.add("signed-in")}catch(e){}</script>
+  <style>
+    /* The launch splash, as the app's cold launch: the chalk ball in a soft clay glow, a band of light running over it
+       once, then it grows a little as it fades and lets the page in. Once a visit: a return to this page within the
+       same tab session opens at once. */
+    .splash { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; background: #080808; transition: opacity 0.9s cubic-bezier(0.25, 0.1, 0.25, 1); animation: splash-safety 0.4s ease 5s forwards; }
+    .splash.is-leaving { opacity: 0; pointer-events: none; }
+    html:not(.splash-on) .splash:not(.is-leaving) { display: none; }
+    .splash__ball { position: relative; width: 168px; height: 168px; background: url(assets/img/launch-ball.webp) center / 100% no-repeat; transition: transform 0.9s cubic-bezier(0.25, 0.1, 0.25, 1); }
+    .splash.is-leaving .splash__ball { transform: scale(1.35); }
+    .splash__light { position: absolute; inset: 0; overflow: hidden; -webkit-mask: url(assets/img/launch-mark.webp) center / 100% no-repeat; mask: url(assets/img/launch-mark.webp) center / 100% no-repeat; }
+    .splash__light::before { content: ""; position: absolute; top: 0; left: 0; width: 28%; height: 100%; background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(244, 117, 50, 0.85) 38%, #fff 50%, rgba(244, 117, 50, 0.85) 62%, rgba(255, 255, 255, 0) 100%); transform: rotate(20deg); animation: splash-sweep 1.1s linear 1 both; }
+    @keyframes splash-sweep { 0%, 18.2% { transform: translateX(0) rotate(20deg); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); } 100% { transform: translateX(257%) rotate(20deg); } }
+    @keyframes splash-safety { to { opacity: 0; visibility: hidden; } }
+    /* The first screen waits under the splash and rises as it fades, not unseen behind it. */
+    .splash-on .hero .reveal { animation-play-state: paused; }
+    @media (prefers-reduced-motion: reduce) { .splash__light { display: none; } .splash, .splash__ball { transition-duration: 0.2s; } }
+  </style>
+  <script>(function(r){r.classList.add("js");try{localStorage.getItem("tennis-id-auth")&&r.classList.add("signed-in")}catch(e){}try{if(!navigator.webdriver&&!sessionStorage.getItem("tid-splash")){sessionStorage.setItem("tid-splash","1");r.classList.add("splash-on");setTimeout(function(){r.classList.remove("splash-on")},5400)}}catch(e){}})(document.documentElement)</script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -41,6 +60,7 @@
   </script>
 </head>
 <body>
+  <div class="splash" id="splash" role="img" aria-label="Tennis ID — загрузка"><div class="splash__ball"><div class="splash__light"></div></div></div>
   <a class="skip" href="#main">Перейти к&nbsp;содержимому</a>
 
   <header class="nav" id="nav">
@@ -534,6 +554,6 @@
   </footer>
 
   <script src="assets/config.js?v=7fb9dc02" defer></script>
-  <script src="assets/site.js?v=1fc4c649" defer></script>
+  <script src="assets/site.js?v=3598bb55" defer></script>
 </body>
 </html>

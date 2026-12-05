@@ -20,8 +20,27 @@
   <link rel="preload" href="../assets/fonts/intertight-latin.woff2" as="font" type="font/woff2" crossorigin vite-ignore>
   <!-- tennis:fonts -->
   <link rel="preconnect" href="https://xnxhlfuncxyzdfdmqlkb.supabase.co" crossorigin vite-ignore>
+  <link rel="preload" href="./img/launch-ball.webp" as="image" fetchpriority="high">
+  <link rel="preload" href="./img/launch-mark.webp" as="image">
+  <style>
+    /* The launch splash, as the app's: the chalk ball in a soft clay glow on the black page, a band of light running
+       over the ball itself; drawn before any script, then it grows a little as it fades and lets the page in. */
+    .splash { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; background: #080808; transition: opacity 0.9s cubic-bezier(0.25, 0.1, 0.25, 1); animation: splash-safety 0.4s ease 6s forwards; }
+    .splash.is-leaving { opacity: 0; pointer-events: none; }
+    .splash__ball { position: relative; width: 168px; height: 168px; background: url(./img/launch-ball.webp) center / 100% no-repeat; transition: transform 0.9s cubic-bezier(0.25, 0.1, 0.25, 1); }
+    .splash.is-leaving .splash__ball { transform: scale(1.35); }
+    .splash__light { position: absolute; inset: 0; overflow: hidden; -webkit-mask: url(./img/launch-mark.webp) center / 100% no-repeat; mask: url(./img/launch-mark.webp) center / 100% no-repeat; }
+    /* It rests off the ball on both sides, so a run starts and ends unseen: 0.2 s of rest, 0.9 s of travel. */
+    .splash__light::before { content: ""; position: absolute; top: 0; left: 0; width: 28%; height: 100%; background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(244, 117, 50, 0.85) 38%, #fff 50%, rgba(244, 117, 50, 0.85) 62%, rgba(255, 255, 255, 0) 100%); transform: rotate(20deg); animation: splash-sweep 1.1s linear 1 both; }
+    @keyframes splash-sweep { 0%, 18.2% { transform: translateX(0) rotate(20deg); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); } 100% { transform: translateX(257%) rotate(20deg); } }
+    @keyframes splash-safety { to { opacity: 0; visibility: hidden; } }
+    @media (prefers-reduced-motion: reduce) { .splash__light { display: none; } .splash, .splash__ball { transition-duration: 0.2s; } }
+    /* Opened from the home screen, as the app: the light runs twice; in a browser tab, once. */
+    @media (display-mode: standalone) { .splash__light::before { animation-iteration-count: 2; } }
+  </style>
 </head>
 <body>
+  <div class="splash" id="splash" role="img" aria-label="Tennis ID — загрузка"><div class="splash__ball"><div class="splash__light"></div></div></div>
   <div id="app"><div class="boot" aria-hidden="true"></div></div>
   <noscript><p class="noscript">Личный кабинет работает с включённым JavaScript.</p></noscript>
   <script type="module" src="/src/main.tsx"></script>

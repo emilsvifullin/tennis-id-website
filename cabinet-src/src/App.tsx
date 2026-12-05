@@ -2,6 +2,7 @@ import { useSignalEffect } from '@preact/signals';
 import type { ComponentType } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { globalNotice, needsName, needsNewPassword, pendingCode, restoring, session, signOut, userId } from './lib/auth';
+import { releaseSplash } from './lib/splash';
 import { storage } from './lib/storage';
 import { isAdmin, isInGroup, load, loadError, phase, profile, reset } from './state/cabinet';
 import { Icon } from './ui/icons';
@@ -124,6 +125,10 @@ function Area({ name }: { name: AreaName }) {
       live = false;
     };
   }, [name, Screen]);
+  // The first real screen stands: the launch splash can let it in.
+  useEffect(() => {
+    if (Screen || failed) releaseSplash();
+  }, [Screen, failed]);
   if (failed) return <LoadFailed text="Не удалось загрузить кабинет. Проверьте интернет и попробуйте ещё раз." onRetry={() => location.reload()} />;
   if (Screen) return <Screen />;
   return name === 'auth' ? <div class="boot" aria-hidden="true" /> : <CabinetSkeleton club={name === 'admin'} />;
@@ -133,6 +138,7 @@ function LoadFailed({ text, onRetry }: { text?: string; onRetry?: () => void }) 
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     document.title = 'Не удалось загрузить — Tennis ID';
+    releaseSplash();
   }, []);
   return (
     <div class="fullstate">

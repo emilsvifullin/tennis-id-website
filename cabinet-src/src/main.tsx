@@ -2,6 +2,7 @@ import { render } from 'preact';
 import { App, preloadFirstScreen } from './App';
 import { observeSession } from './lib/auth';
 import { findReachableOrigin, hasStoredSession } from './lib/backend';
+import './lib/splash';
 import { followViewport } from './lib/viewport';
 import { followPointer } from './ui/motion';
 import './styles/base.css';
