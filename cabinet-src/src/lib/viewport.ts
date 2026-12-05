@@ -10,6 +10,7 @@ import { standalone } from './refresh';
 
 const root = document.documentElement;
 const fields = 'input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, [contenteditable="true"]';
+const NO_SOFT_KEYBOARD = 'tennis-no-soft-keyboard';
 
 export function followViewport(): void {
   const vv = window.visualViewport;
@@ -47,6 +48,27 @@ export function followViewport(): void {
   // Sign-in takes only one guess: the keyboard going down. iOS reports that resize after the keyboard has gone, and
   // the card would set off late; the moment the field is let go is the moment it starts.
   let guessAuth = false;
+  // A keyboard was guessed for a field just taken and has not been measured yet.
+  let opening = false;
+  // Taking a field brought no keyboard up (a hardware keyboard, an iPhone shown on a Mac): no more guessing until one
+  // is seen again, or the card rose for a keyboard that never came and dropped back a moment later.
+  let noSoftKeyboard = (() => {
+    try {
+      return sessionStorage.getItem(NO_SOFT_KEYBOARD) === '1';
+    } catch {
+      return false;
+    }
+  })();
+  const noteSoftKeyboard = (none: boolean) => {
+    if (none === noSoftKeyboard) return;
+    noSoftKeyboard = none;
+    try {
+      if (none) sessionStorage.setItem(NO_SOFT_KEYBOARD, '1');
+      else sessionStorage.removeItem(NO_SOFT_KEYBOARD);
+    } catch {
+      /* private mode without storage: kept for this page only */
+    }
+  };
   const expect = (height: number, auth = false) => {
     guess = height;
     guessAuth = auth;
@@ -87,6 +109,11 @@ export function followViewport(): void {
     root.style.setProperty('--app-h', `${height}px`);
     root.style.setProperty('--viewport-top', `${authZoomed ? 0 : vv.offsetTop}px`);
     if (keyboard && !auth && !guessing) keyboardHeight = height;
+    if (!guessing && !authZoomed) {
+      if (keyboard) noteSoftKeyboard(false);
+      else if (opening && (document.activeElement as HTMLElement | null)?.matches(fields)) noteSoftKeyboard(true);
+      opening = false;
+    }
     root.classList.toggle('has-keyboard', keyboard);
     // The auth form scrolls inside its own viewport. Scrolling the document while WebKit is panning for
     // Password AutoFill moves the wallpaper too, and can restart the viewport resize on every frame.
@@ -143,7 +170,8 @@ export function followViewport(): void {
   document.addEventListener('focusin', (event) => {
     const field = event.target;
     if (!(field instanceof HTMLElement) || !field.matches(fields)) return;
-    if (root.classList.contains('has-keyboard') || performance.now() - tappedAt > 600) return;
+    if (root.classList.contains('has-keyboard') || performance.now() - tappedAt > 600 || noSoftKeyboard) return;
+    opening = true;
     // Sign-in: iOS reports the keyboard only once it is up, and the card would wait there under it. The card stands
     // from the top whatever the keyboard's height, so it sets off with the keyboard, on a rough height.
     if (field.closest('.auth__viewport')) expect(Math.round(window.innerHeight * 0.56), true);
