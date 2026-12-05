@@ -71,7 +71,7 @@ export function followViewport(): void {
       const jump = Math.abs(height - lastHeight) > 40 || keyboard !== root.classList.contains('has-keyboard');
       lastHeight = height;
       const content = auth && jump && !authZoomed && mobileMotion.matches && auth.querySelector<HTMLElement>('.auth__content');
-      const oldTop = content ? content.getBoundingClientRect().top - auth.offsetTop : 0;
+      const oldTop = content ? content.getBoundingClientRect().top - (parseFloat(root.style.getPropertyValue('--viewport-top')) || 0) : 0;
       root.style.setProperty('--app-h', `${height}px`);
       root.style.setProperty('--viewport-top', `${authZoomed ? 0 : vv.offsetTop}px`);
       if (keyboard && !auth && !guessing) keyboardHeight = height;
@@ -81,10 +81,11 @@ export function followViewport(): void {
       if (auth) {
         if (content) {
           auth.getAnimations().find((motion) => motion.id === 'auth-keyboard')?.cancel();
-          const delta = oldTop - (content.getBoundingClientRect().top - auth.offsetTop);
+          const delta = oldTop - (content.getBoundingClientRect().top - vv.offsetTop);
           if (delta) {
             auth.animate(
-              [{ transform: `translateY(${delta}px)` }, { transform: 'none' }],
+              // Keep the native insertion caret in the field's layout coordinates during the move.
+              [{ top: `calc(var(--viewport-top, 0px) + ${delta}px)` }, { top: 'var(--viewport-top, 0px)' }],
               { id: 'auth-keyboard', duration: 260, easing: 'ease-in-out' },
             );
           }

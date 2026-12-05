@@ -109,7 +109,7 @@ export function useLayer(ref: { current: HTMLElement | null }, onEscape: () => v
       unlock();
       if (before && before.isConnected) before.focus({ preventScroll: true });
     };
-  }, []);
+  }, [autoFocus, ref]);
 }
 
 /** Plays the closing animation, then reports the layer closed. */
@@ -355,7 +355,7 @@ function MenuView({ request }: { request: MenuRequest }) {
     const current = node.querySelector<HTMLElement>('[aria-checked="true"]');
     if (current) node.scrollTop = current.offsetTop - node.clientHeight / 2 + current.offsetHeight / 2;
     (current ?? node.querySelector<HTMLElement>('[data-autofocus]') ?? node.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true });
-  }, []);
+  }, [request.align, request.below, request.x, request.y]);
   const onKey = (event: KeyboardEvent) => {
     if (!request.items || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return;
     event.preventDefault();

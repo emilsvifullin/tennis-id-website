@@ -16,7 +16,7 @@ import { Empty, LoadFailed, SearchField, TabTitle, useDebounced, when } from './
  */
 export function AdminChats({ open }: { open: string | null }) {
   const wide = useWide();
-  if (!wide) return open ? <Conversation player={open} back="chats" /> : <ThreadList open={null} />;
+  if (!wide) return open ? <Conversation key={open} player={open} back="chats" /> : <ThreadList open={null} />;
   return (
     <div class="chats-split">
       <div class="chats-split__list">

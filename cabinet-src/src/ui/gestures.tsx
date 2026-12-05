@@ -353,6 +353,8 @@ function startPop(node: HTMLElement, target: string): Pop {
     under = document.createElement('div');
     under.className = 'walls-under';
     if (saved.wall) {
+      // WebKit can paint a newly composited layer a frame before its image. Keep the live wall visible underneath.
+      under.style.backgroundColor = 'transparent';
       const photo = document.createElement('div');
       photo.className = 'wall is-still';
       photo.style.backgroundImage = saved.wall;

@@ -55,6 +55,9 @@
   .auth__panel { min-height: 100%; }
   .auth__brand { transition: opacity 0.2s var(--ease), transform 0.28s var(--ease-smooth); }
   .has-keyboard .auth__panel { padding-top: calc(env(safe-area-inset-top, 0px) + 16px); padding-bottom: 12px; }
+  /* The keyboard accessory bar changes height between email, passwords and AutoFill.
+     Anchor the fields from the top while it is open and let short screens scroll. */
+  .has-keyboard .auth__content { margin-top: 0; }
   .has-keyboard .auth__brand { opacity: 0; transform: translateY(-12px); }
 }
 

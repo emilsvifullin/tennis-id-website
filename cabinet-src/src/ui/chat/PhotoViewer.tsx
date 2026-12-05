@@ -1,8 +1,8 @@
 import { createPortal } from 'preact/compat';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { download } from '../../lib/backend';
 import { Icon } from '../icons';
-import { toast, useBackCloses } from '../overlays';
+import { toast, useLayer } from '../overlays';
 import { RemoteImage } from './ChatView';
 
 /** A chat's photos full screen: one at a time, arrows and a swipe between them, Esc to close, «Сохранить фото». */
@@ -20,24 +20,7 @@ export function PhotoViewer({
   const swipe = useRef<number | null>(null);
   const photo = photos[index];
   const go = (step: number) => setIndex((i) => Math.min(photos.length - 1, Math.max(0, i + step)));
-  useBackCloses(onClose);
-
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    ref.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-      if (e.key === 'ArrowRight') go(1);
-      if (e.key === 'ArrowLeft') go(-1);
-    };
-    document.addEventListener('keydown', onKey);
-    document.documentElement.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.documentElement.style.overflow = '';
-      before?.focus({ preventScroll: true });
-    };
-  }, []);
+  useLayer(ref, onClose);
 
   const save = async () => {
     try {
@@ -66,6 +49,11 @@ export function PhotoViewer({
       aria-modal="true"
       aria-label={`Фото ${index + 1} из ${photos.length}`}
       data-layer
+      onKeyDown={(event) => {
+        if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+        event.preventDefault();
+        go(event.key === 'ArrowRight' ? 1 : -1);
+      }}
       onPointerDown={(e) => (swipe.current = e.clientX)}
       onPointerUp={(e) => {
         if (swipe.current === null) return;

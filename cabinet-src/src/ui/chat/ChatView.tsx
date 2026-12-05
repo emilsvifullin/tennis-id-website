@@ -57,7 +57,9 @@ export function ChatView({ thread, counterpart, back, avatar, empty }: Props) {
     setNewBelow(0);
   }, []);
 
-  const lastId = messages[messages.length - 1]?.id;
+  const lastMessage = messages[messages.length - 1];
+  const lastId = lastMessage?.id;
+  const lastMine = lastMessage?.mine;
   const firstId = messages[0]?.id;
   const prevFirst = useRef<{ id?: string; height: number }>({ height: 0 });
   useLayoutEffect(() => {
@@ -69,12 +71,11 @@ export function ChatView({ thread, counterpart, back, avatar, empty }: Props) {
     } else if (atBottom.current) {
       scrollToBottom();
     } else {
-      const last = messages[messages.length - 1];
-      if (last && !last.mine) setNewBelow((n) => n + 1);
-      else if (last?.mine) scrollToBottom(true);
+      if (lastMine === false) setNewBelow((n) => n + 1);
+      else if (lastMine) scrollToBottom(true);
     }
     prevFirst.current = { id: firstId, height: list.scrollHeight };
-  }, [lastId, firstId, messages.length]);
+  }, [lastId, lastMine, firstId, messages.length, scrollToBottom]);
 
   // The keyboard opened or the composer grew: the end of the conversation stays in view, as in a messenger.
   useEffect(() => {
@@ -615,8 +616,8 @@ function Composer({
     if (editing) return;
     const timer = window.setTimeout(() => storage.set(draftKey, text), 400);
     return () => window.clearTimeout(timer);
-  }, [text]);
-  useEffect(
+  }, [draftKey, editing, text]);
+  useLayoutEffect(
     () => () => {
       if (!latest.current.editing) storage.set(draftKey, latest.current.text);
     },

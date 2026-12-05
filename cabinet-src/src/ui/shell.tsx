@@ -166,10 +166,12 @@ export const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
 function useViewTransition(view: { current: HTMLDivElement | null }): void {
   const path = route.value.parts;
   const key = path.join('/');
-  const last = useRef(path);
+  const section = path[0] ?? '';
+  const depth = path.length;
+  const last = useRef({ key, section, depth });
   useLayoutEffect(() => {
     const before = last.current;
-    last.current = path;
+    last.current = { key, section, depth };
     const node = view.current;
     // Whatever a gesture left on the view (a swipe back or a pull in the middle of its motion), the new page stands
     // in its place: never off to the side or lowered, with only the photo behind it to see.
@@ -181,34 +183,34 @@ function useViewTransition(view: { current: HTMLDivElement | null }): void {
       node.classList.remove('is-swiping');
     }
     // Back up the section, the page comes back scrolled where it was left, as a navigation stack keeps it.
-    const backUp = swipedBack || ((before[0] ?? '') === (path[0] ?? '') && path.length < before.length);
-    const scroll = backUp && before.join('/') !== key ? scrollBehind(location.hash) : null;
+    const sameTab = before.section === section;
+    const backUp = swipedBack || (sameTab && depth < before.depth);
+    const scroll = backUp && before.key !== key ? scrollBehind(location.hash) : null;
     // A page come back to stands as it was left (as the copy under a swipe showed it): none of its blocks come in
     // again, as if it were opened anew. It stays so until the next page.
-    node?.classList.toggle('is-still', backUp && before.join('/') !== key);
+    node?.classList.toggle('is-still', backUp && before.key !== key);
     markRestored(scroll === null ? '' : location.hash);
     if (scroll !== null) window.scrollTo(0, scroll);
     if (node && swipedBack) {
       clearSwipedBack();
       return;
     }
-    if (!node || before.join('/') === key || reducedMotion()) return;
-    const sameTab = (before[0] ?? '') === (path[0] ?? '');
-    if (sameTab && path[0] === 'chats' && window.matchMedia('(min-width: 900px)').matches) return;
+    if (!node || before.key === key || reducedMotion()) return;
+    if (sameTab && section === 'chats' && window.matchMedia('(min-width: 900px)').matches) return;
     // Another tab: the page's own blocks rise in one after another (motion.css), nothing to add.
     if (!sameTab) return;
     // Deeper on a phone: the page is pushed on from the right over the one it was opened from, as on iOS, and
     // stands whole as it comes, nothing in it rising in on its own.
-    if (path.length > before.length && pushIn(node)) {
+    if (depth > before.depth && pushIn(node)) {
       node.classList.add('is-still');
       return;
     }
     // Deeper or back within a tab: the view slides from the side it comes from. Only a slide: a fade of the
     // whole view would switch off the blur of every glass control in it until it ends (see motion.css).
-    const from = path.length >= before.length ? 36 : -36;
+    const from = depth >= before.depth ? 36 : -36;
     node.getAnimations().forEach((a) => a.cancel());
     node.animate([{ transform: `translateX(${from}px)` }, { transform: 'none' }], { duration: 420, easing: EASE_OUT });
-  }, [key]);
+  }, [key, section, depth, view]);
 }
 
 const WALLS = {
@@ -274,7 +276,10 @@ export function useWall(wall: Wall | null | undefined, quiet = false): void {
     const mine = { wall: wall ?? null, quiet };
     wallNow.value = mine;
     return () => {
-      if (wallNow.value === mine) wallNow.value = { wall: null, quiet: false };
+      // A replacement page claims its wall in this commit. Keep the current photo painted until then.
+      queueMicrotask(() => {
+        if (wallNow.value === mine) wallNow.value = { wall: null, quiet: false };
+      });
     };
   }, [wall, quiet]);
 }
