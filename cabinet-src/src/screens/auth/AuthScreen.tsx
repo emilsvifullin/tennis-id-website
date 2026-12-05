@@ -43,6 +43,18 @@ function focusOnDesktop(input: HTMLInputElement | null): void {
   if (input && window.matchMedia('(hover: hover) and (pointer: fine)').matches) input.focus({ preventScroll: true });
 }
 
+/** The browser filled this field in from the saved passwords. */
+function autofilled(field: Element): boolean {
+  for (const mark of [':autofill', ':-webkit-autofill']) {
+    try {
+      if (field.matches(mark)) return true;
+    } catch {
+      // This browser does not know the mark.
+    }
+  }
+  return false;
+}
+
 export function AuthScreen() {
   const [mode, setModeNow] = useState<Mode>(() => (needsName.value ? 'registration' : 'signIn'));
   // The first form is simply there; only a change of form (to registration, recovery and back) slides in.
@@ -71,7 +83,11 @@ export function AuthScreen() {
         <div class="auth__brand" aria-label="Tennis ID">
           TENNIS&nbsp;ID<i>.</i>
         </div>
-        <div class={`auth__content${moved || contentKey(mode) !== mode ? ' is-entering' : ''}`} key={contentKey(mode)}>
+        <div
+          class={`auth__content${moved || contentKey(mode) !== mode ? ' is-entering' : ''}`}
+          key={contentKey(mode)}
+          data-follows-keyboard
+        >
           {content}
         </div>
       </div>
@@ -116,7 +132,8 @@ function PasswordInput({
   invalid,
 }: {
   value: string;
-  onInput: (value: string) => void;
+  /** `filled`: the whole password came at once, not typed or pasted: the passwords put it in. */
+  onInput: (value: string, filled: boolean) => void;
   placeholder: string;
   autoComplete: string;
   id: string;
@@ -136,7 +153,11 @@ function PasswordInput({
         placeholder={placeholder}
         autoComplete={autoComplete}
         aria-invalid={invalid || undefined}
-        onInput={(e) => onInput((e.currentTarget as HTMLInputElement).value)}
+        onInput={(e) => {
+          const next = (e.currentTarget as HTMLInputElement).value;
+          const kind = (e as InputEvent).inputType ?? '';
+          onInput(next, !value && next.length >= 4 && kind !== 'insertFromPaste' && kind !== 'insertText');
+        }}
       />
       <button
         type="button"
@@ -171,6 +192,22 @@ function AccountForm({
     clearNotice();
     focusOnDesktop(emailRef.current);
   }, [mode]);
+
+  // The passwords filled both fields in (Face ID on the panel, or the key over the keyboard): signing in goes on by
+  // itself, as in an app, with no second tap on «Войти».
+  const [filled, setFilled] = useState(false);
+  const sent = useRef(false);
+  useEffect(() => {
+    if (registration || sent.current || busy.value || !email.trim() || !password) return;
+    const timer = window.setTimeout(() => {
+      const field = document.getElementById('auth-password');
+      if (!field || !(filled || autofilled(field))) return;
+      sent.current = true;
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      field.closest('form')?.requestSubmit();
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [email, password, filled, registration]);
 
   const onSubmit = (event: Event) => {
     event.preventDefault();
@@ -215,8 +252,9 @@ function AccountForm({
           placeholder="Пароль"
           autoComplete={registration ? 'new-password' : 'current-password'}
           invalid={notice?.field === 'password'}
-          onInput={(value) => {
+          onInput={(value, byPasswords) => {
             setPassword(value);
+            setFilled(byPasswords);
             settleNotice('password');
           }}
         />

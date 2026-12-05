@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useWide } from '../lib/hooks';
 import { signOut } from '../lib/auth';
 import { href, navigate, route } from '../lib/router';
-import { clearSwipedBack, endSwipeBack, markRestored, PullToRefresh, scrollBehind, swipedBack, useEdgeBack } from './gestures';
+import { clearSwipedBack, endSwipeBack, markRestored, PullToRefresh, pushIn, scrollBehind, swipedBack, useEdgeBack, wallsSettling } from './gestures';
 import { Icon, type IconName } from './icons';
 import { Avatar } from './kit';
 import { confirmBox, openPopover } from './overlays';
@@ -46,6 +46,15 @@ export function AppShell({
   useViewTransition(view);
   useEdgeBack(view);
   const tap = useTabTap();
+  // A conversation's photo is ready before one is opened: it slides in whole, not black and then the photo.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const photo = new Image();
+      photo.src = wallUrl('chats');
+      photo.decode?.().catch(() => undefined);
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
   return (
     <div class={`shell${chat ? ' shell--chat' : ''}`}>
       <aside class="sidebar" aria-label="Разделы">
@@ -188,6 +197,12 @@ function useViewTransition(view: { current: HTMLDivElement | null }): void {
     if (sameTab && path[0] === 'chats' && window.matchMedia('(min-width: 900px)').matches) return;
     // Another tab: the page's own blocks rise in one after another (motion.css), nothing to add.
     if (!sameTab) return;
+    // Deeper on a phone: the page is pushed on from the right over the one it was opened from, as on iOS, and
+    // stands whole as it comes, nothing in it rising in on its own.
+    if (path.length > before.length && pushIn(node)) {
+      node.classList.add('is-still');
+      return;
+    }
     // Deeper or back within a tab: the view slides from the side it comes from. Only a slide: a fade of the
     // whole view would switch off the blur of every glass control in it until it ends (see motion.css).
     const from = path.length >= before.length ? 36 : -36;
@@ -271,14 +286,15 @@ export function useWall(wall: Wall | null | undefined, quiet = false): void {
 function WallLayer() {
   const { wall, quiet } = wallNow.value;
   const wide = useWide();
-  const [layers, setLayers] = useState<{ wall: Wall; id: number; out: boolean }[]>([]);
+  const [layers, setLayers] = useState<{ wall: Wall; id: number; out: boolean; still: boolean }[]>([]);
   const next = useRef(0);
   useLayoutEffect(() => {
     setLayers((list) => {
       const top = list.filter((l) => !l.out).pop();
       if (top?.wall === wall) return list;
       const kept = list.map((l) => ({ ...l, out: true }));
-      return wall ? [...kept, { wall, id: ++next.current, out: false }] : kept;
+      // Come back by a swipe, the photo was already there under the finger: it stands at once, no fade in.
+      return wall ? [...kept, { wall, id: ++next.current, out: false, still: wallsSettling() }] : kept;
     });
   }, [wall]);
   useEffect(() => {
@@ -289,7 +305,7 @@ function WallLayer() {
   return (
     <div class="walls" aria-hidden="true">
       {layers.map((l) => (
-        <div key={l.id} class={`wall${l.out ? ' is-out' : ''}`} style={{ backgroundImage: `url(${wallUrl(l.wall, wide)})` }} />
+        <div key={l.id} class={`wall${l.out ? ' is-out' : ''}${l.still ? ' is-still' : ''}`} style={{ backgroundImage: `url(${wallUrl(l.wall, wide)})` }} />
       ))}
       <div class={`walls__shade${quiet ? ' is-on' : ''}`} />
     </div>

@@ -152,7 +152,7 @@ html:has(#splash:not(.is-leaving)) #app * { animation-play-state: paused !import
 .view.is-swiping { box-shadow: -18px 0 40px rgba(0, 0, 0, 0.5); will-change: transform; }
 /* The page it goes back to, seen through a window from the left edge to the swiped page's edge (`startPop`): a still
    copy, as it was left, so nothing in it rises in or moves again. */
-.view-under { position: absolute; z-index: 1; overflow: hidden; pointer-events: none; }
+.view-under { position: fixed; z-index: 1; overflow: hidden; pointer-events: none; }
 .view-under > .view--behind { position: absolute; top: 0; left: 0; will-change: transform; }
 /* A page come back to by a swipe stands as it was left, as the copy under the finger showed it: nothing in it
    rises or fades in again (`useViewTransition`). The copy itself is just as still. The large title keeps its fold
@@ -162,6 +162,13 @@ html:has(#splash:not(.is-leaving)) #app * { animation-play-state: paused !import
 :is(.view.is-still, .view--behind) :is(.badge, .chats-split *) { animation: none !important; }
 .view--behind * { transition: none !important; }
 .view-under__shade { position: absolute; inset: 0; background: #000; opacity: 0; }
+/* The list's tab bar, gone with it under a conversation, which has none of its own. */
+.shell--chat .view-under > .tabbar { display: grid; }
+/* The photo of the page beneath, in the same window: as it was, lighter or darker, standing still (`startPop`). */
+.walls-under { position: absolute; inset: 0; z-index: 2; background: var(--black); }
+.walls-under .walls__shade, .walls.is-settling .walls__shade { transition: none; }
+.wall.is-still { animation: none; }
+.walls.is-settling .wall.is-out { transition: none; opacity: 0; }
 /* A row the swipe began on is not being pressed: no lit, shrunk row riding away with the page. */
 .view.is-swiping :is(a.row, button.row, .thread, .option-row--link, .chat-row, button.admin-session):active { background-color: transparent; transition: none; }
 .view.is-swiping :is(a, button, .stat-tile, .day, .chip):active { transform: none; transition: none; }

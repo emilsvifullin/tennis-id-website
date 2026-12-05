@@ -177,7 +177,20 @@ const backLink = () => document.querySelector<HTMLAnchorElement>('#main > .view 
  * Pages left behind, as they last looked and where they were scrolled: what a swipe back shows under the page it
  * takes away, as iOS keeps the screen under the one pushed onto it. The router hands over each page as it is left.
  */
-const behind = new Map<string, { page: HTMLElement; scroll: number; quiet: boolean }>();
+const behind = new Map<string, Behind>();
+type Behind = {
+  page: HTMLElement;
+  scroll: number;
+  /** The photo behind it and whether it was darkened: the page brings its own back with it, not the top one's. */
+  wall: string;
+  quiet: boolean;
+  /** The tab bar, when the page had it and the page over it may not (a conversation): it goes with its page. */
+  tab: { node: HTMLElement; rect: DOMRect } | null;
+};
+/** On the screen: a fixed bar has no offset parent, so it is told by its boxes. */
+const shown = (node: HTMLElement | null): node is HTMLElement => !!node && node.getClientRects().length > 0;
+/** The page last left: a page opened from it slides in over it. */
+let left = '';
 
 onLeave((from) => {
   const view = pageView();
@@ -188,8 +201,22 @@ onLeave((from) => {
   page.setAttribute('aria-hidden', 'true');
   page.inert = true;
   page.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
+  const walls = [...document.querySelectorAll<HTMLElement>('.walls > .wall:not(.is-out)')];
+  const bar = document.querySelector<HTMLElement>('.tabbar');
+  const tab = shown(bar) ? { node: bar.cloneNode(true) as HTMLElement, rect: bar.getBoundingClientRect() } : null;
+  if (tab) {
+    tab.node.setAttribute('aria-hidden', 'true');
+    tab.node.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
+  }
   behind.delete(from);
-  behind.set(from, { page, scroll: window.scrollY, quiet: !!document.querySelector('.walls__shade.is-on') });
+  behind.set(from, {
+    page,
+    scroll: window.scrollY,
+    wall: walls.length ? walls[walls.length - 1].style.backgroundImage : '',
+    quiet: !!document.querySelector('.walls__shade.is-on'),
+    tab,
+  });
+  left = from;
   if (behind.size > 12) behind.delete(behind.keys().next().value as string);
 });
 
@@ -221,6 +248,8 @@ type Pop = {
   release(velocity: number): void;
   /** Takes the page away to the right whatever the finger did: the back button runs the same motion as the swipe. */
   go(velocity?: number): void;
+  /** Brings the page into place: a page pushed on comes in so. */
+  settle(velocity: number): void;
   end(): void;
 };
 
@@ -236,13 +265,14 @@ function spring(
   done: () => void,
   /** Ends it early, once the motion has done what it is for (the page is off the screen): no slow last points. */
   enough: (x: number) => boolean = () => false,
+  /** How quickly it settles: UIKit's finish of a gesture by default, a little calmer for a page pushed on. */
+  w = 18,
 ): () => void {
   if (reducedMotion()) {
     paint(to);
     done();
     return () => undefined;
   }
-  const w = 18;
   const x0 = from - to;
   const v0 = velocity * 1000;
   const t0 = performance.now();
@@ -268,42 +298,75 @@ function spring(
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** A swipe back has just ended: the photo of the page come back stands at once, as the swipe already showed it. */
+let settling = false;
+export const wallsSettling = () => settling;
+
 /**
  * Takes the page on the screen back by hand. The page follows the finger with a shadow on its edge, and the one it
  * goes back to shows under it, a third of the way out to the left and dimmed, coming into place as the top one goes.
  */
-function startPop(node: HTMLElement, link: HTMLAnchorElement): Pop {
+function startPop(node: HTMLElement, target: string): Pop {
+  node.getAnimations().forEach((a) => a.cancel());
   const width = node.offsetWidth || window.innerWidth;
-  const target = link.getAttribute('href') ?? '#/';
   const saved = behind.get(target);
+  const box = node.getBoundingClientRect();
   let frame: HTMLDivElement | null = null;
   let page: HTMLElement | null = null;
   let shade: HTMLDivElement | null = null;
+  let tab: HTMLElement | null = null;
   let lift = 0;
   if (saved) {
     // A window over the page beneath, from the left edge to the edge of the page being taken: the top page's own
     // see-through glass shows the photo, not the page under it.
     frame = document.createElement('div');
     frame.className = 'view-under';
-    const top = node.getBoundingClientRect().top;
-    frame.style.cssText = `top:${node.offsetTop}px;left:${node.offsetLeft}px;width:0;height:${Math.max(0, window.innerHeight - top)}px`;
+    // Fixed to the screen: the page opened may scroll to its top under it, the one beneath stays as it was left.
+    frame.style.cssText = `top:${box.top}px;left:${box.left}px;width:0;height:${Math.max(0, window.innerHeight - box.top)}px`;
     page = saved.page;
     page.style.width = `${width}px`;
     // The page beneath stands where it was scrolled when it was left, and it is scrolled there again on arriving.
     lift = window.scrollY - saved.scroll;
     shade = document.createElement('div');
     shade.className = 'view-under__shade';
-    frame.append(page, shade);
+    frame.append(page);
+    // A conversation has no tab bar, the list under it has: the bar is the list's, it comes and goes with it.
+    const bar = document.querySelector<HTMLElement>('.tabbar');
+    if (saved.tab && !shown(bar)) {
+      tab = saved.tab.node;
+      const r = saved.tab.rect;
+      tab.style.cssText = `position:absolute;left:${r.left - box.left}px;top:${r.top - box.top}px;bottom:auto;width:${r.width}px;transform:none;margin:0`;
+      frame.append(tab);
+    }
+    frame.append(shade);
     node.before(frame);
   }
-  node.getAnimations().forEach((a) => a.cancel());
   node.style.transition = 'none';
   node.classList.add('is-swiping');
-  // The photo at the top is darker behind a pushed page: it lightens with the swipe, not all at once at its end.
-  const dim = document.querySelector<HTMLElement>('.walls__shade');
-  const dimFrom = dim?.classList.contains('is-on') ? 1 : 0;
-  const dimTo = saved ? (saved.quiet ? 1 : 0) : dimFrom;
-  if (dim && dimFrom !== dimTo) dim.style.transition = 'none';
+  // Each page has its photo as it had it, lighter or darker: under the page being taken, the top page's; in the
+  // window beside it, the photo of the page beneath. Nothing lightens or darkens as the finger moves.
+  const walls = document.querySelector<HTMLElement>('.walls');
+  let under: HTMLDivElement | null = null;
+  let wallsLeft = 0;
+  let wallsWidth = 0;
+  if (saved && walls) {
+    under = document.createElement('div');
+    under.className = 'walls-under';
+    if (saved.wall) {
+      const photo = document.createElement('div');
+      photo.className = 'wall is-still';
+      photo.style.backgroundImage = saved.wall;
+      under.append(photo);
+    }
+    const dark = document.createElement('div');
+    dark.className = `walls__shade${saved.quiet ? ' is-on' : ''}`;
+    under.append(dark);
+    const w = walls.getBoundingClientRect();
+    wallsLeft = box.left - w.left;
+    wallsWidth = w.width;
+    under.style.clipPath = `inset(0 ${wallsWidth - wallsLeft}px 0 ${wallsLeft}px)`;
+    walls.append(under);
+  }
 
   let x = 0;
   let leaving = false;
@@ -319,24 +382,26 @@ function startPop(node: HTMLElement, link: HTMLAnchorElement): Pop {
       const left = 1 - reach / width;
       frame.style.width = `${reach}px`;
       page.style.transform = `translate(${-0.3 * width * left}px, ${lift}px)`;
+      if (tab) tab.style.transform = `translateX(${-0.3 * width * left}px)`;
       shade.style.opacity = String(0.45 * left);
     }
-    if (dim && dimFrom !== dimTo) dim.style.opacity = String(dimFrom + (dimTo - dimFrom) * (reach / width));
+    if (under) under.style.clipPath = `inset(0 ${Math.max(0, wallsWidth - wallsLeft - reach)}px 0 ${wallsLeft}px)`;
   };
   const clean = () => {
     alive = false;
     stop();
     frame?.remove();
-    if (dim && dimFrom !== dimTo) {
-      // Gone back, the new page sets the shade itself a moment later; until then it stays where the swipe left it.
-      const settled = leaving;
-      window.setTimeout(
-        () => {
-          dim.style.opacity = '';
-          requestAnimationFrame(() => (dim.style.transition = ''));
-        },
-        settled ? 150 : 0,
-      );
+    if (under) {
+      // Gone back, the page come back sets its photo a moment later, at once (`wallsSettling`): the copy stays
+      // over it until then.
+      const copy = under;
+      if (leaving) {
+        window.setTimeout(() => {
+          copy.remove();
+          settling = false;
+          walls?.classList.remove('is-settling');
+        }, 150);
+      } else copy.remove();
     }
     node.style.transform = '';
     node.style.transition = '';
@@ -372,6 +437,8 @@ function startPop(node: HTMLElement, link: HTMLAnchorElement): Pop {
       // does not slow to a stop at the edge and then vanish.
       const goBack = () => {
         swipedBack = true;
+        settling = true;
+        walls?.classList.add('is-settling');
         // The page stays out of sight until the one it goes back to takes its place (see `useViewTransition`).
         location.hash = target;
         window.setTimeout(() => {
@@ -382,10 +449,30 @@ function startPop(node: HTMLElement, link: HTMLAnchorElement): Pop {
       };
       stop = spring(x, width + OUT + 40, velocity, paint, goBack, (at) => at >= width + OUT);
     },
+    settle(velocity) {
+      if (!alive || leaving) return;
+      stop();
+      stop = spring(x, 0, velocity, paint, clean, undefined, 16);
+    },
     end: clean,
   };
   paint(0);
   return pop;
+}
+
+/**
+ * A page opened deeper in its section comes in from the right over the one it was opened from, as a navigation
+ * stack pushes it on iOS: that page slides a third of the way out to the left and dims under it. Caught by the
+ * finger on its way in, it can be taken straight back.
+ */
+export function pushIn(node: HTMLElement): boolean {
+  if (!left || !behind.has(left) || reducedMotion() || window.matchMedia('(min-width: 900px)').matches) return false;
+  endSwipeBack();
+  const pop = startPop(node, left);
+  current = pop;
+  pop.move((node.offsetWidth || window.innerWidth) + OUT);
+  pop.settle(-1.2);
+  return true;
 }
 
 /** Whether the page this link goes back to was kept, so that it can be shown under the page taken away. */
@@ -454,7 +541,7 @@ export function useEdgeBack(view: { current: HTMLDivElement | null }): void {
           if (x <= 0 || Math.abs(y) * 1.2 > x) return reset();
         }
         active = true;
-        if (!current) current = startPop(node, back);
+        if (!current) current = startPop(node, back.getAttribute('href') ?? '#/');
         // From where the finger is now: the page does not jump by the few points it took to tell the direction.
         start.x = touch.clientX;
         start.base = current.x;
@@ -491,7 +578,7 @@ export function useEdgeBack(view: { current: HTMLDivElement | null }): void {
       if (wheelDone || !link) return;
       if (!current) {
         if (event.deltaX >= 0) return;
-        current = startPop(node, link);
+        current = startPop(node, link.getAttribute('href') ?? '#/');
         wheelX = 0;
       }
       wheelX = Math.max(0, wheelX - event.deltaX);
@@ -511,7 +598,7 @@ export function useEdgeBack(view: { current: HTMLDivElement | null }): void {
       if (!link || !node || link !== backLink() || current || !kept(link)) return;
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       event.preventDefault();
-      current = startPop(node, link);
+      current = startPop(node, link.getAttribute('href') ?? '#/');
       current.go();
     };
 

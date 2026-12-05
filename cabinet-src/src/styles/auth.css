@@ -1,7 +1,8 @@
 /* ---------- Signing in: the photo, the wordmark, the form ---------- */
 .auth { position: relative; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
 .auth__photo {
-  position: fixed; inset: 0;
+  /* As tall as the screen, whatever covers its bottom: the keyboard or the passwords' panel do not resize it. */
+  position: fixed; top: 0; left: 0; right: 0; height: var(--screen-h, 100lvh);
   background-size: cover; background-position: center;
 }
 .auth__photo::after {
@@ -17,7 +18,7 @@
 /* The keyboard is open: the form rises to sit right on it, the wordmark steps aside. */
 .has-keyboard .auth { min-height: var(--app-h, 100dvh); }
 .has-keyboard .auth__panel { padding-top: calc(env(safe-area-inset-top, 0px) + 16px); padding-bottom: 12px; }
-.auth__panel { transition: padding 0.3s var(--ease-smooth); }
+/* No transition on the panel's padding: the form glides to its place as a whole (`followViewport`). */
 .auth__brand { transition: opacity 0.25s var(--ease), transform 0.3s var(--ease-smooth); }
 .has-keyboard .auth__brand { opacity: 0; transform: translateY(-12px); }
 .auth__brand { text-align: center; font: 600 30px/1 var(--sans); letter-spacing: 0.01em; }
@@ -56,7 +57,12 @@
 }
 
 /* The photo settles in as the landing's hero does: a touch large and soft, then still. */
-.auth { overflow: clip; }
+/* Only sideways: the form gliding over the keyboard is not cut off by the page's new, shorter height. */
+.auth { overflow-x: clip; }
 .auth__photo { animation: auth-photo-in 1.6s var(--ease-smooth) both; }
 @keyframes auth-photo-in { from { opacity: 0; transform: scale(1.08); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
 @media (prefers-reduced-motion: reduce) { .auth__photo { animation: none; } }
+
+/* Filled in by the passwords: no yellow, no flash of another colour, the text as typed text. */
+.auth input:-webkit-autofill { -webkit-text-fill-color: var(--fg); caret-color: var(--fg); -webkit-background-clip: text; background-clip: text; transition: background-color 0s 600000s; }
+.auth input:-webkit-autofill-strong-password { -webkit-text-fill-color: var(--fg); -webkit-background-clip: text; background-clip: text; }
