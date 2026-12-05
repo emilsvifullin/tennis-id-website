@@ -180,8 +180,8 @@ export function AdminSchedule() {
 
   const menu = (anchor: HTMLElement) =>
     openMenu(anchor, [
-      { label: 'Составить расписание', icon: 'calendarPlus', run: () => setPlans(true) },
       { label: 'Группы и корты', icon: 'people', run: () => navigate('settings/groups') },
+      { label: 'Составить расписание', icon: 'calendarPlus', run: () => setPlans(true) },
       ...(cancellable.length
         ? [{ label: `${started ? 'Отменить оставшиеся' : 'Отменить день'} · ${capitalized(dayText(selected))}`, icon: 'calendarMinus' as const, danger: true, separated: true, run: () => setCancelsDay(true) }]
         : []),
