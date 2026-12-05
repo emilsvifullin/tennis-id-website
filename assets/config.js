@@ -32,7 +32,7 @@ window.TENNIS_CONFIG = {
   },
 
   trialApi: {
-    url: "https://xnxhlfuncxyzdfdmqlkb.supabase.co/rest/v1/rpc/tennis_request_trial",
-    key: "sb_publishable_Ij5UIKkrMHbdPOZeSo6gqw_2XkYypC_"
+    url: "https://api.tennis-id.ru/rest/v1/rpc/tennis_request_trial",
+    key: "sb_publishable_tQtzV7H6xImM5X2XhfqcJQ_yLnby7Xm"
   }
 };

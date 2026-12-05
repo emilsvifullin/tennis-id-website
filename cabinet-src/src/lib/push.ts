@@ -49,6 +49,29 @@ async function registration(): Promise<ServiceWorkerRegistration | null> {
   return (await navigator.serviceWorker.getRegistration('./')) ?? null;
 }
 
+function sameKey(subscription: PushSubscription): boolean {
+  const key = subscription.options.applicationServerKey;
+  if (!key) return true;
+  const have = new Uint8Array(key);
+  const want = keyBytes(VAPID_PUBLIC_KEY);
+  return have.length === want.length && have.every((byte, i) => byte === want[i]);
+}
+
+/**
+ * This browser's subscription, if it was made for the club's current Web Push key. One made for an older key (the
+ * server moved to Timeweb with a new key on 5 December 2026) can no longer be reached: it is dropped and, when
+ * `renew` and the permission allow, made again for the current key; otherwise the player turns notifications on again.
+ */
+async function currentSubscription(reg: ServiceWorkerRegistration, renew: boolean): Promise<PushSubscription | null> {
+  const subscription = await reg.pushManager.getSubscription();
+  if (!subscription || sameKey(subscription)) return subscription;
+  await subscription.unsubscribe().catch(() => undefined);
+  if (!renew || Notification.permission !== 'granted') return null;
+  return reg.pushManager
+    .subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC_KEY) })
+    .catch(() => null);
+}
+
 async function save(subscription: PushSubscription, prefs: ClubPrefs | null): Promise<void> {
   const json = subscription.toJSON();
   await rpc('tennis_register_web_push', {
@@ -70,7 +93,7 @@ export async function refreshPush(isClub: boolean): Promise<void> {
     return;
   }
   const reg = await registration();
-  const subscription = await reg?.pushManager.getSubscription();
+  const subscription = reg ? await currentSubscription(reg, true).catch(() => null) : null;
   if (subscription && Notification.permission === 'granted') {
     pushState.value = 'on';
     await save(subscription, isClub ? clubPrefs() : null).catch(() => undefined);
@@ -89,7 +112,7 @@ export async function enablePush(isClub: boolean): Promise<string | null> {
     }
     const reg = (await registration()) ?? (await navigator.serviceWorker.ready);
     const subscription =
-      (await reg.pushManager.getSubscription()) ??
+      (await currentSubscription(reg, false)) ??
       (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC_KEY) }));
     await save(subscription, isClub ? clubPrefs() : null);
     pushState.value = 'on';
