@@ -1,7 +1,7 @@
 import { render } from 'preact';
 import { App, preloadFirstScreen } from './App';
 import { observeSession } from './lib/auth';
-import { findReachableOrigin, hasStoredSession } from './lib/backend';
+import { hasStoredSession } from './lib/backend';
 import './lib/splash';
 import { followViewport } from './lib/viewport';
 import { followPointer } from './ui/motion';
@@ -12,8 +12,17 @@ import './styles/auth.css';
 import './styles/cabinet.css';
 import './styles/motion.css';
 
-// A deploy replaced the files an open page still asks for: the fresh page has them.
+// A deploy replaced the files an open page still asks for: the fresh page has them. Once a minute at most, so a
+// file that fails for another reason (no network) does not reload the page over and over; then the screen says so.
+const RELOADED_KEY = 'tennis-preload-reload';
 window.addEventListener('vite:preloadError', (event) => {
+  try {
+    const last = Number(sessionStorage.getItem(RELOADED_KEY)) || 0;
+    if (Date.now() - last < 60000) return;
+    sessionStorage.setItem(RELOADED_KEY, String(Date.now()));
+  } catch {
+    return;
+  }
   event.preventDefault();
   location.reload();
 });
@@ -27,7 +36,7 @@ window.addEventListener('keydown', (event) => {
 });
 window.addEventListener('pointerdown', () => document.documentElement.classList.remove('is-tabbing'), { passive: true });
 preloadFirstScreen(hasStoredSession());
-void findReachableOrigin().finally(() => void observeSession());
+observeSession();
 
 render(<App />, document.getElementById('app') as HTMLElement);
 

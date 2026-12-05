@@ -68,20 +68,3 @@ function ClubBlocks() {
     </div>
   );
 }
-
-/** Rows of a list, while it loads. */
-export function ListSkeleton({ rows = 5, avatar }: { rows?: number; avatar?: boolean }) {
-  return (
-    <div class="group" aria-busy="true" aria-label="Загрузка">
-      {Array.from({ length: rows }, (_, i) => (
-        <div key={i} class="row">
-          {avatar && <Skeleton width={40} height={40} radius={20} style={{ flex: 'none' }} />}
-          <span class="row__main">
-            <Skeleton width={`${45 + ((i * 23) % 35)}%`} height={15} />
-            <Skeleton width={`${30 + ((i * 31) % 40)}%`} height={12} style={{ marginTop: '6px' }} />
-          </span>
-        </div>
-      ))}
-    </div>
-  );
-}

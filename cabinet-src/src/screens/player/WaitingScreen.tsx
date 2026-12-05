@@ -1,6 +1,7 @@
 import { useEffect } from 'preact/hooks';
 import { signOut, userId } from '../../lib/auth';
 import { useTitle } from '../../lib/hooks';
+import { refreshPush } from '../../lib/push';
 import { href, route } from '../../lib/router';
 import { load } from '../../state/cabinet';
 import { closePlayerChat, openPlayerChat } from '../../state/chat';
@@ -15,6 +16,8 @@ import { PlayerChatScreen } from './PlayerChatScreen';
 export function WaitingScreen() {
   useEffect(() => {
     if (userId.value) openPlayerChat(userId.value);
+    // This browser's subscription goes to the account now signed in, renewed if it was made for an older key.
+    void refreshPush(false);
     const timer = window.setInterval(() => void load(true), 45000);
     return () => {
       window.clearInterval(timer);

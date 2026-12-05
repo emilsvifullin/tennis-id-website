@@ -18,10 +18,7 @@ export function plural(count: number, [one, few, many]: readonly [string, string
 }
 
 export const LESSONS = ['занятие', 'занятия', 'занятий'] as const;
-export const TRAININGS = ['тренировка', 'тренировки', 'тренировок'] as const;
-export const PLAYERS = ['игрок', 'игрока', 'игроков'] as const;
 export const DAYS = ['день', 'дня', 'дней'] as const;
-export const YEARS = ['год', 'года', 'лет'] as const;
 
 /** «5 занятий» */
 export function count(n: number, words: readonly [string, string, string]): string {
@@ -31,17 +28,6 @@ export function count(n: number, words: readonly [string, string, string]): stri
 /** «2 раза в неделю» */
 export function timesAWeek(n: number): string {
   return `${n}${NBSP}${plural(n, ['раз', 'раза', 'раз'])} в${NBSP}неделю`;
-}
-
-/**
- * Non-breaking spaces after short words and before dashes, as the site's typograph sets them, for text that
- * comes from code rather than from the HTML.
- */
-export function typo(text: string): string {
-  return text
-    .replace(/(^|[\s(«])([а-яёА-ЯЁa-zA-Z]{1,2}) /g, `$1$2${NBSP}`)
-    .replace(/ (—|–)/g, `${NBSP}$1`)
-    .replace(/(\d) (₽|%)/g, `$1${NBSP}$2`);
 }
 
 // MARK: Phone numbers

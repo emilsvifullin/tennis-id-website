@@ -141,10 +141,6 @@ export function weekdayLong(at: number): string {
   return WEEKDAYS[parts(at).weekday - 1];
 }
 
-export function weekdayName(isoWeekday: number, short = false): string {
-  return (short ? WEEKDAYS_SHORT : WEEKDAYS)[(isoWeekday - 1 + 7) % 7];
-}
-
 /** «Декабрь» */
 export function monthTitle(at: number): string {
   const name = MONTHS[parts(at).month];
@@ -167,15 +163,6 @@ export function chatDay(at: number, now = Date.now()): string {
   if (days === 0) return 'Сегодня';
   if (days === 1) return 'Вчера';
   return dayMonthYear(at, now);
-}
-
-/** A list's stamp: the time today, «Вчера», the weekday this week, the date before. */
-export function listStamp(at: number, now = Date.now()): string {
-  const days = daysBetween(at, now);
-  if (days === 0) return time(at);
-  if (days === 1) return 'Вчера';
-  if (days < 7) return weekdayShort(at);
-  return dayMonthDigits(at);
 }
 
 /** «23 – 29 нояб.», or «30 нояб. – 6 дек.» across two months: a week from its Monday. */

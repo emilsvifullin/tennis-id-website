@@ -8,7 +8,7 @@ import type { PassQuote, PlayerSchedule } from '../../lib/schedule';
 import { cancelFrequencyRequest, frequencyRequest, load, nextQuote, paidPasses, pendingPayment, schedule } from '../../state/cabinet';
 import { Button, Row } from '../../ui/kit';
 import { Page } from '../../ui/shell';
-import { FrequencyAnswer, openCheckout, writeAboutPayment } from './PaymentScreens';
+import { FrequencyAnswer, openCheckout, openPaymentPage, paymentLink, writeAboutPayment } from './PaymentScreens';
 import { openTraining } from './TrainingSheet';
 
 const DAY_MS = 86400000;
@@ -205,12 +205,13 @@ function PaymentSection() {
 
   if (pending) {
     const reported = !!pending.payment.reported_at;
+    const link = paymentLink(pending.payment.confirmation_url);
     return (
       <section class="plate plate--pad pay-card" aria-live="polite">
         <h2>{reported ? 'Ждём подтверждения клуба' : 'Счёт ждёт оплаты'}</h2>
         <p class="pay-card__amount tabular">{rubles(pending.payment.amount)}</p>
-        {pending.payment.confirmation_url ? (
-          <Button block onClick={() => window.open(pending.payment.confirmation_url as string, '_blank', 'noopener')}>
+        {link ? (
+          <Button block onClick={() => openPaymentPage(link)}>
             Оплатить по СБП
           </Button>
         ) : !reported ? (

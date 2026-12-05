@@ -38,10 +38,11 @@ function timeout(ms) {
 async function page(request) {
   const cache = await caches.open(SHELL);
   try {
-    // Asked of the server every time (a cheap 304 when nothing changed): GitHub Pages lets browsers keep the page
-    // for ten minutes, and a deploy should show at once.
+    // Asked of the server every time (a cheap 304 when nothing changed), past the browser's own cache: a deploy
+    // should show at once.
     const response = await Promise.race([fetch(new Request(request, { cache: 'no-cache' })), timeout(NAVIGATION_TIMEOUT_MS)]);
-    if (response.ok) cache.put(SCOPE, response.clone());
+    // Only the cabinet's own page becomes the offline copy, not whatever else was opened under its folder.
+    if (response.ok && new URL(request.url).pathname === new URL(SCOPE).pathname) cache.put(SCOPE, response.clone());
     return response;
   } catch {
     return (await cache.match(SCOPE)) ?? (await cache.match(request)) ?? Response.error();

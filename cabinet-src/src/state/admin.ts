@@ -459,12 +459,8 @@ export function conversation(player: string): ChatThread {
 
 let feed: RealtimeChannel | null = null;
 let pollTimer = 0;
-let stopClientWatch: (() => void) | null = null;
-const POLL_MS = 20000;
-const HIDDEN_POLL_MS = 60000;
 
 function subscribeFeed(): void {
-  if (!backend.hasLiveFeed) return;
   feed = backend.client
     .channel('tennis-admin-support')
     .on('postgres_changes', { event: 'INSERT', schema: 'tennis', table: 'support_messages' }, () => void loadThreads())
@@ -473,12 +469,11 @@ function subscribeFeed(): void {
 
 function schedulePoll(): void {
   window.clearTimeout(pollTimer);
-  // The live feed carries new messages; without it (through the relay) the list asks the server now and then.
-  const every = backend.hasLiveFeed ? 60000 : document.visibilityState === 'visible' ? POLL_MS : HIDDEN_POLL_MS;
+  // The live feed carries new messages; once a minute the list is asked again, in case the feed missed one.
   pollTimer = window.setTimeout(async () => {
     await loadThreads();
     schedulePoll();
-  }, every);
+  }, 60000);
 }
 
 const onVisible = () => {
@@ -500,11 +495,6 @@ export function startAdmin(): void {
   void loadPlayers();
   void loadCatalog();
   subscribeFeed();
-  stopClientWatch = backend.onClientChange(() => {
-    if (feed) void backend.client.removeChannel(feed);
-    feed = null;
-    subscribeFeed();
-  });
   schedulePoll();
   document.addEventListener('visibilitychange', onVisible);
 }
@@ -517,8 +507,6 @@ export async function refreshAdmin(): Promise<void> {
 export function stopAdmin(): void {
   if (feed) void backend.client.removeChannel(feed);
   feed = null;
-  stopClientWatch?.();
-  stopClientWatch = null;
   window.clearTimeout(pollTimer);
   document.removeEventListener('visibilitychange', onVisible);
   conversations.forEach((c) => c.stop());

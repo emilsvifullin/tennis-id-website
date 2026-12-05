@@ -1,5 +1,6 @@
 import { signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { ONLINE_PAYMENTS, PAYMENT_HOSTS } from '../../config';
 import { count, digits, formatPhone, LESSONS, normalizePhone, rubles, timesAWeek } from '../../lib/format';
 import { useTitle, useWide } from '../../lib/hooks';
 import type { Payment, Quote, TransferDetails } from '../../lib/models';
@@ -28,8 +29,35 @@ import { wallUrl } from '../../ui/shell';
  * Paying for the trainings, as the app's checkout (`GroupPaymentView`, `LiveCheckout`) and transfer page
  * (`TransferBillView`): the club's own price for a month, two months or the season, a bill, and the club's details
  * for a transfer by phone number with «Перевод отправлен». ЮKassa is not connected yet: when it is, a bill carries its link
- * and the payment opens there instead.
+ * and the payment opens there instead (`ONLINE_PAYMENTS` in config.ts).
  */
+
+/** A bill's link to the payment page, if it leads to ЮKassa over HTTPS: a link anywhere else is never opened. */
+export function paymentLink(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    const host = url.hostname.toLowerCase();
+    const known = PAYMENT_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
+    return url.protocol === 'https:' && known ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/** An empty tab for the payment page, opened during the tap itself: one opened later is blocked as a popup. */
+function blankTab(): Window | null {
+  const tab = window.open('', '_blank');
+  if (tab) tab.opener = null;
+  return tab;
+}
+
+/** The payment page: in the tab opened for it, else in a new one, else (a blocked popup) in this one. */
+export function openPaymentPage(link: string, tab: Window | null = null): void {
+  const target = tab && !tab.closed ? tab : blankTab();
+  if (target) target.location.href = link;
+  else location.assign(link);
+}
 
 interface Quotes {
   month: Quote | null;
@@ -52,7 +80,8 @@ function opening(): void {
 /** Opens the checkout, or the bill already waiting; `quietly`, as the app does on its own, says nothing if empty. */
 export async function openCheckout(quietly = false): Promise<void> {
   const pending = pendingPayment.value;
-  if (pending && !pending.payment.confirmation_url) {
+  const link = paymentLink(pending?.payment.confirmation_url);
+  if (pending && !link) {
     if (!quietly || !pending.payment.reported_at) {
       openedBill.value = pending;
       opening();
@@ -60,8 +89,8 @@ export async function openCheckout(quietly = false): Promise<void> {
     }
     return;
   }
-  if (pending?.payment.confirmation_url) {
-    if (!quietly) window.open(pending.payment.confirmation_url, '_blank', 'noopener');
+  if (link) {
+    if (!quietly) openPaymentPage(link);
     return;
   }
   const [month, twoMonths, season] = await Promise.all([quote('month'), quote('two_months'), quote('season')]);
@@ -180,18 +209,23 @@ function Checkout({ offers }: { offers: Quotes }) {
     if (!selected || busy) return;
     const kind = selected.kind === 'two_months' ? 'two_months' : selected.kind === 'season' ? 'season' : 'month';
     setBusy(true);
+    // Opened now, while the tap still counts as the person's own: after the server's answer it would be blocked.
+    const tab = ONLINE_PAYMENTS ? blankTab() : null;
     try {
       const start = await startPayment(kind);
       const title = billTitle(start.quote);
-      if (start.payment.confirmation_url) {
-        window.open(start.payment.confirmation_url, '_blank', 'noopener');
+      const link = paymentLink(start.payment.confirmation_url);
+      if (link) {
+        openPaymentPage(link, tab);
         leave();
       } else {
+        tab?.close();
         openedBill.value = { payment: start.payment, title };
         navigate('pay/bill', { replace: true });
       }
       if (start.quote.price !== selected.price) void infoBox('Tennis ID', `Расчёт обновился: к оплате ${rubles(start.quote.price)}.`);
     } catch (error) {
+      tab?.close();
       void infoBox('Tennis ID', messageOf(error) || 'Не получилось создать счёт. Попробуйте ещё раз.');
     } finally {
       setBusy(false);

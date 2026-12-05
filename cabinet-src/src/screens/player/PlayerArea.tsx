@@ -1,6 +1,7 @@
 import { useEffect } from 'preact/hooks';
 import { userId } from '../../lib/auth';
 import { useWide } from '../../lib/hooks';
+import { refreshPush } from '../../lib/push';
 import { navigate, route } from '../../lib/router';
 import { needsPayment, profile } from '../../state/cabinet';
 import { closePlayerChat, openPlayerChat, playerUnread } from '../../state/chat';
@@ -24,6 +25,8 @@ export function PlayerArea() {
 
   useEffect(() => {
     if (userId.value) openPlayerChat(userId.value);
+    // This browser's subscription goes to the account now signed in, renewed if it was made for an older key.
+    void refreshPush(false);
     return () => closePlayerChat();
   }, []);
 

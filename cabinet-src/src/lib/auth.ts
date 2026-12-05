@@ -1,7 +1,7 @@
 import { batch, computed, signal } from '@preact/signals';
-import type { AuthError, Session } from '@supabase/supabase-js';
+import { isAuthRetryableFetchError, type AuthError, type Session } from '@supabase/supabase-js';
 import { flushSync } from 'preact/compat';
-import { backend, forgetKept, hasStoredSession, recoverOrigin, setKeptUser } from './backend';
+import { backend, forgetKept, hasStoredSession, setKeptUser } from './backend';
 import { isNetworkError } from './errors';
 import { forgetPush } from './push';
 import { resetRoute } from './router';
@@ -148,6 +148,11 @@ export const session = signal<Session | null>(null);
  * at once, without waiting for the server to answer.
  */
 export const restoring = signal(hasStoredSession());
+/**
+ * A saved sign-in that could not be renewed because the server was out of reach: the cabinet says so, with
+ * «Повторить», instead of asking for the password of an account that is still signed in.
+ */
+export const unreachable = signal(false);
 export const busy = signal(false);
 /** What the open form says under its fields. */
 export const accountNotice = signal<AuthNotice | null>(null);
@@ -182,50 +187,74 @@ export function clearNotice(): void {
   accountNotice.value = null;
 }
 
-/** Follows the session for the life of the page, the connection's changes included. */
-export async function observeSession(): Promise<void> {
-  const wasRecovering = needsNewPassword.value;
-  const attach = () =>
-    backend.client.auth.onAuthStateChange((event, next) => {
-      // Explicit logout publishes the session change together with its screen transition.
-      if (event === 'SIGNED_OUT' && signingOut) return;
-      const wasSignedIn = session.value !== null;
-      session.value = next;
-      setKeptUser(next?.user.id ?? null);
-      if (next && !needsNewPassword.value) pendingCode.value = null;
-      if (event === 'SIGNED_OUT') {
-        // Signed out by the server, not by the person: the sign-in ran out.
-        if (wasSignedIn) {
-          resetRoute();
-          globalNotice.value = needsNewPassword.value ? COPY.recoveryExpired.text : COPY.sessionExpired.text;
-        }
-        setRecovery(false);
-      } else if (event === 'INITIAL_SESSION') {
-        restoring.value = false;
-        if (!next && wasRecovering) {
-          globalNotice.value = COPY.recoveryExpired.text;
-          setRecovery(false);
-        }
+let wasRecovering = false;
+
+/** Follows the session for the life of the page. */
+export function observeSession(): void {
+  wasRecovering = needsNewPassword.value;
+  backend.client.auth.onAuthStateChange((event, next) => {
+    // Explicit logout publishes the session change together with its screen transition.
+    if (event === 'SIGNED_OUT' && signingOut) return;
+    const wasSignedIn = session.value !== null;
+    session.value = next;
+    setKeptUser(next?.user.id ?? null);
+    if (next || event === 'SIGNED_OUT') unreachable.value = false;
+    if (next && !needsNewPassword.value) pendingCode.value = null;
+    if (event === 'SIGNED_OUT') {
+      // Signed out by the server, not by the person: the sign-in ran out.
+      if (wasSignedIn) {
+        resetRoute();
+        globalNotice.value = needsNewPassword.value ? COPY.recoveryExpired.text : COPY.sessionExpired.text;
       }
-    });
-  let subscription = attach().data.subscription;
-  backend.onClientChange(() => {
-    subscription.unsubscribe();
-    subscription = attach().data.subscription;
+      setRecovery(false);
+    } else if (event === 'INITIAL_SESSION') {
+      // A sign-in is still saved, yet none came: its renewal failed. Asked once more, outside this callback (the
+      // client's lock is held here), to tell a server out of reach from a sign-in that ran out.
+      if (!next && hasStoredSession()) window.setTimeout(() => void retrySession(), 0);
+      else settle(next);
+    }
   });
+}
+
+/** The first answer about the saved sign-in is in: the cabinet, or the sign-in form. */
+function settle(next: Session | null): void {
+  restoring.value = false;
+  if (!next && wasRecovering) {
+    globalNotice.value = COPY.recoveryExpired.text;
+    setRecovery(false);
+  }
+  wasRecovering = false;
+}
+
+/** Checks the saved sign-in again: on the first start, and on «Повторить» while the server was out of reach. */
+export async function retrySession(): Promise<void> {
+  let next: Session | null;
+  let error: unknown;
+  try {
+    ({ data: { session: next }, error } = await backend.client.auth.getSession());
+  } catch (thrown) {
+    next = null;
+    error = thrown;
+  }
+  if (next) {
+    session.value = next;
+    setKeptUser(next.user.id);
+    unreachable.value = false;
+  } else if (error && hasStoredSession() && (isAuthRetryableFetchError(error) || isNetworkError(error))) {
+    unreachable.value = true;
+    restoring.value = false;
+    return;
+  } else {
+    unreachable.value = false;
+  }
+  settle(next);
 }
 
 async function perform(request: Request, work: () => Promise<void>): Promise<void> {
   if (busy.value) return;
   busy.value = true;
   try {
-    try {
-      await work();
-    } catch (error) {
-      // The address stopped answering since the page loaded: once more through the one that answers now.
-      if (!(await recoverOrigin(error))) throw error;
-      await work();
-    }
+    await work();
   } catch (error) {
     accountNotice.value = noticeFor(error, request);
   } finally {
@@ -406,6 +435,7 @@ export async function signOut(): Promise<void> {
     const showSignIn = () => flushSync(() => batch(() => {
       setRecovery(false);
       pendingCode.value = null;
+      unreachable.value = false;
       setKeptUser(null);
       session.value = null;
       resetRoute();

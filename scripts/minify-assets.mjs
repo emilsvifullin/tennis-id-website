@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Сжимает assets/site.css и assets/site.js в собранном сайте (workflow Pages, после сборки кабинета).
+// Сжимает assets/site.css и assets/site.js в собранном сайте (scripts/deploy.sh, после сборки кабинета).
 // В репозитории файлы остаются читаемыми; минификаторы — те же, что у Vite в cabinet-src (lightningcss и oxc).
 // Запуск: node scripts/minify-assets.mjs _site   (нужен npm ci в cabinet-src)
 import { createRequire } from 'node:module';

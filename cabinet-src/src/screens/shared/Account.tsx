@@ -2,7 +2,7 @@ import { signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { CODE_LENGTH, codeProblem, confirmEmailChange, emailProblem, requestEmailChange, session, signOut, userId } from '../../lib/auth';
 import { removeFolder, rpc, upload } from '../../lib/backend';
-import { messageOf } from '../../lib/errors';
+import { ApiError, messageOf, toApiError } from '../../lib/errors';
 import { formatPhone, isBlankPhone, maskEmail, normalizePhone } from '../../lib/format';
 import { fullName } from '../../lib/models';
 import { load, profile, saveProfile, setAvatar } from '../../state/cabinet';
@@ -450,8 +450,14 @@ export function PrivacySection({ club }: { club?: boolean }) {
     setBusy(true);
     try {
       const id = userId.value;
-      // The player's photos and files go first: nothing of theirs stays in the club's storage.
-      if (id && !club) await removeFolder(id).catch(() => undefined);
+      // The player's photos and files go first: nothing of theirs stays in the club's storage. If they cannot be
+      // removed, the account is not deleted either (as when the club deletes one, state/admin.ts).
+      if (id && !club) {
+        await removeFolder(id).catch((error: unknown) => {
+          const failure = toApiError(error);
+          throw failure.code === 'network' ? failure : new ApiError('storage', 'Не удалось удалить фото и файлы из переписки, аккаунт не тронут. Попробуйте ещё раз.');
+        });
+      }
       await rpc('tennis_delete_account');
       await signOut();
       toast('Аккаунт удалён');

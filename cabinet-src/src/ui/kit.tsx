@@ -39,14 +39,6 @@ export function Button({ kind = 'clay', size = 'lg', block, busy, icon, children
   );
 }
 
-export function IconButton({ icon, label, bare, small, ...rest }: { icon: IconName; label: string; bare?: boolean; small?: boolean } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'icon' | 'label'>) {
-  return (
-    <button type="button" class={`icon-btn${bare ? ' icon-btn--bare' : ''}${small ? ' icon-btn--sm' : ''}`} aria-label={label} title={label} {...rest}>
-      <Icon name={icon} />
-    </button>
-  );
-}
-
 export function Spinner({ large, label = 'Загрузка' }: { large?: boolean; label?: string }) {
   return <span class={`spinner${large ? ' spinner--lg' : ''}`} role="status" aria-label={label} />;
 }
@@ -175,31 +167,6 @@ export function Row({
 export function Skeleton({ width, height = 14, radius, style }: { width?: string | number; height?: number; radius?: number; style?: CSSProperties }) {
   // A span, block by its class: it may stand where only phrasing content is allowed (a line of text, a heading).
   return <span class="sk" aria-hidden="true" style={{ width: width ?? '100%', height: `${height}px`, borderRadius: radius ? `${radius}px` : undefined, ...style }} />;
-}
-
-export function EmptyState({ icon, title, text, action }: { icon: IconName; title: string; text?: string; action?: ComponentChildren }) {
-  return (
-    <div class="state">
-      <Icon name={icon} />
-      <h2>{title}</h2>
-      {text && <p>{text}</p>}
-      {action}
-    </div>
-  );
-}
-
-export function ErrorState({ text, onRetry, extra }: { text: string; onRetry: () => void; extra?: ComponentChildren }) {
-  return (
-    <div class="state" role="alert">
-      <Icon name="alert" />
-      <h2>Не удалось загрузить</h2>
-      <p>{text}</p>
-      <Button kind="glass" size="md" icon="refresh" onClick={onRetry}>
-        Повторить
-      </Button>
-      {extra}
-    </div>
-  );
 }
 
 /** Initials on clay, or the person's photo from the club's storage once it loads. */

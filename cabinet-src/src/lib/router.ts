@@ -2,7 +2,7 @@ import { signal } from '@preact/signals';
 
 /**
  * Routes live in the hash («#/schedule», «#/club/players/…»), so the cabinet works from any static host and any
- * folder: GitHub Pages, the club's own domain, a phone's home screen.
+ * folder: the club's server, the local preview, a phone's home screen.
  */
 
 export interface Route {
@@ -14,7 +14,16 @@ export interface Route {
 function read(): Route {
   const raw = location.hash.replace(/^#\/?/, '');
   const [path, search = ''] = raw.split('?');
-  return { parts: path.split('/').filter(Boolean).map(decodeURIComponent), query: new URLSearchParams(search) };
+  return { parts: path.split('/').filter(Boolean).map(decode), query: new URLSearchParams(search) };
+}
+
+/** A broken escape typed or pasted into the address («#/players/%E0») stays as it is instead of throwing. */
+function decode(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
 }
 
 /** A page of the cabinet in the address («#/players»), not a sign-in link's tokens («#access_token=…»). */

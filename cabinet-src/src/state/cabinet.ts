@@ -75,17 +75,30 @@ function showKept(): boolean {
 }
 
 let loading: Promise<void> | null = null;
+/**
+ * Which load is the current one: a newer load (`fresh`) or the end of the session (`reset`) moves it on, and the
+ * answers of an older one, still on their way, are dropped instead of drawn over the newer cabinet.
+ */
+let generation = 0;
 /** When the cabinet on the screen came from the server. */
 let keptAt = Date.now();
 
-/** Loads everything; with `quietly`, the screens keep what they show while it refreshes. */
-export function load(quietly = false): Promise<void> {
-  if (loading) return loading;
+/**
+ * Loads everything; with `quietly`, the screens keep what they show while it refreshes. A load already on its way
+ * is shared, unless `fresh`: after a change the cabinet needs answers asked after it, so a new load starts and the
+ * older one's answers are dropped.
+ */
+export function load(quietly = false, fresh = false): Promise<void> {
+  if (loading && !fresh) return loading;
+  generation += 1;
+  const current = generation;
+  const stale = () => current !== generation;
   loading = (async () => {
     if (!quietly || phase.value !== 'ready') phase.value = 'loading';
     if (phase.value === 'loading' && !profile.value && showKept()) phase.value = 'ready';
     try {
       const me = await rpc<Profile>('tennis_me');
+      if (stale()) return;
       profile.value = me;
       if (me.role === 'admin') {
         phase.value = 'ready';
@@ -97,12 +110,14 @@ export function load(quietly = false): Promise<void> {
         rpc<Pass[]>('tennis_my_passes'),
         rpc<Quote | null>('tennis_quote', { p_kind: 'month' }).catch(() => null),
       ]);
+      if (stale()) return;
       apply({ schedule: s, passes: p });
       nextQuote.value = q;
       phase.value = 'ready';
       staleSince.value = null;
       keptAt = Date.now();
     } catch (error) {
+      if (stale()) return;
       if (phase.value === 'ready' && isNetworkError(error)) staleSince.value = keptAt;
       // What is shown stays when the network fails: only a cabinet with nothing to show says so.
       if (phase.value !== 'ready') {
@@ -110,13 +125,15 @@ export function load(quietly = false): Promise<void> {
         phase.value = 'failed';
       }
     } finally {
-      loading = null;
+      if (!stale()) loading = null;
     }
   })();
   return loading;
 }
 
 export function reset(): void {
+  generation += 1;
+  loading = null;
   phase.value = 'loading';
   profile.value = null;
   schedule.value = new PlayerSchedule({ sessions: [], makeup_slots: [], paid_months: [], frequency: 0 });
@@ -136,7 +153,7 @@ async function change(key: string, work: () => Promise<unknown>): Promise<string
   } catch (error) {
     return messageOf(error);
   } finally {
-    await load(true);
+    await load(true, true);
     pendingKey.value = null;
   }
 }
@@ -169,7 +186,7 @@ export function quote(kind: string): Promise<Quote | null> {
 /** Starts paying: the server prices the pass itself and opens a bill. */
 export async function startPayment(kind: string): Promise<PaymentStart> {
   const start = await rpc<PaymentStart>('tennis_start_payment', { p_kind: kind });
-  await load(true);
+  await load(true, true);
   return start;
 }
 
@@ -180,7 +197,7 @@ export function transferDetails(): Promise<TransferDetails | null> {
 /** The player's word that the money went: the club then knows which bill to look for. */
 export async function reportPayment(payment: string): Promise<void> {
   await rpc('tennis_report_payment', { p_payment: payment });
-  await load(true);
+  await load(true, true);
 }
 
 // MARK: Training more or less often
@@ -202,14 +219,14 @@ function showRequest(request: FrequencyRequest | null): void {
 export async function requestFrequency(frequency: number): Promise<FrequencyRequest> {
   const request = await rpc<FrequencyRequest>('tennis_request_frequency', { p_frequency: frequency });
   showRequest(request);
-  void load(true);
+  void load(true, true);
   return request;
 }
 
 export async function cancelFrequencyRequest(): Promise<void> {
   await rpc('tennis_cancel_frequency_request');
   showRequest(null);
-  void load(true);
+  void load(true, true);
 }
 
 // MARK: Profile and settings

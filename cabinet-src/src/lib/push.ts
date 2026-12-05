@@ -6,7 +6,8 @@ import { storage } from './storage';
 /**
  * Notifications from the club while the cabinet is closed (Web Push): a message from the club, a training it called
  * off, a payment confirmed; for the club, a player's message, a transfer reported, a new player, a cancellation.
- * The browser's subscription is kept on the server for whoever is signed in; signing out takes it away.
+ * The browser's subscription is kept on the server for whoever is signed in; signing out takes it away and turns
+ * the browser's subscription off.
  * On an iPhone a browser tab cannot receive them: the cabinet has to be on the home screen (iOS 16.4 and later).
  */
 
@@ -92,7 +93,7 @@ export async function refreshPush(isClub: boolean): Promise<void> {
     pushState.value = 'denied';
     return;
   }
-  const reg = await registration();
+  const reg = await registration().catch(() => null);
   const subscription = reg ? await currentSubscription(reg, true).catch(() => null) : null;
   if (subscription && Notification.permission === 'granted') {
     pushState.value = 'on';
@@ -140,9 +141,23 @@ export async function setClubPrefs(prefs: ClubPrefs): Promise<void> {
   if (subscription) await save(subscription, prefs);
 }
 
-/** Signing out: this browser stops hearing about the account. */
+/** How long signing out waits for the server to forget this browser: a slow network does not hold it up. */
+const FORGET_TIMEOUT_MS = 3000;
+
+/**
+ * Signing out: this browser stops hearing about the account. The server is told while the session can still
+ * authorize it (at most a few seconds), then the browser's own subscription is turned off (privacy policy, 14.3).
+ */
 export async function forgetPush(): Promise<void> {
+  pushState.value = 'busy';
   if (!supported()) return;
-  const subscription = await (await registration())?.pushManager.getSubscription().catch(() => null);
-  if (subscription) await rpc('tennis_unregister_web_push', { p_endpoint: subscription.endpoint }).catch(() => undefined);
+  const subscription = await registration()
+    .then((reg) => reg?.pushManager.getSubscription() ?? null)
+    .catch(() => null);
+  if (!subscription) return;
+  await Promise.race([
+    rpc('tennis_unregister_web_push', { p_endpoint: subscription.endpoint }).catch(() => undefined),
+    new Promise((resolve) => window.setTimeout(resolve, FORGET_TIMEOUT_MS)),
+  ]);
+  await subscription.unsubscribe().catch(() => undefined);
 }

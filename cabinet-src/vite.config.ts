@@ -6,7 +6,10 @@ import { defineConfig, type Plugin } from 'vite';
 
 const site = resolve(import.meta.dirname, '..');
 
-/** The service worker gets the list of built files and a version made from them, so each deploy replaces the cache. */
+/**
+ * The service worker gets the list of built files and a version made from them, so each deploy replaces the cache.
+ * The club's panel is left out of the download on install: few open it, and it is kept the first time it loads.
+ */
 function serviceWorker(): Plugin {
   return {
     name: 'tennis-service-worker',
@@ -16,7 +19,7 @@ function serviceWorker(): Plugin {
       const version = createHash('sha256').update(files.join('\n')).digest('hex').slice(0, 12);
       const source = readFileSync(resolve(import.meta.dirname, 'src/sw.js'), 'utf8')
         .replace("'__VERSION__'", JSON.stringify(version))
-        .replace('[/*__PRECACHE__*/]', JSON.stringify(['./', ...files.filter((f) => f !== 'index.html')]));
+        .replace('[/*__PRECACHE__*/]', JSON.stringify(['./', ...files.filter((f) => f !== 'index.html' && !/(^|\/)AdminArea-/.test(f))]));
       this.emitFile({ type: 'asset', fileName: 'sw.js', source });
     },
   };

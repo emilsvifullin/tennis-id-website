@@ -10,7 +10,7 @@ import { uuid } from '../lib/format';
 /**
  * One conversation between a player and the club, as the app's `LiveSupport`: the history from the server, the
  * live feed for what changes (new messages, edits, deletions, the other side reading), and what this side sends.
- * Where the live feed cannot reach (through the relay, or when it drops) the chat asks the server every few seconds.
+ * While the live feed is down the chat asks the server every few seconds.
  */
 
 export interface LocalPhoto {
@@ -66,7 +66,6 @@ export class ChatThread {
   private timer = 0;
   private running = false;
   private outgoing = new Map<string, ChatMessage>();
-  private stopClientWatch: (() => void) | null = null;
 
   constructor(
     /** The player whose conversation this is. */
@@ -89,10 +88,6 @@ export class ChatThread {
     this.running = true;
     void this.reload();
     this.subscribe();
-    this.stopClientWatch = backend.onClientChange(() => {
-      this.unsubscribe();
-      this.subscribe();
-    });
     document.addEventListener('visibilitychange', this.onVisible);
   }
 
@@ -100,8 +95,6 @@ export class ChatThread {
     if (!this.running) return;
     this.running = false;
     this.unsubscribe();
-    this.stopClientWatch?.();
-    this.stopClientWatch = null;
     window.clearTimeout(this.timer);
     document.removeEventListener('visibilitychange', this.onVisible);
   }
@@ -185,11 +178,6 @@ export class ChatThread {
   // MARK: The live feed
 
   private subscribe(): void {
-    if (!backend.hasLiveFeed) {
-      this.live.value = false;
-      this.schedulePoll();
-      return;
-    }
     const filter = `player_id=eq.${this.player}`;
     this.channel = backend.client
       .channel(`tennis-support-${this.player}-${this.isClub ? 'club' : 'player'}`)

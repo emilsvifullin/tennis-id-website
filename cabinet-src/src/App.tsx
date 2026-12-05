@@ -1,7 +1,7 @@
 import { useSignalEffect } from '@preact/signals';
 import type { ComponentType } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { globalNotice, needsName, needsNewPassword, pendingCode, restoring, session, signOut, userId } from './lib/auth';
+import { globalNotice, needsName, needsNewPassword, pendingCode, restoring, retrySession, session, signOut, unreachable, userId } from './lib/auth';
 import { onRefresh } from './lib/refresh';
 import { releaseSplash } from './lib/splash';
 import { storage } from './lib/storage';
@@ -26,6 +26,9 @@ export function App() {
 
   let content;
   if (restoring.value) content = <div class="boot" aria-hidden="true" />;
+  // Signed in on this device, but the sign-in could not be renewed offline: not the sign-in form, a way back.
+  else if (unreachable.value && !session.value)
+    content = <LoadFailed title="Нет связи" text="Не удалось проверить вход: нет связи с сервером. Проверьте интернет и попробуйте ещё раз." onRetry={retrySession} />;
   else if (!session.value || pendingCode.value || needsName.value || needsNewPassword.value) content = <Area name="auth" />;
   else content = <Cabinet key={userId.value} />;
 
@@ -139,25 +142,27 @@ function Area({ name }: { name: AreaName }) {
   return name === 'auth' ? <div class="boot" aria-hidden="true" /> : <CabinetSkeleton club={name === 'admin'} />;
 }
 
-function LoadFailed({ text, onRetry }: { text?: string; onRetry?: () => void }) {
+function LoadFailed({ title = 'Не удалось загрузить', text, onRetry }: { title?: string; text?: string; onRetry?: () => void | Promise<void> }) {
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    document.title = 'Не удалось загрузить — Tennis ID';
+    document.title = `${title} — Tennis ID`;
     releaseSplash();
-  }, []);
+  }, [title]);
   return (
     <div class="fullstate">
       <div class="state" role="alert">
         <Icon name="offline" />
-        <h1>Не удалось загрузить</h1>
+        <h1>{title}</h1>
         <p>{text ?? loadError.value}</p>
         <Button
           busy={busy}
           onClick={async () => {
-            if (onRetry) return onRetry();
             setBusy(true);
-            await load();
-            setBusy(false);
+            try {
+              await (onRetry ? onRetry() : load());
+            } finally {
+              setBusy(false);
+            }
           }}
         >
           Повторить

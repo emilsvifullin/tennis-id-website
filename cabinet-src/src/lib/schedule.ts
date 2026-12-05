@@ -35,7 +35,6 @@ export function statusTitle(status: Status): string {
 
 export const hasOpenMakeup = (status: Status | null): boolean =>
   status?.kind === 'withMakeup' || status?.kind === 'makeupDeclined';
-export const needsAttention = (status: Status): boolean => !hasOpenMakeup(status);
 export const hasBookedNewDate = (status: Status | null): boolean =>
   status?.kind === 'makeupBooked' || status?.kind === 'clubReplacementAccepted';
 export const isClubCancellation = (status: Status | null): boolean =>
