@@ -156,7 +156,6 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 .menu__phone { padding-block: 4px; margin-block: -4px; font-size: 24px; font-weight: 500; color: var(--chalk); text-decoration: none; white-space: nowrap; }
 .menu__row { display: flex; flex-wrap: wrap; gap: 6px 22px; }
 .menu__row a { padding-block: 10px; margin-block: -10px; font-size: 16px; color: var(--chalk); text-underline-offset: 4px; text-decoration-color: var(--clay); }
-.menu__contacts p { font-size: 14px; color: rgba(245, 244, 240, 0.62); }
 .menu__links a, .menu__foot > * { opacity: 0; transform: translateY(-10px); transition: opacity 0.18s, transform 0.18s; }
 .menu.is-open .menu__links a, .menu.is-open .menu__foot > * { opacity: 1; transform: none; transition: opacity 0.4s var(--ease), transform 0.5s var(--ease); transition-delay: calc(0.06s + var(--i, 0) * 0.03s); }
 /* Старая разметка меню (privacy/ до пересборки build-pages.py): ссылки прямо в .menu */
@@ -262,19 +261,31 @@ html.menu-open { overflow: hidden; }
 @media (max-width: 960px) { .identity__grid { grid-template-columns: 1fr; } .identity__media { padding: 8px 0 0; } .portrait { width: 86%; } .ui--today { width: 64%; } .ui--days { width: 74%; right: 0; } .pill-note { display: none; } }
 
 /* ---------- Сезон: что умеет кабинет ---------- */
-.season__grid { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 64px; align-items: start; }
-.season__sticky { position: sticky; top: 96px; display: grid; place-items: center; min-height: calc(100vh - 140px); }
-.season__sticky .phone { --w: clamp(240px, 33vh, 300px); }
-/* Телефон с кабинетом в браузере. Экран — ровно в пропорциях снимка (1320×2640), поэтому он не обрезается и не уходит
-   под рамку; адресная строка tennis-id.ru/cabinet — на самом снимке (scripts/cabinet-screens.mjs). Рамка нейтральная:
-   тонкая, без выреза под камеру, скругление экрана --sr, рамка повторяет его с отступом --b. */
-.phone { --w: 300px; --b: calc(var(--w) * 0.03); --sr: calc((var(--w) - var(--b) * 2) * 0.09); position: relative; width: var(--w); flex: none; padding: var(--b); border-radius: calc(var(--sr) + var(--b)); background: #121211; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 60px 120px -50px rgba(0, 0, 0, 0.9); }
-.phone__screen { position: relative; aspect-ratio: 1320 / 2640; overflow: hidden; border-radius: var(--sr); background: #000; isolation: isolate; }
+.season__grid { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 64px; align-items: center; }
+.season__sticky { display: grid; place-items: center; }
+.season__sticky .phone { --w: clamp(260px, 24vw, 320px); }
+/* iPhone с кабинетом, открытым с экрана «Домой». Экран — ровно в пропорциях снимка (1320×2868, iPhone 17 Pro Max),
+   строка состояния и полоска «Домой» — на самом снимке (scripts/cabinet-screens.mjs). Рамка: титановый ободок
+   (--t), чёрная кайма экрана (--b), Dynamic Island, кнопки по бокам; скругления вложены друг в друга. */
+.phone {
+  --w: 300px; --t: calc(var(--w) * 0.014); --b: calc(var(--w) * 0.026); --sr: calc((var(--w) - (var(--t) + var(--b)) * 2) * 0.152);
+  position: relative; width: var(--w); flex: none; padding: var(--b);
+  border: var(--t) solid transparent; border-radius: calc(var(--sr) + var(--b) + var(--t));
+  background: linear-gradient(#050505, #050505) padding-box, linear-gradient(140deg, #9a9893 0%, #4a4946 14%, #232221 34%, #3a3936 52%, #1e1d1c 70%, #6f6c67 88%, #a5a29c 100%) border-box;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07), 0 0 0 1px rgba(0, 0, 0, 0.6), 0 60px 120px -50px rgba(0, 0, 0, 0.9), 0 30px 60px -30px rgba(0, 0, 0, 0.6);
+}
+/* Кнопки: справа — питание и «Камера», слева — «Действие» и громкость. */
+.phone::before, .phone::after { content: ""; position: absolute; width: calc(var(--t) * 0.9); border-radius: 2px; background: linear-gradient(90deg, #5b5955, #2a2927 60%, #6b6862); }
+.phone::before { right: calc(var(--t) * -1.75); top: 30%; height: 10%; box-shadow: 0 calc(var(--w) * 0.36) 0 0 #3a3936; }
+.phone::after { left: calc(var(--t) * -1.75); top: 18%; height: 3.6%; box-shadow: 0 calc(var(--w) * 0.1) 0 0 #3a3936, 0 calc(var(--w) * 0.24) 0 0 #3a3936; }
+.phone__screen { position: relative; aspect-ratio: 1320 / 2868; overflow: hidden; border-radius: var(--sr); background: #000; isolation: isolate; }
 .phone__screen > img { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Блик стекла: еле заметная диагональ света поверх экрана. */
+.phone__screen::after { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; background: linear-gradient(118deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0) 34%); }
+.phone__island { position: absolute; z-index: 4; top: calc(var(--b) + (var(--w) - (var(--t) + var(--b)) * 2) * 0.026); left: 50%; width: calc((var(--w) - (var(--t) + var(--b)) * 2) * 0.29); height: calc((var(--w) - (var(--t) + var(--b)) * 2) * 0.085); transform: translateX(-50%); border-radius: 999px; background: #000; }
 .phone--swap .phone__screen > img { opacity: 0; transform: scale(1.03); transition: opacity 0.6s var(--ease), transform 0.8s var(--ease); }
 .phone--swap .phone__screen > img.is-active { opacity: 1; transform: none; }
 .srows { border-top: 1px solid var(--line); }
-@media (min-width: 961px) { .srows { padding-bottom: calc(50vh - 120px); } }
 .srow { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px 16px; width: 100%; padding: 26px 0; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; cursor: pointer; color: var(--fg-3); color: color-mix(in srgb, var(--fg) 56%, var(--bg)); transition: color 0.4s var(--ease); }
 .srow .n { font: 400 12px/2 var(--mono); letter-spacing: 0.06em; }
 .srow b { font-size: clamp(24px, 2.4vw, 36px); font-weight: 500; letter-spacing: 0; line-height: 1.02; }
@@ -410,23 +421,20 @@ html.menu-open { overflow: hidden; }
 /* Все размеры — в долях ширины блока (cqw), поэтому сцена масштабируется целиком и не прыгает при загрузке. */
 .devices { position: relative; container-type: inline-size; max-width: 1120px; aspect-ratio: 5 / 3; margin: 28px auto 0; }
 .devices::before { content: ""; position: absolute; left: 50%; top: -4%; width: 90%; aspect-ratio: 1.6; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 214, 170, 0.7), rgba(255, 150, 90, 0.36) 42%, rgba(185, 77, 34, 0) 76%); pointer-events: none; }
-.browser { position: absolute; left: 2cqw; top: 0; width: 78cqw; margin: 0; overflow: hidden; border-radius: clamp(8px, 1.3cqw, 14px); background: #121211; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 60px 120px -50px rgba(0, 0, 0, 0.9); }
-.browser img { display: block; width: 100%; height: auto; }
-.browser__bar { position: relative; display: flex; align-items: center; gap: 0.7cqw; height: 3.4cqw; padding: 0 1.4cqw; background: #1c1c1b; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
-.browser__bar i { width: 0.9cqw; height: 0.9cqw; border-radius: 50%; background: rgba(255, 255, 255, 0.2); }
-.browser__url { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; gap: 0.6cqw; width: 34%; height: 2.2cqw; border-radius: 999px; background: rgba(255, 255, 255, 0.08); color: var(--chalk); font-size: max(6px, 1.15cqw); line-height: 1; white-space: nowrap; }
-.browser__url svg { width: 0.8cqw; height: 0.95cqw; opacity: 0.7; }
-.browser__url b { font-weight: inherit; }
-.browser__url span { color: rgba(245, 244, 240, 0.55); }
-.devices .phone { --w: 20cqw; position: absolute; right: 1cqw; top: 17cqw; }
+/* MacBook: тонкая чёрная рамка экрана с «чёлкой», крышка цвета «чёрный космос», под ней — корпус с выемкой. */
+.macbook { position: absolute; left: 7cqw; top: 3cqw; width: 76cqw; margin: 0; }
+.macbook__lid { position: relative; padding: 1.25cqw 1.25cqw 1.6cqw; border-radius: 2.4cqw 2.4cqw 0.6cqw 0.6cqw; background: #0b0b0c; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 0 0 0.22cqw #2a2a2d, 0 0 0 calc(0.22cqw + 1px) rgba(255, 255, 255, 0.12); }
+.macbook__screen { position: relative; overflow: hidden; border-radius: 1.2cqw 1.2cqw 0.2cqw 0.2cqw; background: #000; }
+.macbook__screen img { display: block; width: 100%; height: auto; }
+.macbook__screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0) 30%); }
+.macbook__notch { position: absolute; left: 50%; top: 0; width: 9%; height: 3%; transform: translateX(-50%); border-radius: 0 0 0.7cqw 0.7cqw; background: #0b0b0c; }
+.macbook__base { position: relative; width: 112%; height: 1.5cqw; margin: 0 0 0 -6%; border-radius: 0.3cqw 0.3cqw 2.2cqw 2.2cqw / 0.3cqw 0.3cqw 1.5cqw 1.5cqw; background: linear-gradient(#55555a 0%, #2b2b2e 32%, #18181a 100%); box-shadow: 0 40px 70px -30px rgba(0, 0, 0, 0.9); }
+.macbook__base::before { content: ""; position: absolute; left: 50%; top: 0; width: 15%; height: 42%; transform: translateX(-50%); border-radius: 0 0 0.8cqw 0.8cqw; background: linear-gradient(#202022, #3a3a3e); }
+.devices .phone { --w: 19cqw; position: absolute; right: 1cqw; top: 16cqw; }
 @media (max-width: 760px) {
   .devices { aspect-ratio: 1 / 0.86; margin-top: 12px; }
-  .browser { left: 0; width: 88cqw; border-radius: 8px; }
-  .browser__bar { height: 5cqw; gap: 1.2cqw; padding: 0 2.4cqw; }
-  .browser__bar i { width: 1.5cqw; height: 1.5cqw; }
-  .browser__url { height: 3.2cqw; font-size: 6px; gap: 1cqw; }
-  .browser__url svg { width: 1.3cqw; height: 1.5cqw; }
-  .devices .phone { --w: 34cqw; right: 0; top: 12cqw; }
+  .macbook { left: 6cqw; width: 80cqw; }
+  .devices .phone { --w: 31cqw; right: 0; top: 18cqw; }
 }
 
 /* ---------- Финальный экран: запись ---------- */

@@ -205,7 +205,7 @@ function SessionSheet({ session, all, fromPlayer, onChange, onSettled, onClose }
             Вернуть занятие
           </Button>
         ) : (
-          <Button kind="glass" block class="btn--warn" onClick={() => setCancelling(true)}>
+          <Button kind="danger" block onClick={() => setCancelling(true)}>
             Отменить занятие
           </Button>
         ))
@@ -327,15 +327,15 @@ function CancelButton({ onRun }: { onRun: () => void }) {
   const sheet = useSheet();
   return (
     <Button
-      kind="glass"
+      kind="danger"
       block
-      class="btn--warn"
+      class="btn--danger-solid"
       onClick={() => {
         sheet.dismiss();
         onRun();
       }}
     >
-      Отменить занятие
+      Подтвердить отмену
     </Button>
   );
 }

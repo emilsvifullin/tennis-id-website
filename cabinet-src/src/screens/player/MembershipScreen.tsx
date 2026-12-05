@@ -24,7 +24,7 @@ export function MembershipScreen() {
   const credits = s.pendingMakeups.map((t) => ({ training: t, expires: s.makeupDeadline(t.startsAt) })).filter((c) => c.expires > now);
 
   return (
-    <Page title="Абонемент" wall="membership">
+    <Page title="Абонемент" wall="membership" class="page--membership">
       {active[0] ? <MembershipCard pass={active[0]} schedule={s} now={now} /> : (
         <div class="plate plate--pad empty-plate">
           <h2>Нет оплаченного абонемента</h2>

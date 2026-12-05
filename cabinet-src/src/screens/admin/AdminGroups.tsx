@@ -20,6 +20,7 @@ import {
   valueOf,
   type GroupForm,
 } from '../../state/admin';
+import { Select, TimeSelect } from '../../ui/pickers';
 import { Icon } from '../../ui/icons';
 import { Avatar, Button, Skeleton, Spinner } from '../../ui/kit';
 import { alertBox, confirmBox, infoBox, openMenu, Sheet, toast, useSheet, type MenuItem } from '../../ui/overlays';
@@ -392,30 +393,18 @@ function GroupFormSheet({ group, onClose, onSaved }: { group: Group | null; onCl
         </label>
       </div>
       <div class="fields admin-gap">
-        <label class="field field--labeled">
+        <div class="field field--labeled">
           <span>Корт</span>
-          <select value={form.court} onChange={(e) => set('court', (e.currentTarget as HTMLSelectElement).value)}>
-            {courts.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label class="field field--labeled">
+          <Select label="Корт" value={form.court} placeholder="Выберите" options={courts.map((c) => ({ value: c.id, label: c.name }))} onChange={(v) => set('court', v)} />
+        </div>
+        <div class="field field--labeled">
           <span>День</span>
-          <select value={form.weekday} onChange={(e) => set('weekday', Number((e.currentTarget as HTMLSelectElement).value))}>
-            {[1, 2, 3, 4, 5, 6, 7].map((d) => (
-              <option key={d} value={d}>
-                {weekday(d)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label class="field field--labeled">
+          <Select label="День" value={form.weekday} options={[1, 2, 3, 4, 5, 6, 7].map((d) => ({ value: d, label: weekday(d) }))} onChange={(v) => set('weekday', v)} />
+        </div>
+        <div class="field field--labeled">
           <span>Время</span>
-          <input type="time" value={form.time} step={300} onInput={(e) => set('time', (e.currentTarget as HTMLInputElement).value)} />
-        </label>
+          <TimeSelect label="Время" value={form.time} onChange={(v) => set('time', v)} />
+        </div>
         <div class="field field--stepper">
           <span>Длительность: {form.duration} мин</span>
           <Stepper label="Длительность" value={form.duration} min={30} max={180} step={15} onChange={(v) => set('duration', v)} />

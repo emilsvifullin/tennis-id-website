@@ -177,3 +177,12 @@ export function listStamp(at: number, now = Date.now()): string {
   if (days < 7) return weekdayShort(at);
   return dayMonthDigits(at);
 }
+
+/** «23 – 29 нояб.», or «30 нояб. – 6 дек.» across two months: a week from its Monday. */
+export function weekRange(start: number): string {
+  const end = addDays(start, 6);
+  const a = parts(start);
+  const b = parts(end);
+  const first = a.month === b.month ? `${a.day}` : `${a.day} ${monthShort(start)}`;
+  return `${first} – ${b.day} ${monthShort(end)}`;
+}

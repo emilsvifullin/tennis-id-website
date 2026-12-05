@@ -2,7 +2,7 @@ import { signal, useSignalEffect } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { messageOf } from '../../lib/errors';
 import type { AdminSession } from '../../lib/models';
-import { addDays, dayMonth, isoDay, monthEnd, ms, parse, parts, startOfDay, time } from '../../lib/moscow';
+import { addDays, dayMonth, monthEnd, ms, parts, startOfDay, time } from '../../lib/moscow';
 import { navigate } from '../../lib/router';
 import {
   cancelDay as cancelDayCall,
@@ -18,6 +18,7 @@ import {
 import { Icon } from '../../ui/icons';
 import { Button, Skeleton } from '../../ui/kit';
 import { infoBox, openMenu, Sheet, useSheet } from '../../ui/overlays';
+import { openCalendar, Select } from '../../ui/pickers';
 import { Page } from '../../ui/shell';
 import { openSession } from './AdminSession';
 import { Check, Empty, LoadFailed, capitalized, day as dayText, groupColor, slotText, TabTitle, weekRange } from './parts';
@@ -34,6 +35,8 @@ const weeks = signal<Map<number, AdminSession[]>>(new Map());
 const failed = signal<string | null>(null);
 /** Which way the last move went: the day's list slides in from that side. */
 const direction = signal<'next' | 'prev' | null>(null);
+/** Which way the last change of week went: only then does the strip slide, a day within the week only moves the plaque. */
+const weekDirection = signal<'next' | 'prev' | null>(null);
 
 function setWeek(start: number, list: AdminSession[]): void {
   const next = new Map(weeks.value);
@@ -76,6 +79,7 @@ function go(target: number): void {
   const next = startOfDay(target);
   if (next === chosenDay.value) return;
   direction.value = next > chosenDay.value ? 'next' : 'prev';
+  if (weekStart(next) !== weekStart(chosenDay.value)) weekDirection.value = direction.value;
   chosenDay.value = next;
 }
 
@@ -85,7 +89,6 @@ export function AdminSchedule() {
   const week = weeks.value.get(start);
   const [plans, setPlans] = useState(false);
   const [cancelsDay, setCancelsDay] = useState(false);
-  const dateInput = useRef<HTMLInputElement>(null);
   const now = Date.now();
 
   useEffect(() => {
@@ -108,6 +111,8 @@ export function AdminSchedule() {
 
   const daySessions = (week ?? []).filter((s) => startOfDay(ms(s.starts_at)) === selected).sort((a, b) => ms(a.starts_at) - ms(b.starts_at));
   const cancellable = daySessions.filter((s) => !s.club_cancelled && ms(s.starts_at) > now);
+  // Trainings that already began cannot be cancelled: the day's menu then offers only what is left of it.
+  const started = daySessions.some((s) => !s.club_cancelled && ms(s.starts_at) <= now);
 
   // Arrows on the keyboard move the day; with Shift, the week.
   useEffect(() => {
@@ -129,19 +134,48 @@ export function AdminSchedule() {
     go(weekStart(today()) === target ? today() : addDays(selected, by * 7));
   };
 
-  // A swipe of the day's list turns the day, as the app's drag does.
-  const swipe = useRef<{ x: number; y: number; id: number } | null>(null);
+  // A swipe of the day's list turns the day, as the app's drag does: the list follows the finger, and past a third
+  // of the way (or with a quick flick) the next day comes in from that side; otherwise it settles back.
+  const swipe = useRef<{ x: number; y: number; id: number; t: number; dx: number; on: boolean } | null>(null);
+  const dayRef = useRef<HTMLDivElement>(null);
+  const page = () => dayRef.current?.firstElementChild as HTMLElement | null;
   const onPointerDown = (event: PointerEvent) => {
     if (event.pointerType === 'mouse') return;
-    swipe.current = { x: event.clientX, y: event.clientY, id: event.pointerId };
+    swipe.current = { x: event.clientX, y: event.clientY, id: event.pointerId, t: performance.now(), dx: 0, on: false };
+  };
+  const onPointerMove = (event: PointerEvent) => {
+    const s = swipe.current;
+    if (!s || s.id !== event.pointerId) return;
+    const dx = event.clientX - s.x;
+    const dy = event.clientY - s.y;
+    if (!s.on) {
+      if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) s.on = true;
+      else if (Math.abs(dy) > 10) swipe.current = null;
+      if (!s.on) return;
+    }
+    s.dx = dx;
+    const node = page();
+    if (node) {
+      node.style.transition = 'none';
+      node.style.transform = `translateX(${dx * 0.85}px)`;
+      node.style.opacity = String(1 - Math.min(0.5, Math.abs(dx) / 600));
+    }
+  };
+  const settle = () => {
+    const node = page();
+    if (!node) return;
+    node.style.transition = 'transform 0.36s var(--ease-smooth), opacity 0.3s var(--ease)';
+    node.style.transform = '';
+    node.style.opacity = '';
   };
   const onPointerUp = (event: PointerEvent) => {
-    const from = swipe.current;
+    const s = swipe.current;
     swipe.current = null;
-    if (!from || from.id !== event.pointerId) return;
-    const dx = event.clientX - from.x;
-    const dy = event.clientY - from.y;
-    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.6) go(addDays(selected, dx < 0 ? 1 : -1));
+    if (!s || s.id !== event.pointerId || !s.on) return;
+    const width = dayRef.current?.clientWidth ?? 360;
+    const speed = Math.abs(s.dx) / Math.max(1, performance.now() - s.t);
+    if (Math.abs(s.dx) > width / 3 || (Math.abs(s.dx) > 40 && speed > 0.5)) go(addDays(selected, s.dx < 0 ? 1 : -1));
+    else settle();
   };
 
   const menu = (anchor: HTMLElement) =>
@@ -149,7 +183,7 @@ export function AdminSchedule() {
       { label: 'Составить расписание', icon: 'calendarPlus', run: () => setPlans(true) },
       { label: 'Группы и корты', icon: 'people', run: () => navigate('settings/groups') },
       ...(cancellable.length
-        ? [{ label: `Отменить день · ${capitalized(dayText(selected))}`, icon: 'calendarMinus' as const, danger: true, separated: true, run: () => setCancelsDay(true) }]
+        ? [{ label: `${started ? 'Отменить оставшиеся' : 'Отменить день'} · ${capitalized(dayText(selected))}`, icon: 'calendarMinus' as const, danger: true, separated: true, run: () => setCancelsDay(true) }]
         : []),
     ]);
 
@@ -167,34 +201,14 @@ export function AdminSchedule() {
             type="button"
             class="capsule weekbar__range"
             aria-label={`Неделя ${weekRange(start)}, выбрать дату`}
-            onClick={() => {
-              const input = dateInput.current;
-              if (!input) return;
-              try {
-                input.showPicker();
-              } catch {
-                input.focus();
-                input.click();
-              }
-            }}
+            aria-haspopup="dialog"
+            onClick={(e) => openCalendar(e.currentTarget, selected, go, true)}
           >
             <span key={start} class="fade-in">
               {weekRange(start)}
             </span>
             <Icon name="chevronDown" />
           </button>
-          <input
-            ref={dateInput}
-            class="weekbar__date"
-            type="date"
-            tabIndex={-1}
-            aria-hidden="true"
-            value={isoDay(selected)}
-            onChange={(e) => {
-              const value = (e.currentTarget as HTMLInputElement).value;
-              if (value) go(parse(value).getTime());
-            }}
-          />
           <span class="weekbar__space" />
           {selected !== today() && (
             <button type="button" class="capsule weekbar__today" onClick={() => go(today())}>
@@ -213,7 +227,17 @@ export function AdminSchedule() {
 
         <WeekStrip start={start} selected={selected} week={week} />
 
-        <div class="admin-day" onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => (swipe.current = null)}>
+        <div
+          ref={dayRef}
+          class="admin-day"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={() => {
+            swipe.current = null;
+            settle();
+          }}
+        >
           <div key={selected} class={`admin-day__page${direction.value ? ` is-${direction.value}` : ''}`}>
             <DayList week={week} sessions={daySessions} onPlan={() => setPlans(true)} />
           </div>
@@ -230,7 +254,7 @@ function WeekStrip({ start, selected, week }: { start: number; selected: number;
   const now = today();
   return (
     <div class="week" role="tablist" aria-label="Дни недели">
-      <div key={start} class={`week__days${direction.value ? ` is-${direction.value}` : ''}`}>
+      <div key={start} class={`week__days${weekDirection.value ? ` is-${weekDirection.value}` : ''}`}>
         <span class="week__plaque" style={{ '--i': index } as Record<string, number>} aria-hidden="true" />
         {Array.from({ length: 7 }, (_, i) => {
           const date = addDays(start, i);
@@ -306,21 +330,21 @@ function DayList({ week, sessions, onPlan }: { week?: AdminSession[]; sessions: 
   }
   return (
     <div class="admin-cards">
-      {sessions.map((s) => (
-        <SessionCard key={s.id} session={s} onOpen={() => openSession(s, null, (changed) => replaceSession(changed))} />
+      {sessions.map((s, i) => (
+        <SessionCard key={s.id} index={i} session={s} onOpen={() => openSession(s, null, (changed) => replaceSession(changed))} />
       ))}
     </div>
   );
 }
 
 /** A training of the day: when it starts and ends, the group's colour, who coaches and where, how full it is. */
-export function SessionCard({ session, onOpen }: { session: AdminSession; onOpen: () => void }) {
+export function SessionCard({ session, onOpen, index = 0 }: { session: AdminSession; onOpen: () => void; index?: number }) {
   const at = ms(session.starts_at);
   const end = at + session.duration_minutes * 60000;
   const full = session.load >= session.group.capacity;
   const off = session.club_cancelled;
   return (
-    <button type="button" class={`admin-session${off ? ' is-off' : ''}`} onClick={onOpen}>
+    <button type="button" class={`admin-session${off ? ' is-off' : ''}`} style={{ '--i': index } as Record<string, number>} onClick={onOpen}>
       <span class="admin-session__clock">
         <b>{time(at)}</b>
         <span>{time(end)}</span>
@@ -351,6 +375,17 @@ export function SessionCard({ session, onOpen }: { session: AdminSession; onOpen
           </span>
         </span>
       </span>
+      {!off && (
+        <span class="admin-session__seats" aria-hidden="true">
+          <span class="seats">
+            {Array.from({ length: Math.min(session.group.capacity, 16) }, (_, i) => (
+              <i key={i} class={i < session.load ? 'is-on' : undefined} style={{ '--s': i } as Record<string, number>} />
+            ))}
+          </span>
+          <span class={`seats__count${full ? ' is-full' : ''}`}>{full ? 'Мест нет' : `${session.load} из ${session.group.capacity}`}</span>
+        </span>
+      )}
+      <Icon name="chevronRight" class="admin-session__go" />
     </button>
   );
 }
@@ -454,17 +489,10 @@ function CancelDaySheet({ day, sessions, onClose }: { day: number; sessions: Adm
       <p class="admin-foot">Игроки выберут замену или отработку.</p>
       {courts.length > 1 && (
         <div class="fields admin-gap">
-          <label class="field field--labeled">
+            <div class="field field--labeled">
             <span>Корт</span>
-            <select value={court ?? ''} onChange={(e) => setCourt((e.currentTarget as HTMLSelectElement).value || null)}>
-              <option value="">Все корты</option>
-              {courts.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
+            <Select label="Корт" value={court} options={[{ value: null, label: 'Все корты' }, ...courts.map((c) => ({ value: c.id as string | null, label: c.name }))]} onChange={setCourt} />
+          </div>
         </div>
       )}
       <h3 class="admin-section admin-section--sheet">Будут отменены</h3>

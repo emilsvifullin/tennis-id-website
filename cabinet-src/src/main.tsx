@@ -2,11 +2,14 @@ import { render } from 'preact';
 import { App, preloadFirstScreen } from './App';
 import { observeSession } from './lib/auth';
 import { findReachableOrigin, hasStoredSession } from './lib/backend';
+import { followViewport } from './lib/viewport';
+import { followPointer } from './ui/motion';
 import './styles/base.css';
 import './styles/ui.css';
 import './styles/layout.css';
 import './styles/auth.css';
 import './styles/cabinet.css';
+import './styles/motion.css';
 
 // A deploy replaced the files an open page still asks for: the fresh page has them.
 window.addEventListener('vite:preloadError', (event) => {
@@ -14,6 +17,8 @@ window.addEventListener('vite:preloadError', (event) => {
   location.reload();
 });
 
+followViewport();
+followPointer();
 preloadFirstScreen(hasStoredSession());
 void findReachableOrigin().finally(() => void observeSession());
 

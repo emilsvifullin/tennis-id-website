@@ -45,6 +45,9 @@ export function ChatView({ thread, counterpart, back, avatar, empty }: Props) {
   const [editing, setEditing] = useState<ChatMessage | null>(null);
   const [viewer, setViewer] = useState<{ photos: { id: string; path?: string; url?: string; aspect: number }[]; index: number } | null>(null);
   const readAt = thread.counterpartReadAt.value;
+  // What was already there when the conversation opened comes in quietly; only what arrives after flies in.
+  const seen = useRef<{ ids: Set<string>; at: number } | null>(null);
+  if (seen.current === null && thread.phase.value !== 'loading') seen.current = { ids: new Set(messages.map((m) => m.id)), at: Date.now() - 2000 };
 
   // The newest at the bottom, where the conversation opens; a new message keeps it there unless one reads above.
   const scrollToBottom = useCallback((smooth = false) => {
@@ -72,6 +75,17 @@ export function ChatView({ thread, counterpart, back, avatar, empty }: Props) {
     }
     prevFirst.current = { id: firstId, height: list.scrollHeight };
   }, [lastId, firstId, messages.length]);
+
+  // The keyboard opened or the composer grew: the end of the conversation stays in view, as in a messenger.
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      if (atBottom.current) list.scrollTop = list.scrollHeight;
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, []);
 
   // Read while the conversation is on the screen and its end is in view.
   useSignalEffect(() => {
@@ -137,32 +151,39 @@ export function ChatView({ thread, counterpart, back, avatar, empty }: Props) {
     const label = allMine ? ['all', 'me', 'cancel'][choice] : ['me', 'cancel'][choice];
     if (label === 'cancel') return;
     setSelecting(null);
+    const gone = await vanish(list.map((m) => m.id));
     const problem = await thread.remove(
       list.map((m) => m.id),
       label === 'all',
     );
-    if (problem) void infoBox('Не удалось удалить', problem);
+    if (problem) {
+      gone.forEach((a) => a.cancel());
+      void infoBox('Не удалось удалить', problem);
+    }
   };
 
   const selected = selecting ? messages.filter((m) => selecting.has(m.id)) : [];
+  // The ordinary title comes back with its own small motion only after selecting, not when the chat opens.
+  const wasSelecting = useRef(false);
+  useEffect(() => {
+    if (selecting) wasSelecting.current = true;
+  }, [selecting]);
 
   return (
     <div class="chat">
       <div class="chat__wall" style={{ backgroundImage: `url(${wallUrl('chats')})` }} aria-hidden="true" />
       {selecting ? (
-        <div class="chat__head chat__head--select">
+        <div key="select" class="chat__head chat__head--select">
           <button type="button" class="btn btn--plain" onClick={() => setSelecting(null)}>
             Отмена
           </button>
           <span class="chat__select-count" aria-live="polite">
-            {selecting.size ? `Выбрано ${selecting.size}` : 'Выберите сообщения'}
+            <span key={selecting.size}>{selecting.size ? `Выбрано: ${selecting.size}` : 'Выберите сообщения'}</span>
           </span>
-          <button type="button" class="btn btn--plain btn--danger" disabled={!selecting.size} onClick={() => void remove(selected)}>
-            Удалить
-          </button>
+          <span />
         </div>
       ) : (
-        <div class="chat__head">
+        <div key="head" class={`chat__head${wasSelecting.current ? ' is-back' : ''}`}>
           {back !== undefined ? (
             <a class="icon-btn chat__back" href={href(back)} aria-label="Назад">
               <Icon name="chevronLeft" />
@@ -211,6 +232,7 @@ export function ChatView({ thread, counterpart, back, avatar, empty }: Props) {
                     read={m.mine && m.at <= readAt}
                     tail={group.items[i + 1]?.mine !== m.mine}
                     joinsPrev={group.items[i - 1]?.mine === m.mine}
+                    fresh={!!seen.current && !seen.current.ids.has(m.id) && m.at > seen.current.at}
                     selecting={selecting}
                     onToggle={() => {
                       const next = new Set(selecting);
@@ -219,6 +241,7 @@ export function ChatView({ thread, counterpart, back, avatar, empty }: Props) {
                       setSelecting(next);
                     }}
                     onActions={(anchor) => actions(m, anchor)}
+                    onReply={() => !m.delivery && setReplyTo({ id: m.id, from_player: m.from_player, text: preview(m) })}
                     onPhoto={(index) => {
                       const photos = m.localPhotos?.length
                         ? m.localPhotos.map((p) => ({ id: p.id, url: p.url, aspect: p.aspect }))
@@ -238,23 +261,31 @@ export function ChatView({ thread, counterpart, back, avatar, empty }: Props) {
           <span class="badge badge--clay">{newBelow}</span>
         </button>
       )}
-      {!selecting && (
-        <Composer
-          key={editing?.id ?? 'new'}
-          thread={thread}
-          counterpart={counterpart}
-          replyTo={replyTo}
-          editing={editing}
-          onCancelReply={() => setReplyTo(null)}
-          onCancelEdit={() => setEditing(null)}
-          onSent={() => {
-            setReplyTo(null);
-            setEditing(null);
-            atBottom.current = true;
-            requestAnimationFrame(() => scrollToBottom(true));
-          }}
-        />
-      )}
+      <div class={`chat__foot${selecting ? ' is-selecting' : ''}`}>
+        <div class="chat__compose" inert={selecting ? true : undefined}>
+          <Composer
+              key={editing?.id ?? 'new'}
+              thread={thread}
+              counterpart={counterpart}
+              replyTo={replyTo}
+              editing={editing}
+              onCancelReply={() => setReplyTo(null)}
+              onCancelEdit={() => setEditing(null)}
+              onSent={() => {
+                setReplyTo(null);
+                setEditing(null);
+                atBottom.current = true;
+                requestAnimationFrame(() => scrollToBottom(true));
+              }}
+            />
+        </div>
+        <div class="chat__selectbar" inert={selecting ? undefined : true} aria-hidden={!selecting}>
+          <button type="button" class="chat__selectbar-btn is-danger" disabled={!selecting?.size} onClick={() => void remove(selected)}>
+            <Icon name="trash" />
+            <span>Удалить{selecting?.size ? ` (${selecting.size})` : ''}</span>
+          </button>
+        </div>
+      </div>
       {viewer && <PhotoViewer photos={viewer.photos} start={viewer.index} onClose={() => setViewer(null)} />}
     </div>
   );
@@ -285,9 +316,11 @@ function Bubble({
   read,
   tail,
   joinsPrev,
+  fresh,
   selecting,
   onToggle,
   onActions,
+  onReply,
   onPhoto,
 }: {
   message: ChatMessage;
@@ -295,12 +328,16 @@ function Bubble({
   read: boolean;
   tail: boolean;
   joinsPrev: boolean;
+  fresh?: boolean;
   selecting: Set<string> | null;
   onToggle: () => void;
   onActions: (anchor: HTMLElement | { x: number; y: number }) => void;
+  onReply: () => void;
   onPhoto: (index: number) => void;
 }) {
   const press = useRef<number>(0);
+  const root = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; y: number; id: number; active: boolean; dx: number; armed: boolean } | null>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
   const isSelected = !!selecting?.has(m.id);
   const photos = m.localPhotos?.length ? m.localPhotos.map((p) => ({ id: p.id, url: p.url, aspect: p.aspect })) : m.photos.map((p) => ({ id: p.id, path: p.path, aspect: p.aspect_ratio }));
@@ -308,23 +345,66 @@ function Bubble({
   // The quoted message is this side's own when it came from the same side as one this side wrote.
   const replyMine = m.reply_to ? (m.reply_to.from_player === m.from_player) === m.mine : false;
 
-  const startPress = (e: PointerEvent) => {
-    if (e.pointerType !== 'touch' || selecting) return;
-    const point = { x: e.clientX, y: e.clientY };
-    press.current = window.setTimeout(() => {
-      press.current = 0;
-      navigator.vibrate?.(8);
-      onActions(point);
-    }, 480);
-  };
   const endPress = () => {
     window.clearTimeout(press.current);
     press.current = 0;
   };
+  const startPress = (e: PointerEvent) => {
+    if (e.pointerType !== 'touch' || selecting) return;
+    drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId, active: false, dx: 0, armed: false };
+    const point = { x: e.clientX, y: e.clientY };
+    press.current = window.setTimeout(() => {
+      press.current = 0;
+      drag.current = null;
+      navigator.vibrate?.(8);
+      onActions(point);
+    }, 480);
+  };
+  const SWIPE = 64;
+  const movePress = (e: PointerEvent) => {
+    const d = drag.current;
+    const node = root.current;
+    if (!d || d.id !== e.pointerId || !node) return;
+    const dx = e.clientX - d.x;
+    const dy = e.clientY - d.y;
+    if (!d.active) {
+      if (Math.abs(dx) > 6 || Math.abs(dy) > 6) endPress();
+      if (dx < -10 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        d.active = true;
+        node.style.transition = 'none';
+      } else if (Math.abs(dy) > 10) drag.current = null;
+      return;
+    }
+    // Past the point of answering the pull gets heavier, as a rubber band.
+    const pull = Math.min(0, dx);
+    d.dx = pull < -SWIPE ? -SWIPE + (pull + SWIPE) * 0.3 : pull;
+    node.style.transform = `translateX(${d.dx}px)`;
+    node.style.setProperty('--pull', String(Math.min(1, -d.dx / SWIPE)));
+    const armed = d.dx <= -SWIPE;
+    if (armed !== d.armed) {
+      d.armed = armed;
+      node.classList.toggle('is-armed', armed);
+      if (armed) navigator.vibrate?.(6);
+    }
+  };
+  const releasePress = () => {
+    endPress();
+    const d = drag.current;
+    drag.current = null;
+    const node = root.current;
+    if (!d?.active || !node) return;
+    node.style.transition = '';
+    node.style.transform = '';
+    node.style.setProperty('--pull', '0');
+    node.classList.remove('is-armed');
+    if (d.armed) onReply();
+  };
 
   return (
     <div
-      class={`msg${m.mine ? ' msg--mine' : ''}${tail ? ' msg--tail' : ''}${joinsPrev ? ' msg--joined' : ''}${isSelected ? ' is-selected' : ''}${selecting ? ' is-selecting' : ''}`}
+      ref={root}
+      data-msg={m.id}
+      class={`msg${m.mine ? ' msg--mine' : ''}${tail ? ' msg--tail' : ''}${joinsPrev ? ' msg--joined' : ''}${isSelected ? ' is-selected' : ''}${selecting ? ' is-selecting' : ''}${fresh ? ' is-new' : ''}`}
       onClick={selecting ? onToggle : undefined}
       onContextMenu={(e) => {
         if (selecting) return;
@@ -332,12 +412,15 @@ function Bubble({
         onActions({ x: e.clientX, y: e.clientY });
       }}
       onPointerDown={startPress}
-      onPointerUp={endPress}
-      onPointerMove={(e) => {
-        if (press.current && (Math.abs(e.movementX) > 4 || Math.abs(e.movementY) > 4)) endPress();
-      }}
-      onPointerCancel={endPress}
+      onPointerUp={releasePress}
+      onPointerMove={movePress}
+      onPointerCancel={releasePress}
     >
+      {!selecting && (
+        <span class="msg__swipe" aria-hidden="true">
+          <Icon name="reply" />
+        </span>
+      )}
       {selecting && (
         <span class={`check msg__check${isSelected ? ' is-on' : ''}`} role="checkbox" aria-checked={isSelected} aria-label="Выбрать сообщение">
           <Icon name="check" />
@@ -521,6 +604,7 @@ function Composer({
   const area = useRef<HTMLTextAreaElement>(null);
   const photoInput = useRef<HTMLInputElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const anyInput = useRef<HTMLInputElement>(null);
   const attachRef = useRef<HTMLButtonElement>(null);
   const topic = thread.draftTopic.value;
 
@@ -585,6 +669,7 @@ function Composer({
     }
     if (!text.trim() && !photos.length && !files.length) return;
     thread.send({ text, topic, replyTo, photos, files });
+    sendSound();
     thread.draftTopic.value = null;
     setText('');
     setPhotos([]);
@@ -616,7 +701,7 @@ function Composer({
       }}
     >
       {(editing || replyTo || topic) && (
-        <div class="composer__context fade">
+        <div class="composer__context">
           <Icon name={editing ? 'pencil' : replyTo ? 'reply' : topic?.kind === 'payment' ? 'card' : 'calendar'} />
           <span class="composer__context-text">
             <b>{editing ? 'Редактирование' : replyTo ? `В ответ ${replyTo.from_player === !thread.isClub ? 'себе' : counterpart}` : topic?.kind === 'payment' ? 'Оплата абонемента' : 'Тренировка'}</b>
@@ -669,17 +754,22 @@ function Composer({
             type="button"
             class="icon-btn composer__attach"
             aria-label="Добавить вложение"
-            onClick={() =>
-              attachRef.current &&
-              openMenu(
-                attachRef.current,
-                [
-                  { label: 'Фото', icon: 'photo', run: () => photoInput.current?.click() },
-                  { label: 'Файл', icon: 'file', run: () => fileInput.current?.click() },
-                ],
-                'start',
-              )
-            }
+            onClick={() => {
+              // A phone's own chooser already offers the library, the camera and files: one tap, not two.
+              if (matchMedia('(pointer: coarse)').matches) {
+                anyInput.current?.click();
+                return;
+              }
+              if (attachRef.current)
+                openMenu(
+                  attachRef.current,
+                  [
+                    { label: 'Фото', icon: 'photo', run: () => photoInput.current?.click() },
+                    { label: 'Файл', icon: 'file', run: () => fileInput.current?.click() },
+                  ],
+                  'start',
+                );
+            }}
           >
             <Icon name="plus" />
           </button>
@@ -730,6 +820,17 @@ function Composer({
         }}
       />
       <input
+        ref={anyInput}
+        type="file"
+        multiple
+        hidden
+        onChange={(e) => {
+          const input = e.currentTarget as HTMLInputElement;
+          if (input.files) void addFiles(input.files);
+          input.value = '';
+        }}
+      />
+      <input
         ref={fileInput}
         type="file"
         multiple
@@ -742,4 +843,48 @@ function Composer({
       />
     </form>
   );
+}
+
+/**
+ * Deleted messages go as in Telegram: the bubble shrinks and fades in place while the gap under it closes, so the
+ * list slides up into the space instead of jumping. Resolves when they are out of sight; the animations are
+ * returned, to be undone if the server refuses.
+ */
+async function vanish(ids: string[]): Promise<Animation[]> {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return [];
+  const nodes = ids.map((id) => document.querySelector<HTMLElement>(`[data-msg="${CSS.escape(id)}"]`)).filter((n): n is HTMLElement => !!n);
+  const animations = nodes.map((node, i) =>
+    node.animate(
+      [
+        { height: `${node.offsetHeight}px`, opacity: 1, transform: 'none', filter: 'none', overflow: 'hidden' },
+        { opacity: 0, transform: 'scale(0.86)', filter: 'blur(4px)', offset: 0.55, overflow: 'hidden' },
+        { height: '0px', paddingTop: '0px', opacity: 0, transform: 'scale(0.86)', filter: 'blur(4px)', overflow: 'hidden' },
+      ],
+      { duration: 340, delay: Math.min(i, 8) * 24, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' },
+    ),
+  );
+  await Promise.all(animations.map((a) => a.finished.catch(() => undefined)));
+  return animations;
+}
+
+/** A soft «pop» on sending, as Telegram's: two quiet sine notes, a few hundredths of a second, no file to load. */
+let audio: AudioContext | null = null;
+function sendSound(): void {
+  try {
+    audio ??= new AudioContext();
+    const now = audio.currentTime;
+    const tone = audio.createOscillator();
+    const gain = audio.createGain();
+    tone.type = 'sine';
+    tone.frequency.setValueAtTime(620, now);
+    tone.frequency.exponentialRampToValueAtTime(1180, now + 0.07);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.05, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+    tone.connect(gain).connect(audio.destination);
+    tone.start(now);
+    tone.stop(now + 0.16);
+  } catch {
+    // No sound where the browser has no audio: sending is what matters.
+  }
 }

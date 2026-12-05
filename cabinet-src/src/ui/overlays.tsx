@@ -15,17 +15,11 @@ import { Icon, type IconName } from './icons';
 let locks = 0;
 function lockScroll(): () => void {
   locks += 1;
-  if (locks === 1) {
-    const gap = window.innerWidth - document.documentElement.clientWidth;
-    document.documentElement.style.overflow = 'hidden';
-    if (gap > 0) document.documentElement.style.paddingRight = `${gap}px`;
-  }
+  // The scrollbar's room is kept by `scrollbar-gutter`, so hiding the scroll moves nothing.
+  if (locks === 1) document.documentElement.style.overflow = 'hidden';
   return () => {
     locks -= 1;
-    if (locks === 0) {
-      document.documentElement.style.overflow = '';
-      document.documentElement.style.paddingRight = '';
-    }
+    if (locks === 0) document.documentElement.style.overflow = '';
   };
 }
 
@@ -73,7 +67,7 @@ export function useBackCloses(onBack: () => void): void {
 }
 
 /** Keeps Tab inside the layer, closes it on Esc or Back and returns focus where it was when it closes. */
-function useLayer(ref: { current: HTMLElement | null }, onEscape: () => void, autoFocus = true): void {
+export function useLayer(ref: { current: HTMLElement | null }, onEscape: () => void, autoFocus = true): void {
   const escape = useRef(onEscape);
   escape.current = onEscape;
   useBackCloses(() => escape.current());
@@ -283,37 +277,66 @@ export interface MenuItem {
   danger?: boolean;
   /** A line before the item. */
   separated?: boolean;
+  /** The item is the current choice: a select's menu marks it and opens on it. */
+  checked?: boolean;
   run: () => void;
 }
 
 interface MenuRequest {
+  id: number;
   x: number;
   y: number;
   /** The anchor's bottom edge: the menu opens below it, or above when there is no room. */
   below: number;
-  items: MenuItem[];
+  items?: MenuItem[];
+  /** In place of items: a calendar, a time picker. Given the way to close itself. */
+  content?: (close: () => void) => ComponentChildren;
   align: 'start' | 'end';
+  /** At least the anchor's width, for a select's list. */
+  minWidth?: number;
+  label?: string;
+  leaving?: boolean;
 }
 
 const menu = signal<MenuRequest | null>(null);
+let menuId = 0;
 
-/** Opens a menu next to an element (a «⋯» button) or a point (a long press). */
-export function openMenu(anchor: HTMLElement | { x: number; y: number }, items: MenuItem[], align: 'start' | 'end' = 'end'): void {
+function anchorOf(anchor: HTMLElement | { x: number; y: number }, align: 'start' | 'end') {
   if (anchor instanceof HTMLElement) {
     const rect = anchor.getBoundingClientRect();
-    menu.value = { x: align === 'end' ? rect.right : rect.left, y: rect.top, below: rect.bottom + 6, items, align };
-  } else {
-    menu.value = { x: anchor.x, y: anchor.y, below: anchor.y + 4, items, align };
+    return { x: align === 'end' ? rect.right : rect.left, y: rect.top, below: rect.bottom + 6 };
   }
+  return { x: anchor.x, y: anchor.y, below: anchor.y + 4 };
+}
+
+/** Opens a menu next to an element (a «⋯» button) or a point (a long press). */
+export function openMenu(anchor: HTMLElement | { x: number; y: number }, items: MenuItem[], align: 'start' | 'end' = 'end', minWidth?: number): void {
+  menu.value = { id: ++menuId, ...anchorOf(anchor, align), items, align, minWidth };
+}
+
+/** Opens a small card of its own under an element: a calendar, a time picker. */
+export function openPopover(anchor: HTMLElement, content: (close: () => void) => ComponentChildren, align: 'start' | 'end' = 'start', label?: string): void {
+  menu.value = { id: ++menuId, ...anchorOf(anchor, align), content, align, label };
+}
+
+/** Closes the open menu or popover with its animation. */
+export function closeMenu(): void {
+  const open = menu.value;
+  if (!open || open.leaving) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    menu.value = null;
+    return;
+  }
+  menu.value = { ...open, leaving: true };
+  window.setTimeout(() => {
+    if (menu.value?.id === open.id) menu.value = null;
+  }, 150);
 }
 
 function MenuView({ request }: { request: MenuRequest }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number; above: boolean } | null>(null);
-  const close = () => {
-    menu.value = null;
-  };
-  useLayer(ref, close, false);
+  useLayer(ref, closeMenu, false);
   useLayoutEffect(() => {
     const node = ref.current;
     if (!node) return;
@@ -324,49 +347,61 @@ function MenuView({ request }: { request: MenuRequest }) {
     let left = request.align === 'end' ? request.x - w : request.x;
     left = Math.min(Math.max(12, left), vw - w - 12);
     let top = request.below;
-    const above = top + h > vh - 12;
-    if (above) top = Math.max(12, request.y - h - 6);
+    const above = top + h > vh - 12 && request.y - h - 6 > 12;
+    if (above) top = request.y - h - 6;
+    else top = Math.max(12, Math.min(top, vh - h - 12));
     setPos({ left, top, above });
-    node.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
-  }, [request]);
+    // A select's list opens on its current choice, scrolled to the middle when the list is long.
+    const current = node.querySelector<HTMLElement>('[aria-checked="true"]');
+    if (current) node.scrollTop = current.offsetTop - node.clientHeight / 2 + current.offsetHeight / 2;
+    (current ?? node.querySelector<HTMLElement>('[data-autofocus]') ?? node.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true });
+  }, []);
   const onKey = (event: KeyboardEvent) => {
-    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    if (!request.items || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return;
     event.preventDefault();
     const items = [...(ref.current?.querySelectorAll<HTMLElement>('button') ?? [])];
     const at = items.indexOf(document.activeElement as HTMLElement);
     const next = event.key === 'ArrowDown' ? (at + 1) % items.length : (at - 1 + items.length) % items.length;
     items[next]?.focus();
   };
+  const select = request.items?.some((item) => item.checked !== undefined);
   return (
-    <div class="overlay overlay--menu" style={{ background: 'transparent', animation: 'none' }} data-layer onPointerDown={(e) => e.target === e.currentTarget && close()}>
+    <div class="overlay overlay--menu" style={{ background: 'transparent', animation: 'none' }} data-layer onPointerDown={(e) => e.target === e.currentTarget && closeMenu()}>
       <div
         ref={ref}
-        class="menu-pop"
-        role="menu"
+        class={`menu-pop${request.content ? ' menu-pop--card' : ''}${request.leaving ? ' is-leaving' : ''}`}
+        role={request.content ? 'dialog' : select ? 'listbox' : 'menu'}
+        aria-label={request.label}
         style={{
           left: `${pos?.left ?? -9999}px`,
           top: `${pos?.top ?? -9999}px`,
+          minWidth: request.minWidth ? `${Math.max(request.minWidth, 200)}px` : undefined,
           transformOrigin: `${pos?.above ? 'bottom' : 'top'} ${request.align === 'end' ? 'right' : 'left'}`,
         }}
         onKeyDown={onKey}
       >
-        {request.items.map((item) => (
-          <Fragment key={item.label}>
-            {item.separated && <hr />}
-            <button
-              type="button"
-              role="menuitem"
-              class={item.danger ? 'is-danger' : undefined}
-              onClick={() => {
-                close();
-                item.run();
-              }}
-            >
-              <span>{item.label}</span>
-              {item.icon && <Icon name={item.icon} />}
-            </button>
-          </Fragment>
-        ))}
+        {request.content
+          ? request.content(closeMenu)
+          : request.items?.map((item, i) => (
+              <Fragment key={item.label}>
+                {item.separated && <hr />}
+                <button
+                  type="button"
+                  role={select ? 'option' : 'menuitem'}
+                  aria-checked={select ? !!item.checked : undefined}
+                  aria-selected={select ? !!item.checked : undefined}
+                  class={`${item.danger ? 'is-danger' : ''}${item.checked ? ' is-checked' : ''}`.trim() || undefined}
+                  style={{ '--i': i } as Record<string, number>}
+                  onClick={() => {
+                    closeMenu();
+                    item.run();
+                  }}
+                >
+                  <span>{item.label}</span>
+                  {item.checked ? <Icon name="check" class="menu-pop__check" /> : item.icon && <Icon name={item.icon} />}
+                </button>
+              </Fragment>
+            ))}
       </div>
     </div>
   );
@@ -406,16 +441,20 @@ export function OverlayHost() {
     const close = () => {
       menu.value = null;
     };
-    window.addEventListener('resize', close);
+    // A phone's keyboard resizing the page is no reason to drop a picker.
+    const onResize = () => {
+      if (!(document.activeElement instanceof HTMLInputElement)) close();
+    };
+    window.addEventListener('resize', onResize);
     window.addEventListener('hashchange', close);
     return () => {
-      window.removeEventListener('resize', close);
+      window.removeEventListener('resize', onResize);
       window.removeEventListener('hashchange', close);
     };
   }, []);
   return (
     <>
-      {openMenuRequest && <MenuView key={`${openMenuRequest.x}:${openMenuRequest.y}`} request={openMenuRequest} />}
+      {openMenuRequest && <MenuView key={openMenuRequest.id} request={openMenuRequest} />}
       {top && <AlertView key={top.title} request={top} />}
       <div class="toasts" role="status" aria-live="polite">
         {toasts.value.map((t) => (

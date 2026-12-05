@@ -80,7 +80,7 @@ export function ProfileHeader() {
           {busy ? <Spinner /> : <Icon name="camera" />}
         </span>
       </button>
-      <h2 class="me__name">{name}</h2>
+      <h2 class="me__name" data-bar-title>{name}</h2>
       {/* Without a name the address is the title already: it is not said twice. */}
       {(() => {
         const shown = name === me.email ? null : me.email;
@@ -158,17 +158,17 @@ export function ProfileFields() {
           Профиль
         </h2>
         {editing ? (
-          <button type="button" class="link" onClick={() => setEditing(false)}>
+          <button key="cancel" type="button" class="link swap-word" onClick={() => setEditing(false)}>
             Отмена
           </button>
         ) : (
-          <button type="button" class="link" onClick={start}>
+          <button key="edit" type="button" class="link swap-word" onClick={start}>
             Изменить
           </button>
         )}
       </div>
       {editing ? (
-        <form onSubmit={save} noValidate>
+        <form key="edit" class="swap-in" onSubmit={save} noValidate>
           <div class="fields">
             <LabeledInput id="me-first" label="Имя" value={first} onInput={setFirst} autoComplete="given-name" inputRef={firstRef} />
             <LabeledInput id="me-last" label="Фамилия" value={last} onInput={setLast} autoComplete="family-name" />
@@ -187,12 +187,12 @@ export function ProfileFields() {
               {error}
             </p>
           )}
-          <Button type="submit" block busy={busy} class="section__action">
+          <Button type="submit" block busy={busy} class="section__action swap-rise">
             Сохранить
           </Button>
         </form>
       ) : (
-        <div class="group">
+        <div key="view" class="group swap-in">
           <Row title="Имя" value={me.first_name || '—'} />
           <Row title="Фамилия" value={me.last_name || '—'} />
           <Row title="Телефон для связи" value={me.phone ? formatPhone(me.phone) : 'Не указан'} />

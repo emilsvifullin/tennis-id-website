@@ -1,10 +1,11 @@
 /* ---------- Shell: tab bar on a phone, sidebar on a wide screen ---------- */
 .shell { min-height: 100vh; min-height: 100dvh; }
-.shell__main { position: relative; min-height: 100vh; min-height: 100dvh; padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 32px); }
+.shell__main { position: relative; min-height: 100vh; min-height: 100dvh; padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 20px); }
 
 .tabbar {
   position: fixed; z-index: 50;
-  left: 50%; bottom: calc(var(--safe-bottom) + 10px);
+  /* As low as the system's own tab bar: just over the home indicator, not a whole inset above it. */
+  left: 50%; bottom: max(10px, calc(var(--safe-bottom) - 12px));
   transform: translateX(-50%);
   display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
   width: min(420px, calc(100% - 24px)); height: var(--tabbar-h);
@@ -23,8 +24,18 @@
   transition: color var(--quick), background-color var(--quick);
 }
 .tabbar a svg { width: 24px; height: 24px; }
-.tabbar a[aria-current="page"] { color: var(--clay-text); background: rgba(255, 255, 255, 0.08); }
-.tabbar a:active { transform: scale(0.96); }
+.tabbar a { z-index: 1; transition: color 0.3s var(--ease), transform 0.2s var(--ease); }
+.tabbar a[aria-current="page"] { color: var(--clay-text); }
+.tabbar a:active { transform: scale(0.94); }
+/* The chosen tab's light glides from tab to tab instead of jumping. */
+.tabbar__indicator {
+  position: absolute; top: 5px; bottom: 5px; left: 5px;
+  width: calc((100% - 10px) / var(--n));
+  border-radius: 999px; background: rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transform: translateX(calc(var(--i) * 100%));
+  transition: transform 0.5s var(--ease-smooth);
+}
 .tabbar .badge { position: absolute; top: 4px; left: calc(50% + 6px); }
 
 .sidebar { display: none; }
@@ -40,45 +51,97 @@
     border-right: 1px solid var(--line);
     background: rgba(13, 13, 12, 0.96);
   }
-  .sidebar__brand { display: flex; align-items: baseline; gap: 0; margin: 0 12px 28px; font: 700 20px/1 var(--sans); letter-spacing: 0.02em; text-decoration: none; }
+  .sidebar__brand { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -6px 0 24px; padding: 8px 12px; border-radius: 14px; color: var(--fg); font: 800 26px/1 var(--sans); letter-spacing: 0.01em; text-decoration: none; transition: background-color var(--quick); }
+  .sidebar__brand > span { display: inline-flex; align-items: baseline; transition: transform 0.4s var(--ease-smooth); }
+  .sidebar__brand i { display: inline-block; transition: transform 0.5s var(--ease-smooth); }
+  .sidebar__brand small { display: inline-flex; align-items: center; gap: 3px; color: var(--fg-3); font: 500 12px/1 var(--sans); letter-spacing: 0; opacity: 0; transform: translateX(-6px); transition: opacity 0.25s var(--ease), transform 0.4s var(--ease-smooth); }
+  .sidebar__brand small svg { width: 12px; height: 12px; stroke-width: 2.2; }
+  .sidebar__brand:hover { background: rgba(245, 244, 240, 0.04); }
+  .sidebar__brand:hover small, .sidebar__brand:focus-visible small { opacity: 1; transform: none; }
+  .sidebar__brand:hover i { transform: translateY(-3px) scale(1.3); }
+  .sidebar__brand:active > span { transform: scale(0.97); }
   .sidebar__brand i { color: var(--clay); font-style: normal; }
   .sidebar__role { margin: -18px 12px 24px; }
-  .sidebar nav { display: grid; gap: 2px; }
+  .sidebar nav { position: relative; display: grid; gap: 2px; }
+  /* The chosen section's plate slides along the list, as a selection does in a native sidebar. */
+  .sidebar__indicator {
+    position: absolute; left: 0; right: 0; top: 0; height: 44px;
+    border-radius: 12px; background: rgba(244, 117, 50, 0.13);
+    box-shadow: inset 0 0 0 1px rgba(244, 117, 50, 0.08);
+    transform: translateY(calc(var(--i) * 46px));
+    transition: transform 0.5s var(--ease-smooth);
+    pointer-events: none;
+  }
+  .sidebar nav a { z-index: 1; }
   .sidebar nav a {
     position: relative; display: flex; align-items: center; gap: 12px;
     min-height: 44px; padding: 0 12px; border-radius: 12px;
     color: var(--fg-2); text-decoration: none; font-size: 16px; font-weight: 500;
-    transition: background-color var(--quick), color var(--quick);
+    transition: background-color var(--quick), color 0.3s var(--ease);
   }
-  .sidebar nav a svg { width: 22px; height: 22px; }
-  .sidebar nav a:hover { background: rgba(245, 244, 240, 0.05); color: var(--fg); }
-  .sidebar nav a[aria-current="page"] { background: rgba(244, 117, 50, 0.12); color: var(--fg); }
+  .sidebar nav a svg { width: 22px; height: 22px; transition: color 0.3s var(--ease), transform 0.35s var(--ease-smooth); }
+  .sidebar nav a:hover:not([aria-current]) { background: rgba(245, 244, 240, 0.045); color: var(--fg); }
+  .sidebar nav a:hover svg { transform: translateX(1px) scale(1.06); }
+  .sidebar nav a:active svg { transform: scale(0.9); }
+  .sidebar nav a[aria-current="page"] { color: var(--fg); }
   .sidebar nav a[aria-current="page"] svg { color: var(--clay-text); }
   .sidebar nav .badge { margin-left: auto; }
-  .sidebar__foot { margin-top: auto; display: grid; gap: 10px; padding: 14px 12px 0; border-top: 1px solid var(--line); }
-  .sidebar__me { display: flex; align-items: center; gap: 10px; min-width: 0; }
-  .sidebar__me span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; color: var(--fg-2); }
+  .sidebar__foot { margin-top: auto; display: grid; padding: 12px 0 0; border-top: 1px solid var(--line); }
+  .sidebar__me {
+    display: flex; align-items: center; gap: 10px; min-width: 0; width: 100%; padding: 8px 10px 8px 8px; border: 0; border-radius: 16px;
+    background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer;
+    transition: background-color var(--quick), transform 0.16s var(--ease);
+  }
+  .sidebar__me:hover, .sidebar__me[aria-expanded="true"] { background: rgba(245, 244, 240, 0.06); }
+  .sidebar__me:active { transform: scale(0.98); }
+  .sidebar__who { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .sidebar__who b, .sidebar__who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sidebar__who b { font-size: 15px; line-height: 19px; font-weight: 600; }
+  .sidebar__who small { color: var(--fg-3); font-size: 13px; line-height: 16px; }
+  .sidebar__me-icon { width: 16px; height: 16px; flex: none; color: var(--fg-3); transition: color var(--quick); }
+  .sidebar__me:hover .sidebar__me-icon { color: var(--fg); }
 }
 
 /* ---------- Page with the tab's photo at its top ---------- */
+/* One layer of photos under every page (`WallLayer`): a new photo fades in over the old, a pushed page darkens it. */
+.walls { position: absolute; inset: 0 0 auto 0; z-index: 0; height: min(78vh, 720px); pointer-events: none; overflow: hidden; }
+.view { position: relative; z-index: 1; }
+.shell--chat .view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .wall {
   position: absolute; inset: 0 0 auto 0; z-index: 0;
   height: min(78vh, 720px);
   background-size: cover; background-position: center top;
   pointer-events: none;
+  animation: wall-in 0.7s var(--ease) both;
 }
+.walls .wall { inset: 0; height: auto; }
+.wall.is-out { opacity: 0; transition: opacity 0.6s var(--ease); animation: none; }
 .wall::after {
   content: ""; position: absolute; inset: 0;
   background: linear-gradient(to bottom, rgba(8, 8, 8, 0.4) 0%, rgba(8, 8, 8, 0.12) 22%, rgba(8, 8, 8, 0.55) 55%, var(--black) 100%);
 }
+.walls__shade {
+  position: absolute; inset: 0; z-index: 1; opacity: 0;
+  background: linear-gradient(to bottom, rgba(8, 8, 8, 0.5) 0%, rgba(8, 8, 8, 0.62) 30%, rgba(8, 8, 8, 0.6) 60%, rgba(8, 8, 8, 0) 100%);
+  transition: opacity 0.5s var(--ease);
+}
+.walls__shade.is-on { opacity: 1; }
+@keyframes wall-in { from { opacity: 0; } to { opacity: 1; } }
 @media (min-width: 900px) {
-  .wall { height: min(64vh, 620px); }
+  .walls, .wall { height: min(64vh, 620px); }
+  .walls .wall { height: auto; }
+  .wall { background-position: center 20%; }
   .wall::after { background: linear-gradient(to bottom, rgba(8, 8, 8, 0.55) 0%, rgba(8, 8, 8, 0.35) 30%, rgba(8, 8, 8, 0.75) 62%, var(--black) 100%); }
 }
-.page { position: relative; z-index: 1; width: 100%; max-width: 720px; margin: 0 auto; padding: calc(var(--safe-top) + 18px) var(--gutter) 0; }
-.page--wide { max-width: 1240px; }
+.page { position: relative; z-index: 1; width: 100%; max-width: var(--column); margin: 0 auto; padding: calc(var(--safe-top) + 18px) var(--gutter) 0; }
 @media (min-width: 600px) { .page { padding-left: 24px; padding-right: 24px; } }
 @media (min-width: 900px) { .page { padding-top: 40px; padding-left: 40px; padding-right: 40px; } }
+/* One column for every page on a wide screen: the title, the lists and the schedule start at the same edge on each
+   tab, and switching tabs moves nothing sideways. */
+:root { --column: 720px; }
+@media (min-width: 900px) { :root { --column: 1000px; } }
+/* A big monitor: the column grows with it instead of leaving a strip in the middle of a 27-inch screen. */
+@media (min-width: 1700px) { :root { --column: 1160px; } }
 .page__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; margin-bottom: 18px; }
 .page__title { padding: 0 4px; font-size: 34px; line-height: 41px; font-weight: 600; letter-spacing: -0.01em; text-shadow: 0 2px 12px rgba(8, 8, 8, 0.35); }
 .page__actions { display: flex; gap: 8px; }

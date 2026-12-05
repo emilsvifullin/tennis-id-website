@@ -7,6 +7,7 @@ import { newTrials, openFrequencyRequests, pendingPayments, startAdmin, stopAdmi
 import { profile } from '../../state/cabinet';
 import { AppShell, type Tab } from '../../ui/shell';
 import { AdminChats } from './AdminChats';
+import { CommandHost, toggleCommand, useCommandKey } from './Command';
 import { GroupPage, GroupsPage } from './AdminGroups';
 import { AllPlayers, FrequencyRequestPage, FrequencyRequests, PendingPayments, PlayerCard, PlayersRoot, TrialRequestPage, TrialRequests, WaitingList } from './AdminPlayers';
 import { AdminSchedule } from './AdminSchedule';
@@ -28,6 +29,7 @@ export function AdminArea() {
   const wide = useWide();
   const [section = 'schedule', sub, third] = route.value.parts;
 
+  useCommandKey();
   useEffect(() => {
     startAdmin();
     void refreshPush(true);
@@ -74,11 +76,13 @@ export function AdminArea() {
       tabs={tabs}
       active={active}
       role="Администратор"
-      me={me ? { name: fullName(me, 'Администратор'), avatar: me.avatar_path } : undefined}
+      me={me ? { name: fullName(me, 'Администратор'), avatar: me.avatar_path, email: me.email } : undefined}
       chat={active === 'chats' && (wide || !!sub)}
+      onSearch={toggleCommand}
     >
       {content}
       <SessionHost />
+      <CommandHost />
     </AppShell>
   );
 }

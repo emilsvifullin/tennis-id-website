@@ -16,7 +16,7 @@ export function CabinetSkeleton({ club }: { club?: boolean }) {
         </div>
       </aside>
       <main class="shell__main">
-        <div class="wall" style={{ backgroundImage: `url(${wallUrl(club ? 'club' : 'schedule')})` }} aria-hidden="true" />
+        <div class="wall" style={{ backgroundImage: `url(${wallUrl(club ? 'club' : 'schedule', window.matchMedia('(min-width: 900px)').matches)})` }} aria-hidden="true" />
         <div class={`page${club ? ' page--wide' : ''}`}>
           <header class="page__head">
             <h1 class="page__title">Расписание</h1>
@@ -32,13 +32,19 @@ export function CabinetSkeleton({ club }: { club?: boolean }) {
 function PlayerBlocks() {
   return (
     <>
-      <Skeleton width={110} height={20} style={{ marginBottom: '12px' }} />
-      <div class="strip strip--skeleton">
-        {[0, 1, 2, 3, 4].map((i) => (
-          <Skeleton key={i} width={74} height={104} radius={22} style={{ flex: 'none' }} />
-        ))}
+      <div class="weekbar">
+        <Skeleton width={150} height={40} radius={20} />
+        <span class="weekbar__space" />
+        <Skeleton width={88} height={40} radius={20} />
       </div>
-      <div class="plate plate--pad" style={{ marginTop: '12px' }}>
+      <div class="week week--player">
+        <div class="week__days">
+          {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+            <Skeleton key={i} height={82} radius={18} />
+          ))}
+        </div>
+      </div>
+      <div class="plate plate--pad">
         <Skeleton width={90} height={16} />
         <Skeleton width={180} height={44} style={{ marginTop: '10px' }} />
         <Skeleton height={56} style={{ marginTop: '18px' }} />

@@ -1,8 +1,12 @@
+import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
-import { useEffect } from 'preact/hooks';
-import { href } from '../lib/router';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useWide } from '../lib/hooks';
+import { signOut } from '../lib/auth';
+import { href, navigate, route } from '../lib/router';
 import { Icon, type IconName } from './icons';
 import { Avatar } from './kit';
+import { confirmBox, openPopover } from './overlays';
 
 export interface Tab {
   id: string;
@@ -21,24 +25,49 @@ export function AppShell({
   me,
   role,
   chat,
+  onSearch,
 }: {
   tabs: Tab[];
   active: string;
   children: ComponentChildren;
-  me?: { name: string; avatar: string | null };
+  me?: { name: string; avatar: string | null; email?: string };
   role?: string;
   /** A conversation fills the screen down to the tab bar, its composer over it. */
   chat?: boolean;
+  /** The sidebar's search, with its shortcut beside it. */
+  onSearch?: () => void;
 }) {
+  const index = Math.max(0, tabs.findIndex((t) => t.id === active));
+  const settingsId = tabs[tabs.length - 1].id;
+  const sideTabs = me ? tabs.slice(0, -1) : tabs;
+  const onSettings = !!me && active === settingsId;
+  const view = useRef<HTMLDivElement>(null);
+  useViewTransition(view);
   return (
     <div class={`shell${chat ? ' shell--chat' : ''}`}>
       <aside class="sidebar" aria-label="Разделы">
-        <a class="sidebar__brand" href={href(tabs[0].id)}>
-          TENNIS&nbsp;ID<i>.</i>
+        {/* The wordmark leads back to the club's site, as a logo does; a small «сайт ↗» says so on hover. */}
+        <a class="sidebar__brand" href={SITE} aria-label="Tennis ID — на сайт">
+          <span>
+            TENNIS&nbsp;ID<i>.</i>
+          </span>
+          <small aria-hidden="true">
+            сайт
+            <Icon name="external" />
+          </small>
         </a>
-        {role && <div class="sidebar__role mono dim">{role}</div>}
-        <nav>
-          {tabs.map((tab) => (
+        {onSearch && (
+          <button type="button" class="sidebar__search" onClick={onSearch} aria-keyshortcuts="Meta+K Control+K">
+            <Icon name="search" />
+            <span>Поиск</span>
+            <kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'}</kbd>
+          </button>
+        )}
+        {/* With a profile button below, settings live in its menu: the list keeps only the sections. */}
+        <nav style={{ '--i': index } as Record<string, number>}>
+          {/* On the settings page no section of the list is chosen: no plate at all, not one left on an empty row. */}
+          {!onSettings && <span class="sidebar__indicator" aria-hidden="true" />}
+          {sideTabs.map((tab) => (
             <a key={tab.id} href={href(tab.id)} aria-current={tab.id === active ? 'page' : undefined}>
               <Icon name={tab.icon} />
               <span>{tab.label}</span>
@@ -48,17 +77,32 @@ export function AppShell({
         </nav>
         {me && (
           <div class="sidebar__foot">
-            <div class="sidebar__me">
-              <Avatar name={me.name} path={me.avatar} size={32} />
-              <span>{me.name}</span>
-            </div>
+            <button
+              type="button"
+              class="sidebar__me"
+              aria-haspopup="dialog"
+              aria-label={`${me.name}, меню профиля`}
+              onClick={(e) => openPopover(e.currentTarget, (close) => <MeMenu settings={settingsId} close={close} />, 'start', 'Профиль')}
+            >
+              <Avatar name={me.name} path={me.avatar} size={36} />
+              <span class="sidebar__who">
+                <b>{me.name}</b>
+                <small>{role ?? me.email ?? 'Игрок'}</small>
+              </span>
+              <Icon name="updown" class="sidebar__me-icon" />
+            </button>
           </div>
         )}
       </aside>
       <main class="shell__main" id="main">
-        {children}
+        <WallLayer />
+        <TitleBar />
+        <div ref={view} class="view">
+          {children}
+        </div>
       </main>
-      <nav class="tabbar" aria-label="Разделы">
+      <nav class="tabbar" aria-label="Разделы" style={{ '--i': index, '--n': tabs.length } as Record<string, number>}>
+        <span class="tabbar__indicator" aria-hidden="true" />
         {tabs.map((tab) => (
           <a key={tab.id} href={href(tab.id)} aria-current={tab.id === active ? 'page' : undefined}>
             <Icon name={tab.icon} />
@@ -75,6 +119,35 @@ export function AppShell({
   );
 }
 
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
+
+/**
+ * How the page under the bar changes, as a navigation stack does: a deeper page slides in from the right, going back
+ * brings the page in from the left, another tab rises into place. Only the new page moves; the bar, the sidebar and
+ * the photo behind stay still. A conversation switched beside the chat list is left to the chat itself.
+ */
+function useViewTransition(view: { current: HTMLDivElement | null }): void {
+  const path = route.value.parts;
+  const key = path.join('/');
+  const last = useRef(path);
+  useLayoutEffect(() => {
+    const before = last.current;
+    last.current = path;
+    const node = view.current;
+    if (!node || before.join('/') === key || reducedMotion()) return;
+    const sameTab = (before[0] ?? '') === (path[0] ?? '');
+    if (sameTab && path[0] === 'chats' && window.matchMedia('(min-width: 900px)').matches) return;
+    // Another tab: the page's own blocks rise in one after another (motion.css), nothing to add.
+    if (!sameTab) return;
+    // Deeper or back within a tab: the view slides from the side it comes from. Only a slide: a fade of the
+    // whole view would switch off the blur of every glass control in it until it ends (see motion.css).
+    const from = path.length >= before.length ? 36 : -36;
+    node.getAnimations().forEach((a) => a.cancel());
+    node.animate([{ transform: `translateX(${from}px)` }, { transform: 'none' }], { duration: 420, easing: EASE_OUT });
+  }, [key]);
+}
+
 const WALLS = {
   schedule: 'wall-schedule',
   membership: 'wall-membership',
@@ -85,7 +158,132 @@ const WALLS = {
   welcome: 'wall-welcome',
 } as const;
 export type Wall = keyof typeof WALLS;
-export const wallUrl = (wall: Wall) => `./img/${WALLS[wall]}.webp`;
+/** The tab's photo: the phone's whole frame, or on a wide screen its top, softened so it does not show pixels. */
+export const wallUrl = (wall: Wall, wide = false) => `./img/${WALLS[wall]}${wide && wall !== 'welcome' ? '-wide' : ''}.webp`;
+
+/** The club's site: the cabinet lives under it, at /cabinet/. */
+const SITE = '/';
+
+/**
+ * The profile's menu from the sidebar's foot, as Telegram's and ChatGPT's: who is signed in, the way to the
+ * settings, the site and the search, and signing out at the bottom, in red.
+ */
+function MeMenu({ settings, close }: { settings: string; close: () => void }) {
+  const item = (icon: IconName, label: string, run: () => void, i: number, danger = false) => (
+    <button
+      type="button"
+      role="menuitem"
+      class={`me-menu__item${danger ? ' is-danger' : ''}`}
+      style={{ '--i': i } as Record<string, number>}
+      onClick={() => {
+        close();
+        run();
+      }}
+    >
+      <Icon name={icon} />
+      <span>{label}</span>
+    </button>
+  );
+  return (
+    <div class="me-menu" role="menu">
+      {item('gear', 'Настройки', () => navigate(settings), 0)}
+      {item('external', 'Сайт Tennis ID', () => window.open(SITE, '_blank', 'noopener'), 1)}
+      <hr />
+      {item(
+        'logout',
+        'Выйти',
+        async () => {
+          if (await confirmBox('Выйти из аккаунта?', undefined, 'Выйти')) void signOut();
+        },
+        2,
+        true,
+      )}
+    </div>
+  );
+}
+
+/** Which photo the page asks for, and whether darker (a pushed page): one layer under every page, see `WallLayer`. */
+const wallNow = signal<{ wall: Wall | null; quiet: boolean }>({ wall: null, quiet: false });
+
+/** A page's photo: set while the page is shown, taken away when it goes unless the next page asked for its own. */
+export function useWall(wall: Wall | null | undefined, quiet = false): void {
+  useLayoutEffect(() => {
+    const mine = { wall: wall ?? null, quiet };
+    wallNow.value = mine;
+    return () => {
+      if (wallNow.value === mine) wallNow.value = { wall: null, quiet: false };
+    };
+  }, [wall, quiet]);
+}
+
+/**
+ * The photo at the top of the cabinet, once for all its pages: going from page to page it stays where it is; a new
+ * photo fades in over the old one and a pushed page only darkens it, so nothing blinks light and dark on the way.
+ */
+function WallLayer() {
+  const { wall, quiet } = wallNow.value;
+  const wide = useWide();
+  const [layers, setLayers] = useState<{ wall: Wall; id: number; out: boolean }[]>([]);
+  const next = useRef(0);
+  useLayoutEffect(() => {
+    setLayers((list) => {
+      const top = list.filter((l) => !l.out).pop();
+      if (top?.wall === wall) return list;
+      const kept = list.map((l) => ({ ...l, out: true }));
+      return wall ? [...kept, { wall, id: ++next.current, out: false }] : kept;
+    });
+  }, [wall]);
+  useEffect(() => {
+    if (!layers.some((l) => l.out)) return;
+    const timer = window.setTimeout(() => setLayers((list) => list.filter((l) => !l.out)), 700);
+    return () => window.clearTimeout(timer);
+  }, [layers]);
+  return (
+    <div class="walls" aria-hidden="true">
+      {layers.map((l) => (
+        <div key={l.id} class={`wall${l.out ? ' is-out' : ''}`} style={{ backgroundImage: `url(${wallUrl(l.wall, wide)})` }} />
+      ))}
+      <div class={`walls__shade${quiet ? ' is-on' : ''}`} />
+    </div>
+  );
+}
+
+/**
+ * The large title folds into a slim glass bar once the page scrolls it away, as on iOS and in Telegram: the
+ * name of where you are stays on screen. Pages with their own bar (a pushed page, a chat) keep theirs.
+ */
+function TitleBar() {
+  const [title, setTitle] = useState<string | null>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      const view = document.querySelector('#main > .view');
+      const heading = view?.querySelector<HTMLElement>('.page__title, [data-bar-title]');
+      if (!heading || view?.querySelector('.subbar, .chat')) return setTitle(null);
+      setTitle(heading.getBoundingClientRect().bottom < (bar.current?.offsetHeight ?? 48) ? heading.textContent : null);
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(check);
+    };
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('hashchange', schedule);
+    return () => {
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('hashchange', schedule);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+  // The last title stays in the bar while it fades out, so the words don't vanish before the glass does.
+  const last = useRef('');
+  if (title) last.current = title;
+  return (
+    <div ref={bar} class={`topbar${title ? ' is-on' : ''}`} aria-hidden="true">
+      <b>{last.current}</b>
+    </div>
+  );
+}
 
 /** A tab's page: its photo fading into black at the top, the large title, the content. */
 export function Page({
@@ -96,7 +294,10 @@ export function Page({
   wide,
   children,
   documentTitle,
+  class: extra,
 }: {
+  /** The page's own layout class, for a wide screen's arrangement. */
+  class?: string;
   title?: ComponentChildren;
   wall?: Wall;
   actions?: ComponentChildren;
@@ -109,10 +310,10 @@ export function Page({
     const name = documentTitle ?? (typeof title === 'string' ? title : null);
     document.title = name ? `${name} — Tennis ID` : 'Личный кабинет — Tennis ID';
   }, [documentTitle, title]);
+  useWall(wall);
   return (
     <>
-      {wall && <div class="wall" style={{ backgroundImage: `url(${wallUrl(wall)})` }} aria-hidden="true" />}
-      <div class={`page${wide ? ' page--wide' : ''}`}>
+      <div class={`page${wide ? ' page--wide' : ''}${extra ? ` ${extra}` : ''}`}>
         {back && (
           <a class="page__back" href={href(back.to)}>
             <Icon name="chevronLeft" />

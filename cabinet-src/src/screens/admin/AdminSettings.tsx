@@ -180,7 +180,6 @@ export function TransferDetailsPage() {
     <SubPage
       title="Реквизиты"
       back="settings"
-      wall={null}
       actions={
         <button type="button" class={`capsule${canSave ? ' capsule--clay' : ''}`} disabled={!canSave} onClick={() => void save()}>
           {saving ? '…' : 'Сохранить'}

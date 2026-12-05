@@ -12,7 +12,7 @@ export function ClubAvatar({ size = 36 }: { size?: number }) {
     <span class="club-avatar" style={{ width: `${size}px`, height: `${size}px` }} aria-hidden="true">
       <svg viewBox="0 0 24 24">
         <circle cx="12" cy="12" r="10" fill="currentColor" />
-        <path d="M5 4.9a10 10 0 0 1 0 14.2M19 4.9a10 10 0 0 0 0 14.2" fill="none" stroke="var(--clay)" stroke-width="1.8" />
+        <path d="M5 4.9a10 10 0 0 1 0 14.2M19 4.9a10 10 0 0 0 0 14.2" fill="none" stroke="var(--clay)" stroke-width="1.8" transform="rotate(30 12 12)" />
       </svg>
     </span>
   );

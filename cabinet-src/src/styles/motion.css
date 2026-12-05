@@ -1,0 +1,120 @@
+/* ---------- The cabinet's motion: how things come in, answer the pointer and press ----------
+   One vocabulary with the landing: soft rises with a long, calm ease-out, never a bounce past the place;
+   a light under the cursor on wide screens; buttons that sink a little under a finger. */
+
+/* A page comes in as the landing's sections do: its blocks one after another, a few hundredths apart.
+   The delay rides in --stagger, so that what fades inside a block (below) keeps the block's turn. */
+.page > *, .subpage > *, .admin-schedule > * { animation: block-in 0.56s var(--ease-smooth) var(--stagger, 0s) both; }
+.page > :nth-child(2), .subpage > :nth-child(2), .admin-schedule > :nth-child(2) { --stagger: 0.04s; }
+.page > :nth-child(3), .subpage > :nth-child(3), .admin-schedule > :nth-child(3) { --stagger: 0.08s; }
+.page > :nth-child(4), .subpage > :nth-child(4), .admin-schedule > :nth-child(4) { --stagger: 0.12s; }
+.page > :nth-child(5), .subpage > :nth-child(5), .admin-schedule > :nth-child(5) { --stagger: 0.16s; }
+.page > :nth-child(6), .subpage > :nth-child(6), .admin-schedule > :nth-child(6) { --stagger: 0.2s; }
+.page > :nth-child(n + 7), .subpage > :nth-child(n + 7), .admin-schedule > :nth-child(n + 7) { --stagger: 0.24s; }
+/* The schedule's wrapper only holds the page's blocks: they come in, not it. */
+.page > .admin-schedule { animation: none; }
+@keyframes block-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes block-slide { from { transform: translateY(16px); } to { transform: none; } }
+
+/* Frosted glass (capsules, round buttons, the search, notes) blurs what is behind it only while none of its
+   ancestors is half transparent: under a fading block the browser drops the blur and puts it back at once
+   when the fade ends, a visible jolt. A block that holds glass therefore only rises; its plain parts and the
+   glass itself fade, each on its own. */
+:is(.page, .subpage, .admin-schedule) > :has(.capsule, .icon-btn:not(.icon-btn--bare), .search, .glass-note) { animation-name: block-slide; }
+:is(.page, .subpage, .admin-schedule) > :has(.capsule, .icon-btn:not(.icon-btn--bare), .search, .glass-note) > :not(:has(.capsule, .icon-btn:not(.icon-btn--bare), .search, .glass-note)),
+:is(.page, .subpage, .admin-schedule) > * :is(.capsule, .icon-btn:not(.icon-btn--bare), .search, .glass-note) { animation: fade-in 0.5s var(--ease) var(--stagger, 0s) both; }
+/* On a card the backdrop is the card itself, so a glass button there needs no blur, and has none to lose. */
+.plate .btn--glass { backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+/* The rows of a list follow their card in, top to bottom. */
+.group > .row, .threads > .thread { animation: row-in 0.5s var(--ease-smooth) both; }
+.group > .row:nth-child(2), .threads > .thread:nth-child(2) { animation-delay: 0.03s; }
+.group > .row:nth-child(3), .threads > .thread:nth-child(3) { animation-delay: 0.06s; }
+.group > .row:nth-child(4), .threads > .thread:nth-child(4) { animation-delay: 0.09s; }
+.group > .row:nth-child(5), .threads > .thread:nth-child(5) { animation-delay: 0.12s; }
+.group > .row:nth-child(n + 6), .threads > .thread:nth-child(n + 6) { animation-delay: 0.15s; }
+@keyframes row-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* The light under the pointer: a soft round glow that sits where the cursor is (see ui/motion.ts). */
+@media (hover: hover) and (pointer: fine) {
+  :is(.group, .admin-session, .threads, .fields, .plate, .contact__action, .option, .capsule, .btn--glass, .icon-btn, .chat__selectbar-btn):hover {
+    background-image: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.075), transparent 70%);
+  }
+  :is(.icon-btn, .capsule, .btn--glass):hover {
+    background-image: radial-gradient(90px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.14), transparent 70%);
+  }
+  /* A card lifts a hair toward the cursor; the clay button glows as the landing's does. */
+  .admin-session { transition: background-color var(--quick), transform 0.4s var(--ease-smooth), box-shadow 0.4s var(--ease-smooth); }
+  .admin-session:hover { transform: translateY(-2px); box-shadow: 0 14px 40px -18px rgba(0, 0, 0, 0.9), inset 0 0 0 1px rgba(255, 255, 255, 0.07); }
+  .btn--clay { transition: background-color var(--quick), transform 0.3s var(--ease-smooth), box-shadow 0.4s var(--ease-smooth), opacity var(--quick); }
+  .btn--clay:hover:not(:disabled) { box-shadow: 0 10px 34px -10px rgba(244, 117, 50, 0.75); transform: translateY(-1px); }
+  .sidebar a { transition: color 0.3s var(--ease), background-color 0.3s var(--ease), transform 0.3s var(--ease-smooth); }
+  .sidebar a:not([aria-current="page"]):hover { transform: translateX(2px); }
+}
+
+/* Under a finger, everything that can be pressed gives a little. */
+.row:is(a, button):active, .thread:active, .contact__action:active { transform: scale(0.985); }
+.row:is(a, button), .thread { transition: background-color var(--quick), transform 0.18s var(--ease); }
+
+/* A new message flies up out of the composer, someone else's comes in from its side, as Telegram does it. */
+.msg.is-new.msg--mine .bubble { animation: sent-in 0.46s var(--ease-smooth) both; transform-origin: 100% 100%; }
+.msg.is-new:not(.msg--mine) .bubble { animation: got-in 0.46s var(--ease-smooth) both; transform-origin: 0 100%; }
+@keyframes sent-in { from { opacity: 0; transform: translate(-10px, 34px) scale(0.86); } 60% { opacity: 1; } to { opacity: 1; transform: none; } }
+@keyframes got-in { from { opacity: 0; transform: translate(-12px, 8px) scale(0.92); } to { opacity: 1; transform: none; } }
+/* The ticks: the clock turns into a check when the server has it. */
+.bubble__ticks svg { animation: tick-in 0.3s var(--ease-smooth) both; }
+@keyframes tick-in { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+
+/* Badges arrive with a small pop, counts change without a jump. */
+.badge { animation: pop-in 0.3s var(--ease-smooth) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .page > *, .subpage > *, .group > .row, .threads > .thread { animation: none; }
+}
+
+/* ---------- Surface: grain and a lit top edge, as the landing's photos and glass ---------- */
+/* A fine grain over the whole cabinet: flat dark fills stop looking like flat fills, gradients lose their steps. */
+.shell::after {
+  content: ""; position: fixed; inset: 0; z-index: 200; pointer-events: none; opacity: 0.045; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+/* Cards catch the light on their top edge, a hairline brighter than their sides. */
+.group:not(.group--sheet), .plate, .admin-session, .threads, .fields:not(.fields--plate), .session, .membership {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 0 0 1px rgba(245, 244, 240, 0.06);
+}
+
+/* ---------- The title that folds into a glass bar when the page scrolls under it, as iOS and Telegram ---------- */
+.topbar {
+  position: fixed; z-index: 45; top: 0; left: 0; right: 0;
+  display: grid; place-items: center; height: calc(var(--safe-top) + 48px); padding-top: var(--safe-top);
+  background: rgba(14, 14, 13, 0.72); backdrop-filter: blur(24px) saturate(160%); -webkit-backdrop-filter: blur(24px) saturate(160%);
+  box-shadow: 0 1px 0 rgba(245, 244, 240, 0.07);
+  opacity: 0; transform: translateY(-8px); pointer-events: none;
+  transition: opacity 0.28s var(--ease), transform 0.36s var(--ease-smooth);
+}
+.topbar.is-on { opacity: 1; transform: none; }
+.topbar b { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; transform: translateY(6px); transition: transform 0.4s var(--ease-smooth); }
+.topbar.is-on b { transform: none; }
+@media (min-width: 900px) { .topbar { left: 248px; } }
+
+/* ---------- Depth on scroll, as the landing: the photo drifts slower than the page, the large title hands over ---------- */
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .walls { animation: wall-drift linear both; animation-timeline: scroll(root); animation-range: 0 640px; transform-origin: 50% 0; }
+    @keyframes wall-drift { to { transform: translateY(240px); opacity: 0.55; } }
+    .page__title, .me__name { animation: title-hand linear both; animation-timeline: scroll(root); animation-range: 0 90px; transform-origin: 0 100%; }
+    .me__name { transform-origin: 50% 100%; animation-range: 90px 180px; }
+    @keyframes title-hand { to { opacity: 0; transform: translateY(-6px) scale(0.96); filter: blur(2px); } }
+  }
+}
+
+/* The chats' two halves come in together: the empty half no longer stands there at once while the list rises.
+   The open chat itself never fades as a whole (its head, date pills and composer are glass, see above):
+   its wall fades, its parts rise and fade one by one. */
+.chats-split__chat .chat__wall { animation: fade-in 0.5s var(--ease) both; }
+.chats-split__chat :is(.chat__head > *, .chat__date span, .composer > :not(.composer__row), .composer__row > *) { animation: rise-in 0.5s var(--ease-smooth) 0.06s both; }
+.chats-split__chat .chat__day:last-child > .msg:not(.is-new) { animation: rise-in 0.5s var(--ease-smooth) 0.1s both; }
+.chats-split__list .search { animation: rise-in 0.5s var(--ease-smooth) both; }
+.chats-split__empty > * { animation: rise-in 0.5s var(--ease-smooth) 0.14s both; }
+.chats-split__empty svg { animation: rise-in 0.5s var(--ease-smooth) 0.14s both, empty-float 4s ease-in-out 0.7s infinite alternate; }
+@keyframes empty-float { to { transform: translateY(-5px); } }

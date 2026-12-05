@@ -12,6 +12,7 @@ const PATHS = {
   chevronDown: 'm5 9 7 7 7-7',
   close: 'M6 6l12 12M18 6 6 18',
   plus: 'M12 5v14M5 12h14',
+  minus: 'M5 12h14',
   check: 'm5 12.5 4.5 4.5L19 7.5',
   checks: 'm2 12.5 4.5 4.5L16 7.5M11.5 16.5 12 17l9.5-9.5',
   clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7v5l3 2',
@@ -80,7 +81,8 @@ export function Icon({ name, size, class: className, label }: { name: IconName; 
       role={label ? 'img' : undefined}
       aria-label={label}
     >
-      <path d={PATHS[name]} />
+      {/* The ball leans 30° clockwise wherever it stands, as the club's mark does. */}
+      <path d={PATHS[name]} transform={name === 'ball' ? 'rotate(30 12 12)' : undefined} />
     </svg>
   );
 }

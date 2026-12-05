@@ -14,6 +14,12 @@
   width: 100%; max-width: 460px; margin: 0 auto;
   padding: calc(var(--safe-top) + 64px) 28px calc(var(--safe-bottom) + 24px);
 }
+/* The keyboard is open: the form rises to sit right on it, the wordmark steps aside. */
+.has-keyboard .auth { min-height: var(--app-h, 100dvh); }
+.has-keyboard .auth__panel { padding-top: calc(var(--safe-top) + 16px); padding-bottom: 12px; }
+.auth__panel { transition: padding 0.3s var(--ease-smooth); }
+.auth__brand { transition: opacity 0.25s var(--ease), transform 0.3s var(--ease-smooth); }
+.has-keyboard .auth__brand { opacity: 0; transform: translateY(-12px); }
 .auth__brand { text-align: center; font: 600 30px/1 var(--sans); letter-spacing: 0.01em; }
 .auth__brand i { color: var(--clay); font-style: normal; }
 .auth__content { margin-top: auto; padding-top: 40px; }
@@ -48,3 +54,9 @@
   .auth__content { margin-top: 48px; padding-top: 0; }
   .auth__form { padding: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
 }
+
+/* The photo settles in as the landing's hero does: a touch large and soft, then still. */
+.auth { overflow: clip; }
+.auth__photo { animation: auth-photo-in 1.6s var(--ease-smooth) both; }
+@keyframes auth-photo-in { from { opacity: 0; transform: scale(1.08); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
+@media (prefers-reduced-motion: reduce) { .auth__photo { animation: none; } }

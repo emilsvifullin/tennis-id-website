@@ -49,7 +49,7 @@ export function PlayerArea() {
   if (active !== section) queueMicrotask(() => navigate('schedule', { replace: true }));
 
   return (
-    <AppShell tabs={tabs} active={active} me={me ? { name: fullName(me), avatar: me.avatar_path } : undefined} chat={active === 'chat' && (wide || route.value.parts[1] === 'support')}>
+    <AppShell tabs={tabs} active={active} me={me ? { name: fullName(me), avatar: me.avatar_path, email: me.email } : undefined} chat={active === 'chat' && (wide || route.value.parts[1] === 'support')}>
       {active === 'schedule' && <ScheduleScreen />}
       {active === 'membership' && <MembershipScreen />}
       {active === 'chat' && <PlayerChatsTab />}

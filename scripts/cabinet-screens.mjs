@@ -5,9 +5,9 @@
 //   (cd cabinet-src && npm ci && npm run build)    # собирает cabinet/
 //   node scripts/cabinet-screens.mjs
 // Пишет:
-//   assets/img/02-schedule, 03-membership, 04-chat — кабинет в браузере телефона (440×880, 3×) с адресной строкой
-//     tennis-id.ru/cabinet сверху: .webp шириной 660 и -440, -330, -220.webp;
-//   assets/img/cabinet-desktop — кабинет на компьютере (1280×800, 2×), без рамки окна: -1800 и -900, .avif и .webp;
+//   assets/img/02-schedule, 03-membership, 04-chat — кабинет на экране iPhone 17 Pro Max (440×956, 3×), открытый
+//     с экрана «Домой»: строка состояния сверху, полоска «Домой» снизу; .webp шириной 660 и -440, -330, -220.webp;
+//   assets/img/cabinet-desktop — кабинет на экране MacBook (1440×932, 2×), без рамки: -1800 и -900, .avif и .webp;
 //   assets/ui/days, today, membership — карточки кабинета с прозрачными краями: -960, -640 и -480, .avif и .webp.
 //
 // Данные — scripts/cabinet-demo.js: он подменяет сеть и сессию в странице, так что ни один запрос не уходит
@@ -21,8 +21,8 @@ import { extname, join, normalize, resolve } from 'node:path';
 const SITE = resolve(import.meta.dirname, '..');
 const DEMO = join(SITE, 'scripts', 'cabinet-demo.js');
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const PHONE = { width: 440, height: 880, deviceScaleFactor: 3, mobile: true };
-const DESKTOP = { width: 1280, height: 800, deviceScaleFactor: 2, mobile: false };
+const PHONE = { width: 440, height: 956, deviceScaleFactor: 3, mobile: true };
+const DESKTOP = { width: 1440, height: 932, deviceScaleFactor: 2, mobile: false };
 // [маршрут, режим, экран, файлы: имя → что снять (весь экран или карточка по селектору)]
 const SHOTS = [
   ['schedule', 'phone', PHONE, { '02-schedule': 'page' }],

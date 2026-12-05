@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, ComponentChildren, CSSProperties } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { signedUrl } from '../lib/backend';
 import { Icon, type IconName } from './icons';
 
@@ -68,14 +68,47 @@ export function Toggle({ checked, onChange, label, disabled }: { checked: boolea
 }
 
 export function Segmented<T extends string | number>({ value, options, onChange, label }: { value: T; options: { value: T; label: string }[]; onChange: (value: T) => void; label: string }) {
+  const index = Math.max(0, options.findIndex((o) => o.value === value));
   return (
-    <div class="segmented" role="group" aria-label={label}>
+    <div class="segmented" role="group" aria-label={label} style={{ '--i': index, '--n': options.length } as Record<string, number>}>
+      {/* One thumb that slides to the choice, as iOS's control: the labels stay, the light moves. */}
+      <span class="segmented__thumb" aria-hidden="true" />
       {options.map((option) => (
         <button key={String(option.value)} type="button" aria-pressed={option.value === value} onClick={() => onChange(option.value)}>
           {option.label}
         </button>
       ))}
     </div>
+  );
+}
+
+/**
+ * Text whose digits roll when it changes, as a price or a count on an airport board: each changed digit slides in
+ * from below when the number grows and from above when it falls; the unchanged ones stay still.
+ */
+export function RollingNumber({ value, text, class: extra }: { value: number; text: string; class?: string }) {
+  const last = useRef(value);
+  const down = value < last.current;
+  useEffect(() => {
+    last.current = value;
+  }, [value]);
+  const chars = [...text];
+  return (
+    <span class={`rolling${down ? ' is-down' : ''}${extra ? ` ${extra}` : ''}`} aria-label={text}>
+      {chars.map((c, i) =>
+        /\d/.test(c) ? (
+          <span key={`${chars.length - i}`} class="digit" aria-hidden="true">
+            <span key={c} class="digit__in" style={{ '--d': chars.length - i } as Record<string, number>}>
+              {c}
+            </span>
+          </span>
+        ) : (
+          <span key={`${chars.length - i}`} aria-hidden="true">
+            {c}
+          </span>
+        ),
+      )}
+    </span>
   );
 }
 
@@ -140,7 +173,8 @@ export function Row({
 }
 
 export function Skeleton({ width, height = 14, radius, style }: { width?: string | number; height?: number; radius?: number; style?: CSSProperties }) {
-  return <div class="sk" aria-hidden="true" style={{ width: width ?? '100%', height: `${height}px`, borderRadius: radius ? `${radius}px` : undefined, ...style }} />;
+  // A span, block by its class: it may stand where only phrasing content is allowed (a line of text, a heading).
+  return <span class="sk" aria-hidden="true" style={{ width: width ?? '100%', height: `${height}px`, borderRadius: radius ? `${radius}px` : undefined, ...style }} />;
 }
 
 export function EmptyState({ icon, title, text, action }: { icon: IconName; title: string; text?: string; action?: ComponentChildren }) {

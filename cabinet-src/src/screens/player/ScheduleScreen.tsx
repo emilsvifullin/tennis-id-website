@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { count, DAYS } from '../../lib/format';
 import { useNow } from '../../lib/hooks';
 import type { Court } from '../../lib/models';
-import { dayMonth, dayMonthDigits, daysBetween, monthName, monthStart, monthTitle, parts, time, trainingDate, weekdayShort } from '../../lib/moscow';
+import { addDays, dayMonth, dayMonthDigits, daysBetween, monthName, monthStart, parts, startOfDay, time, trainingDate, weekdayShort, weekRange } from '../../lib/moscow';
 import {
   CANCEL_WINDOW_MS,
   hasOpenMakeup,
@@ -15,6 +15,7 @@ import {
 } from '../../lib/schedule';
 import { pendingKey, schedule, staleSince } from '../../state/cabinet';
 import { Icon } from '../../ui/icons';
+import { openCalendar } from '../../ui/pickers';
 import { Page } from '../../ui/shell';
 import { openCheckout } from './PaymentScreens';
 import { openTraining } from './TrainingSheet';
@@ -28,20 +29,39 @@ export function ScheduleScreen() {
   const s = schedule.value;
   const trainings = s.carousel(now);
   const next = trainings.find((t) => t.startsAt > now && s.status(t) === null);
-  const [selected, setSelected] = useState<string | null>(null);
-  const current =
-    trainings.find((t) => trainingKey(t) === selected) ??
-    trainings.find((t) => t.sourceId === selected) ??
-    next ??
-    trainings[trainings.length - 1];
+  // The chosen day, and which training on it when there are two; nothing chosen means the next training's day.
+  const [pick, setPick] = useState<{ day: number; key?: string } | null>(null);
+  const [direction, setDirection] = useState<'next' | 'prev' | null>(null);
+  const fallback = next ?? trainings[trainings.length - 1];
+  const day = pick?.day ?? startOfDay(fallback?.startsAt ?? now);
+  const onDay = trainings.filter((t) => startOfDay(t.startsAt) === day);
+  const current = onDay.find((t) => trainingKey(t) === pick?.key) ?? onDay[0];
+  const start = mondayOf(day);
 
-  // A training moved to another day leaves the strip: the strip follows it to its new day, or the nearest one.
+  // A training moved to another day leaves its day: the choice follows it to the new one.
   useEffect(() => {
-    if (!selected || trainings.some((t) => trainingKey(t) === selected)) return;
-    const moved = trainings.find((t) => t.sourceId === selected);
-    if (moved) setSelected(trainingKey(moved));
-  }, [selected, trainings]);
+    if (!pick?.key || trainings.some((t) => trainingKey(t) === pick.key)) return;
+    const moved = trainings.find((t) => t.sourceId === pick.key || pick.key?.startsWith(`${t.sourceId}`));
+    if (moved) setPick({ day: startOfDay(moved.startsAt), key: trainingKey(moved) });
+  }, [pick, trainings]);
 
+  const go = (to: number, key?: string) => {
+    const week = mondayOf(to);
+    if (week !== start) setDirection(week > start ? 'next' : 'prev');
+    setPick({ day: startOfDay(to), key });
+  };
+  const goTraining = (t: Training) => go(t.startsAt, trainingKey(t));
+  // A week's arrows land on its first training, or on the same weekday when it has none.
+  const shiftWeek = (by: number) => {
+    const from = addDays(start, 7 * by);
+    const first = trainings.find((t) => t.startsAt >= from && t.startsAt < addDays(from, 7));
+    if (first) goTraining(first);
+    else go(addDays(from, parts(day).weekday - 1));
+  };
+  // «Сегодня»: this week, on the next training when it is in it, else on today.
+  const today = startOfDay(now);
+  const goToday = () => (next && mondayOf(next.startsAt) === mondayOf(today) ? goTraining(next) : go(today));
+  const atToday = start === mondayOf(today) && (day === today || (!!next && day === startOfDay(next.startsAt)));
   const stale = staleSince.value;
 
   return (
@@ -58,20 +78,42 @@ export function ScheduleScreen() {
         </div>
       ) : (
         <>
-          <div class="strip-head">
-            <h2 class="strip-head__month" aria-live="polite">
-              {monthLabel(current?.startsAt ?? now, now)}
-            </h2>
-            {!next ? (
-              <span class="strip-head__note">Новых тренировок пока нет</span>
-            ) : current && current.startsAt <= now ? (
-              <button type="button" class="link strip-head__back" onClick={() => setSelected(trainingKey(next))}>
-                К ближайшей
+          <div class="weekbar">
+            <button
+              type="button"
+              class="capsule weekbar__range"
+              aria-label={`Неделя ${weekRange(start)}, выбрать дату`}
+              aria-haspopup="dialog"
+              onClick={(e) =>
+                openCalendar(e.currentTarget, day, (d) => {
+                  const t = trainings.find((x) => startOfDay(x.startsAt) === d);
+                  if (t) goTraining(t);
+                  else go(d);
+                }, true)
+              }
+            >
+              <span key={start} class="fade-in">
+                {weekRange(start)}
+              </span>
+              <Icon name="chevronDown" />
+            </button>
+            <span class="weekbar__space" />
+            {!atToday && (
+              <button type="button" class="capsule weekbar__today" onClick={goToday}>
+                Сегодня
               </button>
-            ) : null}
+            )}
+            <div class="capsule weekbar__arrows">
+              <button type="button" aria-label="Предыдущая неделя" onClick={() => shiftWeek(-1)}>
+                <Icon name="chevronLeft" />
+              </button>
+              <button type="button" aria-label="Следующая неделя" onClick={() => shiftWeek(1)}>
+                <Icon name="chevronRight" />
+              </button>
+            </div>
           </div>
-          <Strip trainings={trainings} schedule={s} next={next} current={current} now={now} onSelect={(t) => setSelected(trainingKey(t))} />
-          {current && (
+          <PlayerWeek start={start} day={day} trainings={trainings} schedule={s} next={next} now={now} direction={direction} onPick={go} />
+          {current ? (
             <SessionPanel
               key={trainingKey(current)}
               training={current}
@@ -79,10 +121,12 @@ export function ScheduleScreen() {
               isNext={current === next}
               now={now}
               onSwipe={(step) => {
-                const index = trainings.indexOf(current) + step;
-                if (index >= 0 && index < trainings.length) setSelected(trainingKey(trainings[index]));
+                const target = trainings[trainings.indexOf(current) + step];
+                if (target) goTraining(target);
               }}
             />
+          ) : (
+            <FreeDay key={day} day={day} upcoming={trainings.find((t) => t.startsAt >= day) ?? null} onShow={goTraining} />
           )}
         </>
       )}
@@ -90,117 +134,99 @@ export function ScheduleScreen() {
   );
 }
 
-/** «Декабрь», with the year only when it is not this one. */
-function monthLabel(at: number, now: number): string {
-  return parts(at).year === parts(now).year ? monthTitle(at) : `${monthTitle(at)} ${parts(at).year}`;
-}
+const mondayOf = (at: number) => addDays(startOfDay(at), 1 - parts(at).weekday);
 
-// MARK: The strip
-
-function Strip({
-  trainings,
-  schedule: s,
-  next,
-  current,
-  now,
-  onSelect,
-}: {
-  trainings: Training[];
-  schedule: PlayerSchedule;
-  next?: Training;
-  current?: Training;
-  now: number;
-  onSelect: (t: Training) => void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const first = useRef(true);
-  const currentKey = current ? trainingKey(current) : null;
-
-  // The chosen day stands first, from the left edge, as the club's week: the days before it a swipe away.
-  useLayoutEffect(() => {
-    const strip = ref.current;
-    const card = strip?.querySelector<HTMLElement>('[aria-current="true"]');
-    if (!strip || !card) return;
-    const left = card.offsetLeft - parseFloat(getComputedStyle(strip).paddingLeft);
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    strip.scrollTo({ left, behavior: first.current || reduced ? 'auto' : 'smooth' });
-    first.current = false;
-  }, [currentKey]);
-
-  const onKey = (event: KeyboardEvent) => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    const index = trainings.findIndex((t) => trainingKey(t) === currentKey);
-    const target = trainings[index + (event.key === 'ArrowRight' ? 1 : -1)];
-    if (!target) return;
-    event.preventDefault();
-    onSelect(target);
-    requestAnimationFrame(() => ref.current?.querySelector<HTMLElement>('[aria-current="true"]')?.focus());
-  };
-
+/** A day with no training of the player's: says so, and offers the nearest one after it. */
+function FreeDay({ day, upcoming, onShow }: { day: number; upcoming: Training | null; onShow: (t: Training) => void }) {
   return (
-    <div class="strip" ref={ref} role="listbox" aria-label="Тренировки" aria-orientation="horizontal" onKeyDown={onKey}>
-      {trainings.map((t) => {
-        const key = trainingKey(t);
-        const isSelected = key === currentKey;
-        return (
-          <DayCard
-            key={key}
-            training={t}
-            status={s.status(t)}
-            isNext={t === next}
-            isPast={t.startsAt <= now}
-            isSelected={isSelected}
-            busy={pendingKey.value === t.sourceId}
-            onClick={() => {
-              // As in the app: a day comes first on the strip and opens with the same tap.
-              if (!isSelected) onSelect(t);
-              openTraining(t);
-            }}
-          />
-        );
-      })}
-    </div>
+    <section class="plate session session--free appear" aria-label="Выбранный день">
+      <div class="session__when">
+        <p class="session__title">{capitalize(weekdayLong(day))}, {dayMonth(day)}</p>
+        <p class="session__free">Тренировок нет</p>
+      </div>
+      {upcoming ? (
+        <button type="button" class="btn btn--glass btn--block" onClick={() => onShow(upcoming)}>
+          Ближайшая · {weekdayShort(upcoming.startsAt)}, {dayMonth(upcoming.startsAt)}, {time(upcoming.startsAt)}
+        </button>
+      ) : (
+        <p class="session__text">Новых тренировок пока нет.</p>
+      )}
+    </section>
   );
 }
 
-function DayCard({
-  training,
-  status,
-  isNext,
-  isPast,
-  isSelected,
-  busy,
-  onClick,
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const WEEKDAYS_LONG = ['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота', 'воскресенье'];
+const weekdayLong = (at: number) => WEEKDAYS_LONG[parts(at).weekday - 1];
+
+
+// MARK: The week
+
+/**
+ * The week as the club's schedule shows it: seven days, the player's trainings marked with their time, the chosen
+ * day under a clay plaque that slides to the next choice; a new week slides in from the side it comes from.
+ */
+function PlayerWeek({
+  start,
+  day,
+  trainings,
+  schedule: s,
+  next,
+  now,
+  direction,
+  onPick,
 }: {
-  training: Training;
-  status: Status | null;
-  isNext: boolean;
-  isPast: boolean;
-  isSelected: boolean;
-  busy: boolean;
-  onClick: () => void;
+  start: number;
+  day: number;
+  trainings: Training[];
+  schedule: PlayerSchedule;
+  next?: Training;
+  now: number;
+  direction: 'next' | 'prev' | null;
+  onPick: (day: number, key?: string) => void;
 }) {
-  const calledOff = !!status && (!isPast || !hasOpenMakeup(status));
-  // Red only for what the player did not choose or loses: the club's cancellations and a late one.
-  const warns = calledOff && !!status && status.kind !== 'makeupBooked' && !hasOpenMakeup(status);
-  const p = parts(training.startsAt);
-  const mark = cardMark(training, status, isNext, isPast);
+  const index = Math.round((day - start) / 86400000);
+  const today = startOfDay(now);
+  const onKey = (event: KeyboardEvent) => {
+    const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (!by) return;
+    event.preventDefault();
+    onPick(addDays(day, by));
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('.week__day.is-chosen')?.focus());
+  };
   return (
-    <button
-      type="button"
-      role="option"
-      class={`day${isSelected ? ' is-selected' : ''}${calledOff ? ' is-off' : ''}${isPast && !isSelected ? ' is-past' : ''}${busy ? ' is-busy' : ''}`}
-      aria-selected={isSelected}
-      aria-current={isSelected ? 'true' : undefined}
-      tabIndex={isSelected ? 0 : -1}
-      aria-label={`${trainingDate(training.startsAt)}${mark ? `, ${mark}` : ''}`}
-      onClick={onClick}
-    >
-      <span class="day__weekday">{weekdayShort(training.startsAt)}</span>
-      <span class="day__date">{p.day}</span>
-      <span class="day__time">{time(training.startsAt)}</span>
-      <span class={`day__dot${warns ? ' is-warn' : isNext ? ' is-next' : ''}`} aria-hidden="true" />
-    </button>
+    <div class="week week--player" role="tablist" aria-label="Дни недели" onKeyDown={onKey}>
+      <div key={start} class={`week__days${direction ? ` is-${direction}` : ''}`}>
+        <span class="week__plaque" style={{ '--i': index } as Record<string, number>} aria-hidden="true" />
+        {Array.from({ length: 7 }, (_, i) => {
+          const date = addDays(start, i);
+          const t = trainings.find((x) => startOfDay(x.startsAt) === date);
+          const status = t ? s.status(t) : null;
+          const isPast = !!t && t.startsAt <= now;
+          const calledOff = !!t && !!status && (!isPast || !hasOpenMakeup(status));
+          const warns = calledOff && !!status && status.kind !== 'makeupBooked' && !hasOpenMakeup(status);
+          const chosen = date === day;
+          const mark = t ? cardMark(t, status, t === next, isPast) : null;
+          return (
+            <button
+              key={date}
+              type="button"
+              role="tab"
+              aria-selected={chosen}
+              tabIndex={chosen ? 0 : -1}
+              class={`week__day${chosen ? ' is-chosen' : ''}${date === today ? ' is-today' : ''}${t ? ' has-training' : ''}${calledOff ? ' is-off' : ''}${date < today && !chosen ? ' is-past' : ''}${t && pendingKey.value === t.sourceId ? ' is-busy' : ''}`}
+              aria-label={`${trainingDate(date)}${t ? `, тренировка в ${time(t.startsAt)}` : ', тренировок нет'}${mark ? `, ${mark}` : ''}`}
+              onClick={() => onPick(date, t ? trainingKey(t) : undefined)}
+            >
+              <span class="week__weekday">{['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'][i]}</span>
+              <span class="week__date">{parts(date).day}</span>
+              {t ? <span class="week__time">{time(t.startsAt)}</span> : <span class="week__time" aria-hidden="true" />}
+              <i class={t ? (warns ? 'is-busy is-warn' : t === next ? 'is-busy is-next' : 'is-busy') : undefined} />
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -419,7 +445,16 @@ function Countdown({ startsAt }: { startsAt: number }) {
           <p class="countdown__value" aria-hidden="true">
             {units.map(([value, unit], i) => (
               <span key={unit} class={i === units.length - 1 ? 'is-last' : undefined}>
-                <b>{value}</b>
+                <b>
+                  {/* Each digit rolls in from below when it changes, as on a split-flap board; the others stay put. */}
+                  {value.split('').map((digit, j) => (
+                    <span key={j} class="digit">
+                      <span key={digit} class="digit__in">
+                        {digit}
+                      </span>
+                    </span>
+                  ))}
+                </b>
                 <small>{unit}</small>
               </span>
             ))}

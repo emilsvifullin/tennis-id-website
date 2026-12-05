@@ -22,17 +22,25 @@ function serviceWorker(): Plugin {
   };
 }
 
-/** In development the site's own fonts and photos answer at /assets, as they do next to the built cabinet. */
+/**
+ * In development the whole site answers beside the cabinet, as on tennis-id.ru: its pages, fonts and photos, so the
+ * cabinet's links to the site («Сайт Tennis ID», the wordmark) open the local main page and not an empty address.
+ */
 function siteAssets(): Plugin {
-  const types: Record<string, string> = { '.woff2': 'font/woff2', '.webp': 'image/webp', '.avif': 'image/avif', '.png': 'image/png', '.jpg': 'image/jpeg' };
+  const types: Record<string, string> = {
+    '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml',
+    '.xml': 'application/xml', '.txt': 'text/plain', '.woff2': 'font/woff2', '.webp': 'image/webp', '.avif': 'image/avif', '.png': 'image/png', '.jpg': 'image/jpeg',
+  };
   return {
     name: 'tennis-site-assets',
     apply: 'serve',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        const path = (req.url ?? '').split('?')[0];
-        if (!path.startsWith('/assets/') && path !== '/favicon.png') return next();
-        const file = join(site, path);
+        const path = decodeURIComponent((req.url ?? '').split('?')[0]);
+        // The cabinet itself, its sources and the built copy stay Vite's.
+        if (path.startsWith('/cabinet') || path.startsWith('/@') || path.startsWith('/node_modules/')) return next();
+        let file = join(site, path);
+        if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
         if (!file.startsWith(site) || !existsSync(file) || !statSync(file).isFile()) return next();
         res.setHeader('Content-Type', types[extname(file)] ?? 'application/octet-stream');
         createReadStream(file).pipe(res);
@@ -53,9 +61,22 @@ function siteFonts(): Plugin {
   };
 }
 
+/**
+ * `CABINET_DEMO=1 npm run dev`: the cabinet on the demo data of scripts/cabinet-demo.js (no request leaves the page);
+ * `?demo=admin` in the address shows the club's panel. Development only, never in the build.
+ */
+function demo(): Plugin {
+  return {
+    name: 'tennis-demo',
+    apply: 'serve',
+    transformIndexHtml: (html) =>
+      process.env.CABINET_DEMO ? html.replace('<script type="module"', `<script>${readFileSync(join(site, 'scripts/cabinet-demo.js'), 'utf8')}</script>\n<script type="module"`) : html,
+  };
+}
+
 export default defineConfig(({ command }) => ({
   base: command === 'build' ? './' : '/cabinet/',
-  plugins: [preact(), serviceWorker(), siteAssets(), siteFonts()],
+  plugins: [preact(), serviceWorker(), siteAssets(), siteFonts(), demo()],
   build: {
     outDir: '../cabinet',
     emptyOutDir: true,

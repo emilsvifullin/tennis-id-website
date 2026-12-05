@@ -2,12 +2,12 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { rubles } from '../../lib/format';
 import type { AttendanceStatus } from '../../lib/models';
-import { addDays, dayMonth, monthShort, parts, time, daysBetween } from '../../lib/moscow';
+import { dayMonth, monthShort, parts, time, daysBetween } from '../../lib/moscow';
 import { href } from '../../lib/router';
 import { Icon, type IconName } from '../../ui/icons';
 import { Avatar, Button, Skeleton } from '../../ui/kit';
 import { openMenu } from '../../ui/overlays';
-import { wallUrl, type Wall } from '../../ui/shell';
+import { useWall, type Wall } from '../../ui/shell';
 
 /** The club's words for dates, statuses and levels, as the app's `AdminFormat`. */
 
@@ -26,14 +26,7 @@ export function weekday(value: number, isDate = false): string {
   return WEEKDAYS[(isDate ? parts(value).weekday : value) - 1] ?? '';
 }
 
-/** «23 – 29 нояб.», or «30 нояб. – 6 дек.» across two months. */
-export function weekRange(start: number): string {
-  const end = addDays(start, 6);
-  const a = parts(start);
-  const b = parts(end);
-  const first = a.month === b.month ? `${a.day}` : `${a.day} ${monthShort(start)}`;
-  return `${first} – ${b.day} ${monthShort(end)}`;
-}
+export { weekRange } from '../../lib/moscow';
 
 /** When a chat last moved: the time today, «Вчера», then the date. */
 export function when(at: number): string {
@@ -133,9 +126,9 @@ export function SubPage({
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [back, title]);
+  useWall(wall, true);
   return (
     <>
-      {wall && <div class="wall wall--quiet" style={{ backgroundImage: `url(${wallUrl(wall)})` }} aria-hidden="true" />}
       <header class={`subbar${scrolled ? ' is-scrolled' : ''}`}>
         <a class="icon-btn subbar__back" href={href(back)} aria-label="Назад">
           <Icon name="chevronLeft" />

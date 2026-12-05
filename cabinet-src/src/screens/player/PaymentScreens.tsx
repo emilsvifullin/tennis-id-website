@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { count, digits, formatPhone, LESSONS, normalizePhone, rubles, timesAWeek } from '../../lib/format';
-import { useTitle } from '../../lib/hooks';
+import { useTitle, useWide } from '../../lib/hooks';
 import type { Payment, Quote, TransferDetails } from '../../lib/models';
 import { dayMonth, monthShort, monthTitle, ms, parts } from '../../lib/moscow';
 import { navigate, route } from '../../lib/router';
@@ -20,7 +20,7 @@ import {
 import { playerChat } from '../../state/chat';
 import { messageOf } from '../../lib/errors';
 import { Icon } from '../../ui/icons';
-import { Button, copyText, Segmented, Skeleton, Toggle } from '../../ui/kit';
+import { Button, copyText, RollingNumber, Segmented, Skeleton, Toggle } from '../../ui/kit';
 import { infoBox } from '../../ui/overlays';
 import { wallUrl } from '../../ui/shell';
 
@@ -42,6 +42,8 @@ const quotes = signal<Quotes | null>(null);
 const openedBill = signal<{ payment: Payment; title: string } | null>(null);
 /** The tab the payment pages were opened over: closing them goes back there, as a sheet would. */
 let returnTo = 'schedule';
+/** The most trainings a week a request may ask for. */
+const MAX_A_WEEK = 7;
 function opening(): void {
   const here = route.value.parts.join('/');
   if (here && !here.startsWith('pay')) returnTo = here;
@@ -75,6 +77,12 @@ export async function openCheckout(quietly = false): Promise<void> {
 }
 
 /** Writes to the club about paying: the chat opens with the bill or the pass as its topic. */
+/** The membership's photo behind the payment, as on the tab it opens from: its wide cut on a wide screen. */
+function PayWall() {
+  const wide = useWide();
+  return <div class="paypage__wall" style={{ backgroundImage: `url(${wallUrl('membership', wide)})` }} aria-hidden="true" />;
+}
+
 export function writeAboutPayment(detail: string): void {
   const chat = playerChat.value;
   if (chat) chat.draftTopic.value = { kind: 'payment', detail };
@@ -153,8 +161,7 @@ function Checkout({ offers }: { offers: Quotes }) {
   // An open request opens the checkout on what was asked, so its state is the first thing seen.
   const start = waiting ? waiting.to : current;
   const [plan, setPlan] = useState<'month' | 'season'>('month');
-  const [choice, setChoice] = useState<number>(Math.min(start, 3));
-  const [custom, setCustom] = useState<number>(Math.max(start, 3));
+  const [chosen, setChosen] = useState<number>(Math.min(Math.max(start, 1), MAX_A_WEEK));
   // A month with two trainings or fewer left: the next one is offered with it, as the app does.
   const [withNext, setWithNext] = useState(() => !!offers.twoMonths && (offers.month?.months.reduce((s, m) => s + m.count, 0) ?? 0) <= 2);
   const [busy, setBusy] = useState(false);
@@ -166,7 +173,6 @@ function Checkout({ offers }: { offers: Quotes }) {
   const season = plan === 'season' && offers.season ? offers.season : null;
   const twoMonths = plan === 'month' ? offers.twoMonths : null;
   const selected = season ?? (withNext && twoMonths ? twoMonths : offers.month);
-  const chosen = choice === 3 ? custom : choice;
   const requests = chosen !== current;
   const sent = !!waiting && waiting.to === chosen;
 
@@ -236,7 +242,9 @@ function Checkout({ offers }: { offers: Quotes }) {
     body = (
       <div class="fade" key={selected.kind}>
         <p class="quote__kicker">К оплате</p>
-        <p class="quote__price tabular">{rubles(selected.price)}</p>
+        <p class="quote__price tabular">
+          <RollingNumber value={selected.price} text={rubles(selected.price)} />
+        </p>
         <p class="quote__title tabular">{quoteTitle(selected)}</p>
         {selected.kind === 'season' && selected.savings > 0 && (
           <p class="quote__discount">
@@ -259,110 +267,154 @@ function Checkout({ offers }: { offers: Quotes }) {
     );
   }
 
+  const actions = sent ? (
+    <>
+      <Button block kind="glass" onClick={leave}>
+        Готово
+      </Button>
+      <button type="button" class="btn btn--plain btn--danger paypage__later" disabled={!!asking} aria-busy={asking === 'cancel' || undefined} onClick={() => void ask('cancel')}>
+        {asking === 'cancel' ? 'Отменяем…' : 'Отменить запрос'}
+      </button>
+    </>
+  ) : (
+    <>
+      {requests ? (
+        <Button block busy={asking === 'send'} disabled={!!asking} onClick={() => void ask('send')}>
+          {askError ? 'Повторить' : waiting ? 'Изменить запрос' : 'Отправить запрос'}
+        </Button>
+      ) : (
+        <Button block busy={busy} disabled={!selected} onClick={() => void pay()}>
+          Оплатить по СБП
+        </Button>
+      )}
+      <button type="button" class="btn btn--plain paypage__later" onClick={leave}>
+        Оплачу позже
+      </button>
+    </>
+  );
+
   return (
-    <div class="paypage" aria-busy={busy || !!asking}>
-      <div class="paypage__wall" style={{ backgroundImage: `url(${wallUrl('calm')})` }} aria-hidden="true" />
+    <div class="paypage paypage--checkout" aria-busy={busy || !!asking}>
+      <PayWall />
       <header class="paypage__bar">
         <button type="button" class="icon-btn" aria-label="Закрыть" onClick={leave}>
           <Icon name="close" />
         </button>
       </header>
       <main class="paypage__main">
-        <h1 class="paypage__title">Абонемент</h1>
-        {(offers.season || twoMonths) && (
-          <div class="stack">
-            {offers.season && (
-              <Segmented
-                label="Период оплаты"
-                value={plan}
-                options={[
-                  { value: 'month', label: 'Месяц' },
-                  { value: 'season', label: 'Сезон' },
-                ]}
-                onChange={setPlan}
-              />
-            )}
-            {twoMonths && upcoming && (
-              <label class="next-month">
-                <span>
-                  <b>Включить следующий месяц</b>
-                  <small class="tabular">
-                    {twoMonths.savings > 0
-                      ? `${monthTitle(ms(upcoming.start))} · +${rubles(extra)} · экономия ${rubles(twoMonths.savings)}`
-                      : `${monthTitle(ms(upcoming.start))} · ${count(upcoming.count, LESSONS)} · +${rubles(extra)}`}
-                  </small>
-                </span>
-                <Toggle checked={withNext} onChange={setWithNext} label="Включить следующий месяц" />
-              </label>
+        {/* The period is the page's first question, so it stands by its title, not among the choices. */}
+        <header class="paypage__head">
+          <h1 class="paypage__title">Абонемент</h1>
+          {offers.season && (
+            <Segmented
+              label="Период оплаты"
+              value={plan}
+              options={[
+                { value: 'month', label: 'Месяц' },
+                { value: 'season', label: 'Сезон' },
+              ]}
+              onChange={setPlan}
+            />
+          )}
+        </header>
+        {/* The choices: one card of rows, every row in its place whatever is chosen, so nothing opens or jumps. */}
+        <section class="paypage__options" aria-label="Параметры">
+          {twoMonths && upcoming && (
+            <label class="option-row next-month">
+              <span class="option-row__text">
+                <b>Включить следующий месяц</b>
+                <small class="tabular">
+                  {twoMonths.savings > 0
+                    ? `${monthTitle(ms(upcoming.start))} · +${rubles(extra)} · экономия ${rubles(twoMonths.savings)}`
+                    : `${monthTitle(ms(upcoming.start))} · ${count(upcoming.count, LESSONS)} · +${rubles(extra)}`}
+                </small>
+              </span>
+              <Toggle checked={withNext} onChange={setWithNext} label="Включить следующий месяц" />
+            </label>
+          )}
+          <div class={`option-row frequency${requests ? ' is-asking' : ''}`}>
+            <span class="option-row__text">
+              <b>Занятий в неделю</b>
+              <small key={requests ? 'ask' : 'now'} class="fade">
+                {requests ? `Сейчас ${timesAWeek(current)} · подтвердит клуб` : 'Как сейчас'}
+              </small>
+            </span>
+            <span class="frequency__stepper" role="group" aria-label="Занятий в неделю">
+              <button type="button" aria-label="Меньше" disabled={chosen <= 1} onClick={() => pick(() => setChosen(chosen - 1))}>
+                <Icon name="minus" />
+              </button>
+              <output class="frequency__value tabular" aria-live="polite">
+                <RollingNumber value={chosen} text={String(chosen)} />
+              </output>
+              <button type="button" aria-label="Больше" disabled={chosen >= MAX_A_WEEK} onClick={() => pick(() => setChosen(chosen + 1))}>
+                <Icon name="plus" />
+              </button>
+            </span>
+          </div>
+          {selected && <PayDays quote={selected} dim={requests} />}
+          <button type="button" class="option-row option-row--link" onClick={() => writeAboutPayment(selected ? paymentTopic(selected) : 'Абонемент')}>
+            <Icon name="chat" />
+            <span class="option-row__text">
+              <b>Вопрос по оплате</b>
+              <small>Напишите клубу в чат</small>
+            </span>
+            <Icon name="chevronRight" class="option-row__go" />
+          </button>
+        </section>
+        {asked && asked.status !== 'pending' && <FrequencyAnswer request={asked} />}
+        <section class="paypage__summary" aria-label="Итог">
+          <div class="quote" aria-live="polite">
+            {body}
+            {askError && (
+              <p class="quote__error" role="alert">
+                {askError}
+              </p>
             )}
           </div>
-        )}
-        <div class="frequency">
-          <p class="frequency__label" aria-hidden="true">
-            Занятий в неделю
-          </p>
-          <Segmented
-            label="Занятий в неделю"
-            value={choice}
-            options={[
-              { value: 1, label: '1 раз' },
-              { value: 2, label: '2 раза' },
-              { value: 3, label: 'Больше' },
-            ]}
-            onChange={(v) => pick(() => setChoice(v))}
-          />
-          {choice === 3 && (
-            <div class="stepper appear">
-              <span class="tabular">{count(custom, LESSONS)} в неделю</span>
-              <span class="stepper__buttons">
-                <button type="button" aria-label="Меньше" disabled={custom <= 3} onClick={() => pick(() => setCustom(custom - 1))}>
-                  −
-                </button>
-                <button type="button" aria-label="Больше" disabled={custom >= 8} onClick={() => pick(() => setCustom(custom + 1))}>
-                  +
-                </button>
-              </span>
-            </div>
-          )}
-        </div>
-        {asked && asked.status !== 'pending' && <FrequencyAnswer request={asked} />}
-        <div class="quote" aria-live="polite">
-          {body}
-          {askError && (
-            <p class="quote__error" role="alert">
-              {askError}
-            </p>
-          )}
-        </div>
-        <button type="button" class="btn btn--plain paypage__question" onClick={() => writeAboutPayment(selected ? paymentTopic(selected) : 'Абонемент')}>
-          <Icon name="chat" />
-          <span>Вопрос по оплате</span>
-        </button>
+          <div class="paypage__actions">{actions}</div>
+        </section>
       </main>
-      <footer class="paypage__foot">
-        {sent ? (
-          <button type="button" class="btn btn--plain btn--danger" disabled={!!asking} aria-busy={asking === 'cancel' || undefined} onClick={() => void ask('cancel')}>
-            {asking === 'cancel' ? 'Отменяем…' : 'Отменить запрос'}
-          </button>
-        ) : (
-          <button type="button" class="btn btn--plain" onClick={leave}>
-            Оплачу позже
-          </button>
-        )}
-        {sent ? (
-          <Button block kind="glass" onClick={leave}>
-            Готово
-          </Button>
-        ) : requests ? (
-          <Button block busy={asking === 'send'} disabled={!!asking} onClick={() => void ask('send')}>
-            {askError ? 'Повторить' : waiting ? 'Изменить запрос' : 'Отправить запрос'}
-          </Button>
-        ) : (
-          <Button block busy={busy} disabled={!selected} onClick={() => void pay()}>
-            Оплатить по СБП
-          </Button>
-        )}
-      </footer>
+    </div>
+  );
+}
+
+const WEEKDAYS = ['', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
+
+/** What the money is for: each training of the bill by its day, or for a season each month by its count. */
+function PayDays({ quote, dim }: { quote: Quote; dim: boolean }) {
+  const q = { ...quote, months: quote.months.filter((m) => m.count > 0) };
+  if (!q.months.length) return null;
+  const long = q.months.length > 2;
+  return (
+    <div class={`option-row option-row--days${dim ? ' is-dim' : ''}`}>
+      <span class="option-row__text">
+        <b>{long ? 'Месяцы сезона' : 'Тренировки'}</b>
+      </span>
+      <div key={`${q.kind}-${q.months.length}`} class="paydays">
+        {long
+          ? q.months.map((m, i) => (
+              <span key={m.start} class="paydays__month" style={{ '--i': i } as Record<string, number>}>
+                <b>{monthTitle(ms(m.start))}</b>
+                <small class="tabular">{count(m.count, LESSONS)}</small>
+              </span>
+            ))
+          : q.months.map((m, mi) => (
+              <div key={m.start} class="paydays__group">
+                {q.months.length > 1 && <p class="paydays__label">{monthTitle(ms(m.start))}</p>}
+                <div class="paydays__row">
+                  {m.starts.map((at, i) => {
+                    const p = parts(ms(at));
+                    return (
+                      <span key={at} class="payday tabular" style={{ '--i': mi * 8 + i } as Record<string, number>}>
+                        {p.day}
+                        <small>{WEEKDAYS[p.weekday]}</small>
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+      </div>
     </div>
   );
 }
@@ -461,7 +513,7 @@ function Transfer({ payment, title }: { payment: Payment; title: string }) {
 
   return (
     <div class="paypage">
-      <div class="paypage__wall" style={{ backgroundImage: `url(${wallUrl('calm')})` }} aria-hidden="true" />
+      <PayWall />
       <header class="paypage__bar">
         <button type="button" class="icon-btn" aria-label="Закрыть" onClick={leave}>
           <Icon name="close" />
