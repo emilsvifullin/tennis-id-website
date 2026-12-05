@@ -50,6 +50,8 @@ export function followViewport(): void {
   let guessAuth = false;
   // A keyboard was guessed for a field just taken and has not been measured yet.
   let opening = false;
+  // The last time a finger came off the page: a field taken within a moment of it was taken by the finger.
+  let tappedAt = 0;
   // Taking a field brought no keyboard up (a hardware keyboard, an iPhone shown on a Mac): no more guessing until one
   // is seen again, or the card rose for a keyboard that never came and dropped back a moment later.
   let noSoftKeyboard = (() => {
@@ -110,7 +112,12 @@ export function followViewport(): void {
     root.style.setProperty('--viewport-top', `${authZoomed ? 0 : vv.offsetTop}px`);
     if (keyboard && !auth && !guessing) keyboardHeight = height;
     if (!guessing && !authZoomed) {
-      if (keyboard) noteSoftKeyboard(false);
+      // Only a keyboard brought up by a finger on a field counts as one: the passwords' sheet that Safari opens by
+      // itself after a reload takes the bottom away too, and would set the card guessing again on the next tap.
+      if (keyboard) {
+        if (performance.now() - tappedAt < 1500 && (document.activeElement as HTMLElement | null)?.matches(fields))
+          noteSoftKeyboard(false);
+      }
       else if (opening && (document.activeElement as HTMLElement | null)?.matches(fields)) noteSoftKeyboard(true);
       opening = false;
     }
@@ -166,7 +173,6 @@ export function followViewport(): void {
   // A field taken on a phone, the keyboard not up yet: it comes up as tall as it was the last time (the first time,
   // about as tall as a phone's keyboard with its bar of suggestions).
   // Only a field the finger took: the passwords' panel that iOS brings up by itself is not a keyboard.
-  let tappedAt = 0;
   document.addEventListener('focusin', (event) => {
     const field = event.target;
     if (!(field instanceof HTMLElement) || !field.matches(fields)) return;
