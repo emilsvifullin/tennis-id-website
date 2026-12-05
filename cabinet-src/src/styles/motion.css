@@ -55,6 +55,12 @@
 /* Under a finger, everything that can be pressed gives a little. */
 .row:is(a, button):active, .thread:active, .contact__action:active { transform: scale(0.985); }
 .row:is(a, button), .thread { transition: background-color var(--quick), transform 0.18s var(--ease); }
+/* As a cell on the iPhone: a finger coming down on a row lights it only after a moment, so a swipe or a scroll that
+   starts on it never lights it at all, and the row does not blink as the page moves off; letting go puts it out at
+   once. */
+@media (pointer: coarse) {
+  :is(.row:is(a, button), .thread, .chat-row, .option-row--link, button.admin-session, .stat-tile):active { transition-delay: 0.12s; }
+}
 
 /* A new message flies up out of the composer, someone else's comes in from its side, as Telegram does it. */
 .msg.is-new.msg--mine .bubble { animation: sent-in 0.46s var(--ease-smooth) both; transform-origin: 100% 100%; }
@@ -157,5 +163,5 @@ html:has(#splash:not(.is-leaving)) #app * { animation-play-state: paused !import
 .view--behind * { transition: none !important; }
 .view-under__shade { position: absolute; inset: 0; background: #000; opacity: 0; }
 /* A row the swipe began on is not being pressed: no lit, shrunk row riding away with the page. */
-.view.is-swiping :is(a.row, button.row, .thread, .option-row--link):active { background-color: transparent; }
-.view.is-swiping :is(a, button, .stat-tile, .day, .chip):active { transform: none; }
+.view.is-swiping :is(a.row, button.row, .thread, .option-row--link, .chat-row, button.admin-session):active { background-color: transparent; transition: none; }
+.view.is-swiping :is(a, button, .stat-tile, .day, .chip):active { transform: none; transition: none; }

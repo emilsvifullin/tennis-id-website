@@ -224,14 +224,25 @@ type Pop = {
   end(): void;
 };
 
+/** How far past the screen's edge the page taken back goes: its shadow's width. */
+const OUT = 56;
+
 /** A critically damped spring, as UIKit finishes a gesture: it starts at the finger's speed and settles with no bounce. */
-function spring(from: number, to: number, velocity: number, paint: (x: number) => void, done: () => void): () => void {
+function spring(
+  from: number,
+  to: number,
+  velocity: number,
+  paint: (x: number) => void,
+  done: () => void,
+  /** Ends it early, once the motion has done what it is for (the page is off the screen): no slow last points. */
+  enough: (x: number) => boolean = () => false,
+): () => void {
   if (reducedMotion()) {
     paint(to);
     done();
     return () => undefined;
   }
-  const w = 19;
+  const w = 18;
   const x0 = from - to;
   const v0 = velocity * 1000;
   const t0 = performance.now();
@@ -246,6 +257,10 @@ function spring(from: number, to: number, velocity: number, paint: (x: number) =
       return;
     }
     paint(to + off);
+    if (enough(to + off)) {
+      done();
+      return;
+    }
     frame = requestAnimationFrame(step);
   });
   return () => cancelAnimationFrame(frame);
@@ -296,15 +311,17 @@ function startPop(node: HTMLElement, link: HTMLAnchorElement): Pop {
   let alive = true;
   const paint = (to: number) => {
     if (!alive) return;
-    x = Math.max(0, Math.min(width, to));
+    // Past the edge by its shadow's width, so the shadow does not linger at the edge before the page is gone.
+    x = Math.max(0, Math.min(width + OUT, to));
     node.style.transform = x ? `translateX(${x}px)` : '';
+    const reach = Math.min(x, width);
     if (frame && page && shade) {
-      const left = 1 - x / width;
-      frame.style.width = `${x}px`;
+      const left = 1 - reach / width;
+      frame.style.width = `${reach}px`;
       page.style.transform = `translate(${-0.3 * width * left}px, ${lift}px)`;
       shade.style.opacity = String(0.45 * left);
     }
-    if (dim && dimFrom !== dimTo) dim.style.opacity = String(dimFrom + (dimTo - dimFrom) * (x / width));
+    if (dim && dimFrom !== dimTo) dim.style.opacity = String(dimFrom + (dimTo - dimFrom) * (reach / width));
   };
   const clean = () => {
     alive = false;
@@ -351,7 +368,9 @@ function startPop(node: HTMLElement, link: HTMLAnchorElement): Pop {
     go(velocity = 0) {
       if (!alive || leaving) return;
       leaving = true;
-      stop = spring(x, width, velocity, paint, () => {
+      // Aimed past the edge and done the moment the page and its shadow are off it: the page leaves at speed, it
+      // does not slow to a stop at the edge and then vanish.
+      const goBack = () => {
         swipedBack = true;
         // The page stays out of sight until the one it goes back to takes its place (see `useViewTransition`).
         location.hash = target;
@@ -360,7 +379,8 @@ function startPop(node: HTMLElement, link: HTMLAnchorElement): Pop {
           swipedBack = false;
           clean();
         }, 600);
-      });
+      };
+      stop = spring(x, width + OUT + 40, velocity, paint, goBack, (at) => at >= width + OUT);
     },
     end: clean,
   };
