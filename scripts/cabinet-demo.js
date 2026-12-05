@@ -159,7 +159,7 @@
   }
   window.fetch = function (input, init) {
     var url = typeof input === 'string' ? input : input.url;
-    if (url.indexOf('supabase.co') < 0 && url.indexOf('api.tennis-id.ru') < 0) return realFetch.apply(this, arguments);
+    if (url.indexOf('api.tennis-id.ru') < 0) return realFetch.apply(this, arguments);
     if (url.indexOf('/auth/v1/health') >= 0) return reply({});
     if (url.indexOf('/auth/v1/user') >= 0) return reply(user);
     var m = url.match(/\/rest\/v1\/rpc\/([a-z_]+)/);
