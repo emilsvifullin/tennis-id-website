@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
   accountNotice,
   busy,
@@ -59,7 +59,10 @@ export function AuthScreen() {
   const [mode, setModeNow] = useState<Mode>(() => (needsName.value ? 'registration' : 'signIn'));
   // The first form is simply there; only a change of form (to registration, recovery and back) slides in.
   const [moved, setMoved] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const previousHeight = useRef(0);
   const setMode = (next: Mode) => {
+    previousHeight.current = cardRef.current?.getBoundingClientRect().height ?? 0;
     setMoved(true);
     setModeNow(next);
   };
@@ -68,6 +71,20 @@ export function AuthScreen() {
   useEffect(() => {
     document.title = 'Вход — Tennis ID';
   }, []);
+
+  useLayoutEffect(() => {
+    const card = cardRef.current;
+    const from = previousHeight.current;
+    previousHeight.current = 0;
+    if (!card || !from || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const to = card.getBoundingClientRect().height;
+    if (from === to) return;
+    const transition = card.animate(
+      [{ height: `${from}px` }, { height: `${to}px` }],
+      { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    );
+    return () => transition.cancel();
+  }, [mode]);
 
   let content: ComponentChildren;
   if (needsNewPassword.value && session.value) content = <NewPasswordForm />;
@@ -85,7 +102,7 @@ export function AuthScreen() {
             TENNIS&nbsp;ID<i>.</i>
           </div>
           <div class="auth__content">
-            <div class="auth__card">
+            <div class="auth__card" ref={cardRef}>
               <div class={moved || contentKey(mode) !== mode ? 'auth__enter' : undefined} key={contentKey(mode)}>
                 {content}
               </div>

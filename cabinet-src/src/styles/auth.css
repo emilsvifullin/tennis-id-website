@@ -19,13 +19,13 @@
 .auth__brand { text-align: center; font: 600 30px/1 var(--sans); letter-spacing: 0.01em; }
 .auth__brand i { color: var(--clay); font-style: normal; }
 .auth__content { margin-top: auto; padding-top: 40px; }
-.auth__enter > * { animation: auth-form-in 0.24s var(--ease-out) both; }
-@keyframes auth-form-in { from { opacity: 0.65; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+.auth__enter > * { animation: auth-form-in 0.28s var(--ease-out); }
+@keyframes auth-form-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 .auth__switch { display: flex; justify-content: center; align-items: baseline; flex-wrap: wrap; gap: 4px; margin: 0; font-size: 15px; color: rgba(245, 244, 240, 0.65); }
 .auth__switch button { position: relative; min-height: 44px; padding: 0; border: 0; background: none; color: var(--fg); font-weight: 600; }
 /* No side padding, so the line's text sits exactly on the column's axis; the tap area reaches out instead. */
 .auth__switch button::after { content: ""; position: absolute; inset: 0 -8px; }
-.auth__card { padding: 24px 20px 18px; border-radius: 28px; background: rgba(14, 14, 13, 0.78); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); backdrop-filter: blur(30px) saturate(140%); -webkit-backdrop-filter: blur(30px) saturate(140%); }
+.auth__card { padding: 24px 20px 18px; border-radius: 28px; overflow: clip; background: linear-gradient(160deg, #1d1612, #100f0e 85%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
 .auth__form { display: grid; }
 .auth__title { margin-bottom: 18px; text-align: center; font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
 .auth__lead { margin: -8px 0 18px; text-align: center; text-wrap: balance; color: var(--fg-2); overflow-wrap: anywhere; }
@@ -51,9 +51,8 @@
   .auth__viewport {
     position: fixed; inset-inline: 0; display: block;
     height: var(--app-h, 100dvh); overflow-y: auto; overscroll-behavior: contain;
-    transition: height 0.28s var(--ease-smooth);
   }
-  .auth__panel { min-height: 100%; transition: padding 0.28s var(--ease-smooth); }
+  .auth__panel { min-height: 100%; }
   .auth__brand { transition: opacity 0.2s var(--ease), transform 0.28s var(--ease-smooth); }
   .has-keyboard .auth__panel { padding-top: calc(env(safe-area-inset-top, 0px) + 16px); padding-bottom: 12px; }
   .has-keyboard .auth__brand { opacity: 0; transform: translateY(-12px); }
@@ -67,14 +66,14 @@
   /* Pinned from the top so the wordmark stays put on every screen; the offset centres the sign-in column (414 px tall). */
   .auth__panel { max-width: 560px; justify-content: flex-start; padding: max(48px, calc(50vh - 207px)) 64px 48px; margin: 0; }
   .auth__content { margin-top: 48px; padding-top: 0; }
-  .auth__card { padding: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .auth__card { padding: 0; background: none; box-shadow: none; overflow: visible; }
 }
 
 ::view-transition-group(root) { animation-duration: 0.28s; animation-timing-function: var(--ease); }
 
 @media (prefers-reduced-motion: reduce) {
   .auth__enter > * { animation: none; }
-  .auth__viewport, .auth__panel, .auth__brand { transition: none; }
+  .auth__brand { transition: none; }
 }
 
 /* Keep the touch focus on the caret. Tab users still get a visible focus ring. */

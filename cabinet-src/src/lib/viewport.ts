@@ -51,24 +51,46 @@ export function followViewport(): void {
     guessCheck = window.setTimeout(sync, 720);
     sync();
   };
+  const mobileMotion = window.matchMedia('(width < 900px) and (prefers-reduced-motion: no-preference)');
+  let lastHeight = Math.round(vv.height);
   let frame = 0;
   const sync = () => {
-    cancelAnimationFrame(frame);
+    if (frame) return;
     frame = requestAnimationFrame(() => {
+      frame = 0;
       measureFull();
-      const auth = !!document.querySelector('.auth__viewport');
+      const auth = document.querySelector<HTMLElement>('.auth__viewport');
       const authZoomed = auth && vv.scale !== 1;
       const guessing = !auth && performance.now() < guessUntil;
       const height = Math.round(authZoomed ? window.innerHeight : guessing ? guess : vv.height);
-      root.style.setProperty('--app-h', `${height}px`);
-      root.style.setProperty('--viewport-top', `${authZoomed ? 0 : vv.offsetTop}px`);
       const restingHeight = auth && standalone() ? full : window.innerHeight;
       const keyboard = !authZoomed && restingHeight - height > 140;
+      // Some keyboards report every intermediate size, others arrive in one jump. Follow small
+      // updates directly. For a jump, move the scrollport with its card so the new clipping edge
+      // cannot cut the moving form in half. The photo keeps its own fixed layer.
+      const jump = Math.abs(height - lastHeight) > 40 || keyboard !== root.classList.contains('has-keyboard');
+      lastHeight = height;
+      const content = auth && jump && !authZoomed && mobileMotion.matches && auth.querySelector<HTMLElement>('.auth__content');
+      const oldTop = content ? content.getBoundingClientRect().top - auth.offsetTop : 0;
+      root.style.setProperty('--app-h', `${height}px`);
+      root.style.setProperty('--viewport-top', `${authZoomed ? 0 : vv.offsetTop}px`);
       if (keyboard && !auth && !guessing) keyboardHeight = height;
       root.classList.toggle('has-keyboard', keyboard);
       // The auth form scrolls inside its own viewport. Scrolling the document while WebKit is panning for
       // Password AutoFill moves the wallpaper too, and can restart the viewport resize on every frame.
-      if (auth) return;
+      if (auth) {
+        if (content) {
+          auth.getAnimations().find((motion) => motion.id === 'auth-keyboard')?.cancel();
+          const delta = oldTop - (content.getBoundingClientRect().top - auth.offsetTop);
+          if (delta) {
+            auth.animate(
+              [{ transform: `translateY(${delta}px)` }, { transform: 'none' }],
+              { id: 'auth-keyboard', duration: 260, easing: 'ease-in-out' },
+            );
+          }
+        }
+        return;
+      }
       if (keyboard) panned = true;
       const focused = document.activeElement as HTMLElement | null;
       const typing = !!focused?.matches(fields);
