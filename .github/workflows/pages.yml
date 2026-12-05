@@ -37,7 +37,7 @@ jobs:
         run: |
           mkdir -p _site
           rsync -a ./ _site/ \
-            --exclude '.git' --exclude '.github' --exclude '.claude' --exclude '_site' \
+            --exclude '.git' --exclude '.github' --exclude '_site' \
             --exclude 'cabinet-src' --exclude 'scripts' --exclude 'README.md'
           test -f _site/CNAME
           test -f _site/cabinet/index.html

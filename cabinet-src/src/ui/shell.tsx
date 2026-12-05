@@ -230,7 +230,7 @@ export const wallUrl = (wall: Wall, wide = false) => `./img/${WALLS[wall]}${wide
 const SITE = '/';
 
 /**
- * The profile's menu from the sidebar's foot, as Telegram's and ChatGPT's: who is signed in, the way to the
+ * The profile's menu from the sidebar's foot: who is signed in, the way to the
  * settings, the site and the search, and signing out at the bottom, in red.
  */
 function MeMenu({ settings, close }: { settings: string; close: () => void }) {
