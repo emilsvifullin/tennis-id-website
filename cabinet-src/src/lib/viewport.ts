@@ -44,88 +44,110 @@ export function followViewport(): void {
   let guessUntil = 0;
   let guessCheck = 0;
   let keyboardHeight = 0;
-  const expect = (height: number) => {
+  // Sign-in takes only one guess: the keyboard going down. iOS reports that resize after the keyboard has gone, and
+  // the card would set off late; the moment the field is let go is the moment it starts.
+  let guessAuth = false;
+  const expect = (height: number, auth = false) => {
     guess = height;
+    guessAuth = auth;
     guessUntil = performance.now() + 700;
     window.clearTimeout(guessCheck);
     guessCheck = window.setTimeout(sync, 720);
-    sync();
+    // Sign-in moves in the same task: a frame's wait here is one the keyboard has already spent going down.
+    if (auth) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      apply();
+    } else sync();
   };
-  const mobileMotion = window.matchMedia('(width < 900px) and (prefers-reduced-motion: no-preference)');
-  let lastHeight = Math.round(vv.height);
+  const moving = window.matchMedia('(width < 900px) and (prefers-reduced-motion: no-preference)');
   let frame = 0;
   const sync = () => {
     if (frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
-      measureFull();
-      const auth = document.querySelector<HTMLElement>('.auth__viewport');
-      const authZoomed = auth && vv.scale !== 1;
-      const guessing = !auth && performance.now() < guessUntil;
-      const height = Math.round(authZoomed ? window.innerHeight : guessing ? guess : vv.height);
-      const restingHeight = auth && standalone() ? full : window.innerHeight;
-      const keyboard = !authZoomed && restingHeight - height > 140;
-      // Some keyboards report every intermediate size, others arrive in one jump. Follow small
-      // updates directly. For a jump, move the scrollport with its card so the new clipping edge
-      // cannot cut the moving form in half. The photo keeps its own fixed layer.
-      const jump = Math.abs(height - lastHeight) > 40 || keyboard !== root.classList.contains('has-keyboard');
-      lastHeight = height;
-      const content = auth && jump && !authZoomed && mobileMotion.matches && auth.querySelector<HTMLElement>('.auth__content');
-      const oldTop = content ? content.getBoundingClientRect().top - (parseFloat(root.style.getPropertyValue('--viewport-top')) || 0) : 0;
-      root.style.setProperty('--app-h', `${height}px`);
-      root.style.setProperty('--viewport-top', `${authZoomed ? 0 : vv.offsetTop}px`);
-      if (keyboard && !auth && !guessing) keyboardHeight = height;
-      root.classList.toggle('has-keyboard', keyboard);
-      // The auth form scrolls inside its own viewport. Scrolling the document while WebKit is panning for
-      // Password AutoFill moves the wallpaper too, and can restart the viewport resize on every frame.
-      if (auth) {
-        if (content) {
-          auth.getAnimations().find((motion) => motion.id === 'auth-keyboard')?.cancel();
-          const delta = oldTop - (content.getBoundingClientRect().top - vv.offsetTop);
-          if (delta) {
-            auth.animate(
-              // Keep the native insertion caret in the field's layout coordinates during the move.
-              [{ top: `calc(var(--viewport-top, 0px) + ${delta}px)` }, { top: 'var(--viewport-top, 0px)' }],
-              { id: 'auth-keyboard', duration: 260, easing: 'ease-in-out' },
-            );
-          }
-        }
-        return;
-      }
-      if (keyboard) panned = true;
-      const focused = document.activeElement as HTMLElement | null;
-      const typing = !!focused?.matches(fields);
-      if (root.scrollHeight <= height + 2) {
-        // Panned away and left there by the keyboard. Anything else moving a page this short is its rubber band, the
-        // finger pulling it or the page springing back after it: iOS brings it home smoothly, and putting it back
-        // here at once would cut the spring short with a jerk.
-        if (!touching && panned && (window.scrollY > 0 || vv.offsetTop > 0)) window.scrollTo(0, 0);
-        if (!keyboard && !touching) panned = false;
-      } else if (keyboard && typing) {
-        focused?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      }
+      apply();
     });
   };
-  vv.addEventListener('resize', () => sync());
+  const apply = () => {
+    measureFull();
+    const auth = document.querySelector<HTMLElement>('.auth__viewport');
+    const authZoomed = auth && vv.scale !== 1;
+    const guessing = (!auth || guessAuth) && performance.now() < guessUntil;
+    const height = Math.round(authZoomed ? window.innerHeight : guessing ? guess : vv.height);
+    const restingHeight = auth && standalone() ? full : window.innerHeight;
+    const keyboard = !authZoomed && restingHeight - height > 140;
+    // Sign-in: the card is laid out at once in its new place (above the keyboard, or back at the bottom) and is
+    // carried there by a transform from where it stood, on the compositor, as the keyboard itself moves.
+    const content =
+      auth && !authZoomed && keyboard !== root.classList.contains('has-keyboard') && moving.matches
+        ? auth.querySelector<HTMLElement>('.auth__content')
+        : null;
+    const from = content ? offsetIn(auth!, content) : 0;
+    root.style.setProperty('--app-h', `${height}px`);
+    root.style.setProperty('--viewport-top', `${authZoomed ? 0 : vv.offsetTop}px`);
+    if (keyboard && !auth && !guessing) keyboardHeight = height;
+    root.classList.toggle('has-keyboard', keyboard);
+    // The auth form scrolls inside its own viewport. Scrolling the document while WebKit is panning for
+    // Password AutoFill moves the wallpaper too, and can restart the viewport resize on every frame.
+    if (auth) {
+      if (content) slide(auth, content, from);
+      return;
+    }
+    if (keyboard) panned = true;
+    const focused = document.activeElement as HTMLElement | null;
+    const typing = !!focused?.matches(fields);
+    if (root.scrollHeight <= height + 2) {
+      // Panned away and left there by the keyboard. Anything else moving a page this short is its rubber band, the
+      // finger pulling it or the page springing back after it: iOS brings it home smoothly, and putting it back
+      // here at once would cut the spring short with a jerk.
+      if (!touching && panned && (window.scrollY > 0 || vv.offsetTop > 0)) window.scrollTo(0, 0);
+      if (!keyboard && !touching) panned = false;
+    } else if (keyboard && typing) {
+      focused?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+  };
+  vv.addEventListener('resize', () => {
+    // A keyboard guessed for sign-in gives way to the first real measure: with a hardware keyboard none comes up, and
+    // the card goes back at once instead of after the guess runs out.
+    if (guessAuth && guess < window.innerHeight) guessUntil = 0;
+    sync();
+  });
   vv.addEventListener('scroll', () => sync());
   // The keyboard closed with nothing in its place: the page comes back to where it belongs.
-  document.addEventListener('focusout', () =>
+  document.addEventListener('focusout', (event) => {
+    // Sign-in: the field let go with no other field taking it, so the keyboard is going down. Known at once from
+    // where the focus goes; waiting for the next task already loses frames of the keyboard's own motion.
+    const to = event.relatedTarget;
+    if (
+      root.classList.contains('has-keyboard') &&
+      (event.target as Element | null)?.closest?.('.auth__viewport') &&
+      !(to instanceof HTMLElement && to.matches(fields))
+    ) {
+      expect(standalone() ? full : window.innerHeight, true);
+      return;
+    }
     window.setTimeout(() => {
       // Nothing to type in any more: the keyboard is on its way down.
       const next = document.activeElement as HTMLElement | null;
-      if (!document.querySelector('.auth__viewport') && root.classList.contains('has-keyboard') && !next?.matches(fields)) expect(window.innerHeight);
-      else sync();
-    }, 0),
-  );
+      const auth = !!document.querySelector('.auth__viewport');
+      if (root.classList.contains('has-keyboard') && !next?.matches(fields)) {
+        expect(auth && standalone() ? full : window.innerHeight, auth);
+      } else sync();
+    }, 0);
+  });
   // A field taken on a phone, the keyboard not up yet: it comes up as tall as it was the last time (the first time,
   // about as tall as a phone's keyboard with its bar of suggestions).
   // Only a field the finger took: the passwords' panel that iOS brings up by itself is not a keyboard.
   let tappedAt = 0;
   document.addEventListener('focusin', (event) => {
     const field = event.target;
-    if (!(field instanceof HTMLElement) || !field.matches(fields) || field.closest('.auth__viewport')) return;
+    if (!(field instanceof HTMLElement) || !field.matches(fields)) return;
     if (root.classList.contains('has-keyboard') || performance.now() - tappedAt > 600) return;
-    expect(keyboardHeight || Math.round(window.innerHeight * 0.56));
+    // Sign-in: iOS reports the keyboard only once it is up, and the card would wait there under it. The card stands
+    // from the top whatever the keyboard's height, so it sets off with the keyboard, on a rough height.
+    if (field.closest('.auth__viewport')) expect(Math.round(window.innerHeight * 0.56), true);
+    else expect(keyboardHeight || Math.round(window.innerHeight * 0.56));
   });
   // On a page that fits the screen (signing in, a conversation) the form itself rises over the keyboard: iOS is not
   // left to shove the whole page up, photo and all, and then have it put back. The field is focused by the tap
@@ -163,6 +185,38 @@ export function followViewport(): void {
   );
   sync();
   if (standalone()) settleLaunch(sync);
+}
+
+/** Where the element stands on the screen inside the scrolling layer, with any motion it is in the middle of. */
+const offsetIn = (layer: HTMLElement, element: HTMLElement) =>
+  element.getBoundingClientRect().top - layer.getBoundingClientRect().top;
+
+/**
+ * The sign-in card, already in its new place, set back to where it was seen and let go: transform only, so it moves
+ * at the display's rate whatever the page is doing. A move that starts mid-way starts from where the card is. The
+ * insertion caret is drawn by the system at the field's final place, so it is hidden while the card travels.
+ */
+function slide(layer: HTMLElement, element: HTMLElement, from: number): void {
+  element.getAnimations().forEach((motion) => motion.id === 'auth-keyboard' && motion.cancel());
+  // The layer has just been cut to the keyboard's top, which is still on its way up: while the card travels it may
+  // stand past the layer's edge without being clipped there (the keyboard itself covers it).
+  root.classList.add('is-auth-moving');
+  const delta = from - offsetIn(layer, element);
+  if (Math.abs(delta) < 2) {
+    root.classList.remove('is-auth-moving');
+    return;
+  }
+  const motion = element.animate([{ transform: `translateY(${delta}px)` }, { transform: 'none' }], {
+    id: 'auth-keyboard',
+    duration: 500,
+    // The curve of the keyboard on iOS: quick out, long settle.
+    easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
+  });
+
+  motion.finished.then(
+    () => root.classList.remove('is-auth-moving'),
+    () => undefined,
+  );
 }
 
 /**

@@ -52,13 +52,22 @@
     position: fixed; inset-inline: 0; display: block;
     height: var(--app-h, 100dvh); overflow-y: auto; overscroll-behavior: contain;
   }
-  .auth__panel { min-height: 100%; }
-  .auth__brand { transition: opacity 0.2s var(--ease), transform 0.28s var(--ease-smooth); }
-  .has-keyboard .auth__panel { padding-top: calc(env(safe-area-inset-top, 0px) + 16px); padding-bottom: 12px; }
-  /* The keyboard accessory bar changes height between email, passwords and AutoFill.
-     Anchor the fields from the top while it is open and let short screens scroll. */
-  .has-keyboard .auth__content { margin-top: 0; }
-  .has-keyboard .auth__brand { opacity: 0; transform: translateY(-12px); }
+  /* At rest the card stands at the bottom, the wordmark above. With the keyboard (or the passwords' panel) up it
+     stands from the top, so the bar over the keyboard changing its height moves nothing. The layout changes at once;
+     the card is carried between the two places by a transform (viewport.ts, `slide`) and the wordmark only fades. */
+  .auth__panel { min-height: var(--screen-h, 100dvh); padding-top: calc(env(safe-area-inset-top, 0px) + 94px); }
+  .auth__brand {
+    position: absolute; inset-inline: 0; top: calc(env(safe-area-inset-top, 0px) + 64px);
+    transition: opacity 0.3s var(--ease);
+  }
+  .has-keyboard .auth__panel {
+    min-height: 0; padding-top: calc(env(safe-area-inset-top, 0px) + 46px); padding-bottom: 12px;
+  }
+  .has-keyboard .auth__brand { opacity: 0; pointer-events: none; transition-duration: 0.16s; }
+  .is-auth-moving .auth input { caret-color: transparent !important; }
+  .is-auth-moving .auth__viewport { overflow: visible; }
+  /* Its own layer from the start: one made only when the move begins is drawn late, after the keyboard has moved. */
+  .auth__content { will-change: transform; }
 }
 
 @media (min-width: 900px) {
@@ -71,6 +80,11 @@
   .auth__content { margin-top: 48px; padding-top: 0; }
   .auth__card { padding: 0; background: none; box-shadow: none; overflow: visible; }
 }
+
+/* Signing out (auth.ts): the dimming of «Выйти из аккаунта?» is handed to this veil as the dialog closes, the
+   same shade at once, and stays until the sign-in screen replaces the cabinet. */
+html.is-signing-out body::after { content: ""; position: fixed; inset: 0; z-index: 99; background: rgba(0, 0, 0, 0.55); }
+html.is-signing-out .overlay.is-leaving::before { animation: none; opacity: 0; }
 
 ::view-transition-group(root) { animation-duration: 0.28s; animation-timing-function: var(--ease); }
 
@@ -91,3 +105,14 @@
 .auth input:-webkit-autofill-strong-password { -webkit-text-fill-color: var(--fg); }
 /* A password manager can set the field value without dispatching input. */
 @keyframes auth-autofill { from { --auth-autofilled: 1; } to { --auth-autofilled: 1; } }
+
+/* iOS masks a password with ● (U+25CF), as tall as a capital letter: a row of them looked swollen beside the address.
+   That one character comes from a face scaled down to the dots of the system's own password fields; the caret and
+   the text keep the field's font. Where the face is missing the dots are simply as before. */
+@font-face {
+  font-family: "auth-dots"; src: local("ArialMT"), local("Arial"), local("Helvetica");
+  unicode-range: U+2022, U+25CF; size-adjust: 88%;
+}
+.auth .field input[type="password"] { font-family: "auth-dots", var(--sans); letter-spacing: 0.06em; }
+.auth .field input[type="password"]:placeholder-shown { letter-spacing: normal; }
+.auth input:is(:autofill, :-webkit-autofill)::selection { color: inherit; background: transparent; }

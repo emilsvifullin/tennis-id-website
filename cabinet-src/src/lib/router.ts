@@ -17,7 +17,22 @@ function read(): Route {
   return { parts: path.split('/').filter(Boolean).map(decodeURIComponent), query: new URLSearchParams(search) };
 }
 
+/** A page of the cabinet in the address («#/players»), not a sign-in link's tokens («#access_token=…»). */
+const routed = () => /^#\/./.test(location.hash);
+
+// A cold start opens the first tab, as the app does: the page reloaded or brought back by the browser does not
+// reopen the section it was left on. An address opened on purpose (a notification, a link) keeps its page.
+const arrival = performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined;
+if (arrival && arrival.type !== 'navigate' && routed()) history.replaceState(history.state, '', location.pathname + location.search);
+
 export const route = signal<Route>(read());
+
+/** Signed out: the next sign-in starts from the first tab, not from where this one left off. */
+export function resetRoute(): void {
+  if (!routed()) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  route.value = read();
+}
 
 /** Told the address of the page being left, while it is still on the screen (the swipe back keeps a copy of it). */
 const leavers: ((from: string) => void)[] = [];

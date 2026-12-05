@@ -148,8 +148,7 @@ html:has(#splash:not(.is-leaving)) #app * { animation-play-state: paused !import
 .ptr.is-busy svg { animation: spin 0.8s linear infinite; }
 
 /* ---------- Swipe back from the edge ---------- */
-/* The page being taken back casts a shadow on its left edge, over the page under it, as a pushed page on iOS. */
-.view.is-swiping { box-shadow: -18px 0 40px rgba(0, 0, 0, 0.5); will-change: transform; }
+.view.is-swiping { will-change: transform; }
 /* The page it goes back to, seen through a window from the left edge to the swiped page's edge (`startPop`): a still
    copy, as it was left, so nothing in it rises in or moves again. */
 .view-under { position: fixed; z-index: 1; overflow: hidden; pointer-events: none; }
@@ -161,7 +160,6 @@ html:has(#splash:not(.is-leaving)) #app * { animation-play-state: paused !import
 :is(.view.is-still, .view--behind) :is(.page, .subpage, .admin-schedule) > * :not(.page__title, .me__name),
 :is(.view.is-still, .view--behind) :is(.badge, .chats-split *) { animation: none !important; }
 .view--behind * { transition: none !important; }
-.view-under__shade { position: absolute; inset: 0; background: #000; opacity: 0; }
 /* The list's tab bar, gone with it under a conversation, which has none of its own. */
 .shell--chat .view-under > .tabbar { display: grid; }
 /* The photo of the page beneath, in the same window: as it was, lighter or darker, standing still (`startPop`). */

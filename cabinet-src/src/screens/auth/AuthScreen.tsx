@@ -223,7 +223,7 @@ function AccountForm({
       autofillHandled.current = true;
       if (form.contains(document.activeElement) && document.activeElement instanceof HTMLElement) document.activeElement.blur();
       form.requestSubmit();
-    }, 150);
+    }, 0);
   };
 
   const recognizeAutofill = (event: Event) => {
@@ -237,6 +237,13 @@ function AccountForm({
     const kind = (event as InputEvent).inputType;
     if (autofilled(field) || (event.isTrusted && event.type === 'input' &&
       (kind === 'insertReplacementText' || (!kind && field.value.length > 1)))) {
+      // AutoFill leaves what it typed selected, handles and all, in the field that had the caret: the form is done,
+      // so the caret is let go at once rather than when the form is sent.
+      const active = document.activeElement;
+      if (active instanceof HTMLInputElement && formRef.current?.contains(active)) {
+        window.getSelection()?.removeAllRanges();
+        active.blur();
+      }
       autofillPending.current = true;
       queueAutoSubmit();
     } else if (event.type === 'input') {

@@ -4,6 +4,7 @@ import { flushSync } from 'preact/compat';
 import { backend, forgetKept, hasStoredSession, recoverOrigin, setKeptUser } from './backend';
 import { isNetworkError } from './errors';
 import { forgetPush } from './push';
+import { resetRoute } from './router';
 import { storage } from './storage';
 
 /**
@@ -195,6 +196,7 @@ export async function observeSession(): Promise<void> {
       if (event === 'SIGNED_OUT') {
         // Signed out by the server, not by the person: the sign-in ran out.
         if (wasSignedIn) {
+          resetRoute();
           globalNotice.value = needsNewPassword.value ? COPY.recoveryExpired.text : COPY.sessionExpired.text;
         }
         setRecovery(false);
@@ -392,6 +394,9 @@ export async function confirmEmailChange(newEmail: string, code: string): Promis
 export async function signOut(): Promise<void> {
   if (signingOut) return;
   signingOut = true;
+  // The confirmation's dimming stays over the cabinet while the session closes, and the sign-in screen comes in
+  // from it: the cabinet does not light up again for a moment in between (auth.css).
+  document.documentElement.classList.add('is-signing-out');
   try {
     // Unregister this browser while its session can still authorize the request.
     await forgetPush();
@@ -403,6 +408,8 @@ export async function signOut(): Promise<void> {
       pendingCode.value = null;
       setKeptUser(null);
       session.value = null;
+      resetRoute();
+      document.documentElement.classList.remove('is-signing-out');
     }));
     try {
       if (document.startViewTransition && !document.hidden && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -413,6 +420,7 @@ export async function signOut(): Promise<void> {
       }
     } finally {
       signingOut = false;
+      document.documentElement.classList.remove('is-signing-out');
     }
   }
 }
