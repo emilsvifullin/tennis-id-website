@@ -43,6 +43,8 @@ const LAST_CABINET = 'tennis-last-cabinet';
 function Cabinet() {
   useEffect(() => {
     void load();
+    // The sign-in screen is ready to paint as soon as the session closes.
+    void preload('auth').catch(() => undefined);
     // The screens the profile will most likely ask for come down while it loads, not after.
     preloadCabinet();
     // Back to the tab after a while: the cabinet catches up quietly, as the app does when it comes to the front.

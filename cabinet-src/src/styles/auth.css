@@ -1,5 +1,5 @@
 /* ---------- Signing in: the photo, the wordmark, the form ---------- */
-.auth { position: relative; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+.auth { position: relative; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; overflow-x: clip; }
 .auth__photo {
   /* As tall as the screen, whatever covers its bottom: the keyboard or the passwords' panel do not resize it. */
   position: fixed; top: 0; left: 0; right: 0; height: var(--screen-h, 100lvh);
@@ -10,26 +10,23 @@
   background: linear-gradient(to bottom, rgba(8, 8, 8, 0.55) 0%, rgba(8, 8, 8, 0) 30%, rgba(8, 8, 8, 0) 50%, rgba(8, 8, 8, 0.7) 72%, rgba(8, 8, 8, 0.94) 88%, var(--black) 100%);
 }
 .auth__panel {
-  position: relative; z-index: 1; flex: 1;
+  position: relative; flex: 1;
   display: flex; flex-direction: column;
   width: 100%; max-width: 460px; margin: 0 auto;
   padding: calc(env(safe-area-inset-top, 0px) + 64px) 28px calc(env(safe-area-inset-bottom, 0px) + 24px);
 }
-/* The keyboard is open: the form rises to sit right on it, the wordmark steps aside. */
-.has-keyboard .auth { min-height: var(--app-h, 100dvh); }
-.has-keyboard .auth__panel { padding-top: calc(env(safe-area-inset-top, 0px) + 16px); padding-bottom: 12px; }
-/* No transition on the panel's padding: the form glides to its place as a whole (`followViewport`). */
-.auth__brand { transition: opacity 0.25s var(--ease), transform 0.3s var(--ease-smooth); }
-.has-keyboard .auth__brand { opacity: 0; transform: translateY(-12px); }
+.auth__viewport { position: relative; z-index: 1; flex: 1; display: flex; }
 .auth__brand { text-align: center; font: 600 30px/1 var(--sans); letter-spacing: 0.01em; }
 .auth__brand i { color: var(--clay); font-style: normal; }
 .auth__content { margin-top: auto; padding-top: 40px; }
-.auth__content.is-entering { animation: rise-in 0.4s var(--ease-out) both; }
+.auth__enter > * { animation: auth-form-in 0.24s var(--ease-out) both; }
+@keyframes auth-form-in { from { opacity: 0.65; transform: translateY(5px); } to { opacity: 1; transform: none; } }
 .auth__switch { display: flex; justify-content: center; align-items: baseline; flex-wrap: wrap; gap: 4px; margin: 0; font-size: 15px; color: rgba(245, 244, 240, 0.65); }
 .auth__switch button { position: relative; min-height: 44px; padding: 0; border: 0; background: none; color: var(--fg); font-weight: 600; }
 /* No side padding, so the line's text sits exactly on the column's axis; the tap area reaches out instead. */
 .auth__switch button::after { content: ""; position: absolute; inset: 0 -8px; }
-.auth__form { display: grid; gap: 0; padding: 24px 20px 18px; border-radius: 28px; background: rgba(14, 14, 13, 0.78); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); backdrop-filter: blur(30px) saturate(140%); -webkit-backdrop-filter: blur(30px) saturate(140%); }
+.auth__card { padding: 24px 20px 18px; border-radius: 28px; background: rgba(14, 14, 13, 0.78); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); backdrop-filter: blur(30px) saturate(140%); -webkit-backdrop-filter: blur(30px) saturate(140%); }
+.auth__form { display: grid; }
 .auth__title { margin-bottom: 18px; text-align: center; font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
 .auth__lead { margin: -8px 0 18px; text-align: center; text-wrap: balance; color: var(--fg-2); overflow-wrap: anywhere; }
 /* Messages under the fields sit on the same axis as everything else on these screens. */
@@ -46,23 +43,49 @@
 .auth__code { font-family: var(--mono); font-size: 22px !important; letter-spacing: 0.4em; }
 .auth__code::placeholder { font-family: var(--sans); letter-spacing: 0; font-size: 17px; }
 
+@media (width < 900px) {
+  /* The visual viewport may pan independently of the layout viewport in iOS. Move both layers by the pan,
+     but resize only the scrollable form viewport. The photo keeps its full screen crop. */
+  html:has(.auth), body:has(.auth) { overscroll-behavior: none; }
+  .auth__photo, .auth__viewport { top: var(--viewport-top, 0px); }
+  .auth__viewport {
+    position: fixed; inset-inline: 0; display: block;
+    height: var(--app-h, 100dvh); overflow-y: auto; overscroll-behavior: contain;
+    transition: height 0.28s var(--ease-smooth);
+  }
+  .auth__panel { min-height: 100%; transition: padding 0.28s var(--ease-smooth); }
+  .auth__brand { transition: opacity 0.2s var(--ease), transform 0.28s var(--ease-smooth); }
+  .has-keyboard .auth__panel { padding-top: calc(env(safe-area-inset-top, 0px) + 16px); padding-bottom: 12px; }
+  .has-keyboard .auth__brand { opacity: 0; transform: translateY(-12px); }
+}
+
 @media (min-width: 900px) {
   .auth { flex-direction: row; }
+  .auth__viewport { max-width: 560px; }
   .auth__photo { position: sticky; top: 0; flex: 1.1; height: 100vh; height: 100dvh; }
   .auth__photo::after { background: linear-gradient(to right, rgba(8, 8, 8, 0) 60%, var(--black) 100%), linear-gradient(to bottom, rgba(8, 8, 8, 0.35), rgba(8, 8, 8, 0) 40%); }
   /* Pinned from the top so the wordmark stays put on every screen; the offset centres the sign-in column (414 px tall). */
-  .auth__panel { flex: 1; max-width: 560px; justify-content: flex-start; padding: max(48px, calc(50vh - 207px)) 64px 48px; margin: 0; }
+  .auth__panel { max-width: 560px; justify-content: flex-start; padding: max(48px, calc(50vh - 207px)) 64px 48px; margin: 0; }
   .auth__content { margin-top: 48px; padding-top: 0; }
-  .auth__form { padding: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .auth__card { padding: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
 }
 
-/* The photo settles in as the landing's hero does: a touch large and soft, then still. */
-/* Only sideways: the form gliding over the keyboard is not cut off by the page's new, shorter height. */
-.auth { overflow-x: clip; }
-.auth__photo { animation: auth-photo-in 1.6s var(--ease-smooth) both; }
-@keyframes auth-photo-in { from { opacity: 0; transform: scale(1.08); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
-@media (prefers-reduced-motion: reduce) { .auth__photo { animation: none; } }
+::view-transition-group(root) { animation-duration: 0.28s; animation-timing-function: var(--ease); }
 
-/* Filled in by the passwords: no yellow, no flash of another colour, the text as typed text. */
-.auth input:-webkit-autofill { -webkit-text-fill-color: var(--fg); caret-color: var(--fg); -webkit-background-clip: text; background-clip: text; transition: background-color 0s 600000s; }
-.auth input:-webkit-autofill-strong-password { -webkit-text-fill-color: var(--fg); -webkit-background-clip: text; background-clip: text; }
+@media (prefers-reduced-motion: reduce) {
+  .auth__enter > * { animation: none; }
+  .auth__viewport, .auth__panel, .auth__brand { transition: none; }
+}
+
+/* Keep the touch focus on the caret. Tab users still get a visible focus ring. */
+.auth .fields:has(:focus) { box-shadow: inset 0 0 0 1px var(--line); }
+.is-tabbing .auth .fields:has(:focus-visible) { box-shadow: inset 0 0 0 1px var(--clay); }
+
+.auth input { -webkit-background-clip: text; background-clip: text; }
+.auth input:is(:autofill, :-webkit-autofill) {
+  -webkit-text-fill-color: var(--fg); caret-color: var(--fg);
+  animation: auth-autofill 0.01s;
+}
+.auth input:-webkit-autofill-strong-password { -webkit-text-fill-color: var(--fg); }
+/* A password manager can set the field value without dispatching input. */
+@keyframes auth-autofill { from { --auth-autofilled: 1; } to { --auth-autofilled: 1; } }

@@ -2,8 +2,8 @@
  * A phone's keyboard, as an app handles it. iOS Safari does not shrink the page when the keyboard opens: it pans
  * the whole page up under it, and after the keyboard closes the page can stay panned, with an empty band at the
  * bottom until a swipe brings it back. Here the page's height follows what is actually visible (`--app-h`), a page
- * that fits on the screen (a conversation, signing in) is kept at the top so its bottom sits right on the keyboard,
- * and a long page brings the field being typed in to the middle.
+ * that fits on the screen is kept at the top, and a long page brings the active field into view. Sign-in has its
+ * own scrolling layer, sized from the measured viewport and independent of its wallpaper.
  */
 
 import { standalone } from './refresh';
@@ -38,9 +38,8 @@ export function followViewport(): void {
     window.setTimeout(measureFull, 300);
   });
   measureFull();
-  // WebKit tells the keyboard's height only once it has finished moving. As the keyboard starts to open or close,
-  // the page takes the height it is about to have, so the form moves with the keyboard, not after it; the height
-  // WebKit then tells corrects it if the guess was off.
+  // Keep the cabinet's keyboard estimate for its inline editors. The sign-in layer uses measurements only,
+  // since the system Password AutoFill sheet and the keyboard can take up different amounts of the screen.
   let guess = 0;
   let guessUntil = 0;
   let guessCheck = 0;
@@ -57,16 +56,19 @@ export function followViewport(): void {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
       measureFull();
-      // What follows the keyboard (the sign-in form) glides to its new place instead of jumping there: WebKit tells
-      // the new height only once the keyboard or the panel is up, and the page's height changes at once.
-      const movers = [...document.querySelectorAll<HTMLElement>('[data-follows-keyboard]')];
-      const was = movers.map((node) => node.getBoundingClientRect().top - vv.offsetTop);
-      movers.forEach((node) => node.getAnimations().forEach((a) => a.id === 'keyboard' && a.cancel()));
-      const height = Math.round(performance.now() < guessUntil ? guess : vv.height);
+      const auth = !!document.querySelector('.auth__viewport');
+      const authZoomed = auth && vv.scale !== 1;
+      const guessing = !auth && performance.now() < guessUntil;
+      const height = Math.round(authZoomed ? window.innerHeight : guessing ? guess : vv.height);
       root.style.setProperty('--app-h', `${height}px`);
-      const keyboard = window.innerHeight - height > 140;
-      if (keyboard && performance.now() >= guessUntil) keyboardHeight = height;
+      root.style.setProperty('--viewport-top', `${authZoomed ? 0 : vv.offsetTop}px`);
+      const restingHeight = auth && standalone() ? full : window.innerHeight;
+      const keyboard = !authZoomed && restingHeight - height > 140;
+      if (keyboard && !auth && !guessing) keyboardHeight = height;
       root.classList.toggle('has-keyboard', keyboard);
+      // The auth form scrolls inside its own viewport. Scrolling the document while WebKit is panning for
+      // Password AutoFill moves the wallpaper too, and can restart the viewport resize on every frame.
+      if (auth) return;
       if (keyboard) panned = true;
       const focused = document.activeElement as HTMLElement | null;
       const typing = !!focused?.matches(fields);
@@ -79,16 +81,6 @@ export function followViewport(): void {
       } else if (keyboard && typing) {
         focused?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       }
-      movers.forEach((node, i) => {
-        const by = was[i] - (node.getBoundingClientRect().top - vv.offsetTop);
-        if (Math.abs(by) < 1 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        const glide = node.animate([{ transform: `translateY(${by}px)` }, { transform: 'none' }], {
-          // About the keyboard's own motion, so the form and the keyboard move as one.
-          duration: 480,
-          easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
-        });
-        glide.id = 'keyboard';
-      });
     });
   };
   vv.addEventListener('resize', () => sync());
@@ -98,7 +90,7 @@ export function followViewport(): void {
     window.setTimeout(() => {
       // Nothing to type in any more: the keyboard is on its way down.
       const next = document.activeElement as HTMLElement | null;
-      if (root.classList.contains('has-keyboard') && !next?.matches(fields)) expect(window.innerHeight);
+      if (!document.querySelector('.auth__viewport') && root.classList.contains('has-keyboard') && !next?.matches(fields)) expect(window.innerHeight);
       else sync();
     }, 0),
   );
@@ -107,8 +99,9 @@ export function followViewport(): void {
   // Only a field the finger took: the passwords' panel that iOS brings up by itself is not a keyboard.
   let tappedAt = 0;
   document.addEventListener('focusin', (event) => {
-    const field = event.target instanceof HTMLElement && event.target.matches(fields);
-    if (!field || root.classList.contains('has-keyboard') || performance.now() - tappedAt > 600) return;
+    const field = event.target;
+    if (!(field instanceof HTMLElement) || !field.matches(fields) || field.closest('.auth__viewport')) return;
+    if (root.classList.contains('has-keyboard') || performance.now() - tappedAt > 600) return;
     expect(keyboardHeight || Math.round(window.innerHeight * 0.56));
   });
   // On a page that fits the screen (signing in, a conversation) the form itself rises over the keyboard: iOS is not

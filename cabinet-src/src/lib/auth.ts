@@ -1,5 +1,6 @@
-import { computed, signal } from '@preact/signals';
+import { batch, computed, signal } from '@preact/signals';
 import type { AuthError, Session } from '@supabase/supabase-js';
+import { flushSync } from 'preact/compat';
 import { backend, forgetKept, hasStoredSession, recoverOrigin, setKeptUser } from './backend';
 import { isNetworkError } from './errors';
 import { forgetPush } from './push';
@@ -185,16 +186,17 @@ export async function observeSession(): Promise<void> {
   const wasRecovering = needsNewPassword.value;
   const attach = () =>
     backend.client.auth.onAuthStateChange((event, next) => {
+      // Explicit logout publishes the session change together with its screen transition.
+      if (event === 'SIGNED_OUT' && signingOut) return;
       const wasSignedIn = session.value !== null;
       session.value = next;
       setKeptUser(next?.user.id ?? null);
       if (next && !needsNewPassword.value) pendingCode.value = null;
       if (event === 'SIGNED_OUT') {
         // Signed out by the server, not by the person: the sign-in ran out.
-        if (wasSignedIn && !signingOut) {
+        if (wasSignedIn) {
           globalNotice.value = needsNewPassword.value ? COPY.recoveryExpired.text : COPY.sessionExpired.text;
         }
-        signingOut = false;
         setRecovery(false);
       } else if (event === 'INITIAL_SESSION') {
         restoring.value = false;
@@ -388,16 +390,29 @@ export async function confirmEmailChange(newEmail: string, code: string): Promis
 }
 
 export async function signOut(): Promise<void> {
-  // While still signed in: the server stops sending this account's notifications to this browser.
-  await forgetPush();
-  forgetKept();
+  if (signingOut) return;
   signingOut = true;
-  setRecovery(false);
-  pendingCode.value = null;
-  // Local only: other devices stay signed in, as in the app.
-  const { error } = await backend.client.auth.signOut({ scope: 'local' });
-  if (error) {
-    // Whatever the server says, nothing of the account stays here.
-    session.value = null;
+  try {
+    // Unregister this browser while its session can still authorize the request.
+    await forgetPush();
+    forgetKept();
+    await backend.client.auth.signOut({ scope: 'local' });
+  } finally {
+    const showSignIn = () => flushSync(() => batch(() => {
+      setRecovery(false);
+      pendingCode.value = null;
+      setKeptUser(null);
+      session.value = null;
+    }));
+    try {
+      if (document.startViewTransition && !document.hidden && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const transition = document.startViewTransition(showSignIn);
+        await transition.updateCallbackDone;
+      } else {
+        showSignIn();
+      }
+    } finally {
+      signingOut = false;
+    }
   }
 }

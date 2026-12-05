@@ -79,16 +79,18 @@ export function AuthScreen() {
   return (
     <div class="auth">
       <div class="auth__photo" style={{ backgroundImage: `url(${wallUrl('welcome')})` }} aria-hidden="true" />
-      <div class="auth__panel">
-        <div class="auth__brand" aria-label="Tennis ID">
-          TENNIS&nbsp;ID<i>.</i>
-        </div>
-        <div
-          class={`auth__content${moved || contentKey(mode) !== mode ? ' is-entering' : ''}`}
-          key={contentKey(mode)}
-          data-follows-keyboard
-        >
-          {content}
+      <div class="auth__viewport">
+        <div class="auth__panel">
+          <div class="auth__brand" aria-label="Tennis ID">
+            TENNIS&nbsp;ID<i>.</i>
+          </div>
+          <div class="auth__content">
+            <div class="auth__card">
+              <div class={moved || contentKey(mode) !== mode ? 'auth__enter' : undefined} key={contentKey(mode)}>
+                {content}
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -131,9 +133,8 @@ function PasswordInput({
   id,
   invalid,
 }: {
-  value: string;
-  /** `filled`: the whole password came at once, not typed or pasted: the passwords put it in. */
-  onInput: (value: string, filled: boolean) => void;
+  value?: string;
+  onInput: (value: string) => void;
   placeholder: string;
   autoComplete: string;
   id: string;
@@ -153,11 +154,7 @@ function PasswordInput({
         placeholder={placeholder}
         autoComplete={autoComplete}
         aria-invalid={invalid || undefined}
-        onInput={(e) => {
-          const next = (e.currentTarget as HTMLInputElement).value;
-          const kind = (e as InputEvent).inputType ?? '';
-          onInput(next, !value && next.length >= 4 && kind !== 'insertFromPaste' && kind !== 'insertText');
-        }}
+        onInput={(e) => onInput(e.currentTarget.value)}
       />
       <button
         type="button"
@@ -183,35 +180,63 @@ function AccountForm({
   email: string;
   setEmail: (email: string) => void;
 }) {
-  const [password, setPassword] = useState('');
   const registration = mode === 'registration';
   const notice = accountNotice.value;
   const emailRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const autofillTimer = useRef<number | undefined>(undefined);
+  const autofillPending = useRef(false);
+  const autofillHandled = useRef(false);
 
   useEffect(() => {
     clearNotice();
     focusOnDesktop(emailRef.current);
+    return () => window.clearTimeout(autofillTimer.current);
   }, [mode]);
 
-  // The passwords filled both fields in (Face ID on the panel, or the key over the keyboard): signing in goes on by
-  // itself, as in an app, with no second tap on «Войти».
-  const [filled, setFilled] = useState(false);
-  const sent = useRef(false);
-  useEffect(() => {
-    if (registration || sent.current || busy.value || !email.trim() || !password) return;
-    const timer = window.setTimeout(() => {
-      const field = document.getElementById('auth-password');
-      if (!field || !(filled || autofilled(field))) return;
-      sent.current = true;
-      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-      field.closest('form')?.requestSubmit();
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, [email, password, filled, registration]);
+  // Password AutoFill can update the two fields in separate events, or set their DOM values without an input event.
+  const queueAutoSubmit = () => {
+    if (registration || autofillHandled.current || !autofillPending.current) return;
+    window.clearTimeout(autofillTimer.current);
+    autofillTimer.current = window.setTimeout(() => {
+      const form = formRef.current;
+      if (!form || busy.value) return;
+      const values = new FormData(form);
+      if (emailProblem(String(values.get('email') ?? '')) || !values.get('password')) return;
+      autofillHandled.current = true;
+      if (form.contains(document.activeElement) && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      form.requestSubmit();
+    }, 150);
+  };
 
-  const onSubmit = (event: Event) => {
+  const recognizeAutofill = (event: Event) => {
+    if (registration || !(event.target instanceof HTMLInputElement)) return;
+    const field = event.target;
+    if (field.name === 'email') {
+      queueAutoSubmit();
+      return;
+    }
+    if (field.name !== 'password') return;
+    const kind = (event as InputEvent).inputType;
+    if (autofilled(field) || (event.isTrusted && event.type === 'input' &&
+      (kind === 'insertReplacementText' || (!kind && field.value.length > 1)))) {
+      autofillPending.current = true;
+      queueAutoSubmit();
+    } else if (event.type === 'input') {
+      window.clearTimeout(autofillTimer.current);
+      autofillPending.current = false;
+      autofillHandled.current = false;
+    }
+  };
+
+  const onSubmit = (event: SubmitEvent) => {
     event.preventDefault();
-    const address = email.trim();
+    window.clearTimeout(autofillTimer.current);
+    autofillPending.current = false;
+    const values = new FormData(event.currentTarget as HTMLFormElement);
+    const address = String(values.get('email') ?? '').trim();
+    const password = String(values.get('password') ?? '');
+    setEmail(address);
     const problem = emailProblem(address) ?? (registration ? passwordProblem(password) : password ? null : COPY.emptyPassword);
     if (problem) {
       accountNotice.value = problem;
@@ -221,7 +246,17 @@ function AccountForm({
   };
 
   return (
-    <form class="auth__form" onSubmit={onSubmit} noValidate>
+    <form
+      ref={formRef}
+      class="auth__form"
+      onSubmit={onSubmit}
+      onInput={recognizeAutofill}
+      onChange={recognizeAutofill}
+      onAnimationStart={(event) => {
+        if (event.animationName === 'auth-autofill') recognizeAutofill(event);
+      }}
+      noValidate
+    >
       <h1 class="auth__title">{registration ? 'Регистрация' : 'Вход'}</h1>
       <div class="fields">
         <div class="field">
@@ -238,7 +273,7 @@ function AccountForm({
             autoCapitalize="none"
             spellcheck={false}
             placeholder="Электронная почта"
-            value={email}
+            defaultValue={email}
             aria-invalid={notice?.field === 'email' || undefined}
             onInput={(e) => {
               setEmail((e.currentTarget as HTMLInputElement).value);
@@ -248,15 +283,10 @@ function AccountForm({
         </div>
         <PasswordInput
           id="auth-password"
-          value={password}
           placeholder="Пароль"
           autoComplete={registration ? 'new-password' : 'current-password'}
           invalid={notice?.field === 'password'}
-          onInput={(value, byPasswords) => {
-            setPassword(value);
-            setFilled(byPasswords);
-            settleNotice('password');
-          }}
+          onInput={() => settleNotice('password')}
         />
       </div>
       <Notice notice={notice} field={['email', 'password', 'general', 'code']} />
