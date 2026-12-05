@@ -1,27 +1,32 @@
 #!/usr/bin/env node
 /**
- * End-to-end check of the cabinet's calls against the live project, with accounts of its own.
+ * End-to-end check of the cabinet's calls against the live server (api.tennis-id.ru), with accounts of its own.
  *
- *   SUPABASE_SECRET_KEY=… SUPABASE_ACCESS_TOKEN=… node scripts/e2e.mjs seed     test player + admin, a court, groups, sessions
- *   SUPABASE_SECRET_KEY=… SUPABASE_ACCESS_TOKEN=… node scripts/e2e.mjs run      seed, go through the flows, clean up
- *   SUPABASE_SECRET_KEY=… SUPABASE_ACCESS_TOKEN=… node scripts/e2e.mjs frequency  the frequency-request steps alone, after seed
- *   SUPABASE_SECRET_KEY=… SUPABASE_ACCESS_TOKEN=… node scripts/e2e.mjs cleanup  remove everything `seed` made
+ *   SUPABASE_SECRET_KEY=… node scripts/e2e.mjs seed       test player + admin, a court, groups, sessions
+ *   SUPABASE_SECRET_KEY=… node scripts/e2e.mjs run        seed, go through the flows, clean up
+ *   SUPABASE_SECRET_KEY=… node scripts/e2e.mjs frequency  the frequency-request steps alone, after seed
+ *   SUPABASE_SECRET_KEY=… node scripts/e2e.mjs cleanup    remove everything `seed` made
  *
- * The secret key is the project's (Settings → API keys); the access token is the Supabase CLI's, used only to make the
- * test admin an admin (`tennis.set_role`) and to remove the test court and groups. Nothing else in the database is
- * touched: every row this script makes is remembered in the state file (E2E_STATE, a temporary file by default) and
- * only those rows are removed. Passwords live in that file only and are never printed.
+ * The secret key is the server's SERVICE_ROLE_KEY (in /opt/supabase/.env on the server). SQL — only to make the test
+ * admin an admin (`tennis.set_role`), to read the deletion log and to remove the test court and groups — goes over SSH
+ * to the server's psql (E2E_SSH, default root@129.101.113.35 with the key ~/.ssh/tennis_timeweb). Nothing else in the
+ * database is touched: every row this script makes is remembered in the state file (E2E_STATE, a temporary file by
+ * default) and only those rows are removed. Passwords live in that file only and are never printed.
  */
 import { createClient } from '@supabase/supabase-js';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const PROJECT = 'xnxhlfuncxyzdfdmqlkb';
-const URL = `https://${PROJECT}.supabase.co`;
-const PUBLISHABLE = 'sb_publishable_Ij5UIKkrMHbdPOZeSo6gqw_2XkYypC_';
+const URL = 'https://api.tennis-id.ru';
+const PUBLISHABLE = 'sb_publishable_tQtzV7H6xImM5X2XhfqcJQ_yLnby7Xm';
+const SSH = (process.env.E2E_SSH || `-i ${join(homedir(), '.ssh', 'tennis_timeweb')} root@129.101.113.35`).split(' ');
+/** psql on the server, as the database owner; the query comes on stdin, so nothing in it is read by a shell. */
+const PSQL =
+  'PGPASSWORD=$(grep -m1 ^POSTGRES_PASSWORD= /opt/supabase/.env | cut -d= -f2-) ' +
+  'psql postgresql://supabase_admin@127.0.0.1:54322/postgres -X -q -At -v ON_ERROR_STOP=1';
 const STATE = process.env.E2E_STATE || join(tmpdir(), 'tennis-cabinet-e2e.json');
 const SECRET = process.env.SUPABASE_SECRET_KEY;
 
@@ -37,17 +42,17 @@ const saveState = (state) => {
   chmodSync(STATE, 0o600);
 };
 
-/** SQL through the CLI, for the two things the API cannot do. Values are UUIDs and e-mails this script made. */
+/** SQL on the server, for the things the API cannot do. Values are UUIDs and e-mails this script made. */
 function sql(query) {
-  if (!process.env.SUPABASE_ACCESS_TOKEN) throw new Error('SUPABASE_ACCESS_TOKEN is required for this step.');
-  execFileSync('supabase', ['db', 'query', '--linked', '--project-ref', PROJECT, query], { stdio: ['ignore', 'ignore', 'inherit'] });
+  execFileSync('ssh', [...SSH, PSQL], { input: query, stdio: ['pipe', 'ignore', 'inherit'] });
 }
 /** The rows a read-only query answers, for checks the API cannot see (the deletion log). */
 function sqlRows(query) {
-  if (!process.env.SUPABASE_ACCESS_TOKEN) throw new Error('SUPABASE_ACCESS_TOKEN is required for this step.');
-  const out = execFileSync('supabase', ['db', 'query', '--linked', '--project-ref', PROJECT, '-o', 'json', query], { stdio: ['ignore', 'pipe', 'ignore'] }).toString();
-  const parsed = JSON.parse(out.slice(out.indexOf('{')));
-  return parsed.rows ?? [];
+  const out = execFileSync('ssh', [...SSH, PSQL], {
+    input: `select coalesce(json_agg(t), '[]') from (${query}) t`,
+    stdio: ['pipe', 'pipe', 'inherit'],
+  }).toString();
+  return JSON.parse(out);
 }
 const uuidList = (ids) => {
   ids.forEach((id) => {

@@ -1,8 +1,0 @@
-{
-  "rewrites": [
-    { "source": "/auth/v1/:path*", "destination": "https://xnxhlfuncxyzdfdmqlkb.supabase.co/auth/v1/:path*" },
-    { "source": "/rest/v1/:path*", "destination": "https://xnxhlfuncxyzdfdmqlkb.supabase.co/rest/v1/:path*" },
-    { "source": "/storage/v1/:path*", "destination": "https://xnxhlfuncxyzdfdmqlkb.supabase.co/storage/v1/:path*" },
-    { "source": "/functions/v1/:path*", "destination": "https://xnxhlfuncxyzdfdmqlkb.supabase.co/functions/v1/:path*" }
-  ]
-}
