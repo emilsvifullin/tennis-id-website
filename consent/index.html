@@ -17,8 +17,8 @@
   <link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png">
   <link rel="preload" href="../assets/fonts/intertight-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="../assets/fonts/intertight-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../assets/site.css?v=fd364714">
-  <script>document.documentElement.classList.add("js")</script>
+  <link rel="stylesheet" href="../assets/site.css?v=5a89f027">
+  <script>document.documentElement.classList.add("js");try{localStorage.getItem("tennis-id-auth")&&document.documentElement.classList.add("signed-in")}catch(e){}</script>
 </head>
 <body>
   <a class="skip" href="#main">Перейти к&nbsp;содержимому</a>
@@ -34,7 +34,7 @@
         <a href="../#faq">Вопросы</a>
       </nav>
       <div class="nav__right">
-        <a class="nav__login" href="../cabinet/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.4-3 4-4.5 7-4.5s5.6 1.5 7 4.5"/></svg>Войти</a>
+        <a class="nav__login" href="../cabinet/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.4-3 4-4.5 7-4.5s5.6 1.5 7 4.5"/></svg><span class="if-out">Войти</span><span class="if-in">Кабинет</span></a>
         <a class="btn btn--chalk btn--sm nav__trial" href="../#trial">Пробное занятие</a>
         <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu" aria-label="Открыть меню"><span></span></button>
       </div>
@@ -110,7 +110,7 @@
         </div>
         <div class="footer__col">
           <span class="mono">Личный кабинет</span>
-          <a href="../cabinet/">Войти</a>
+          <a href="../cabinet/"><span class="if-out">Войти</span><span class="if-in">Кабинет</span></a>
           <a href="../#app">О&nbsp;кабинете</a>
           <a href="../support/">Поддержка</a>
           <a href="../delete-account/">Удаление аккаунта</a>

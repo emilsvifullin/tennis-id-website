@@ -129,6 +129,10 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 /* Вход в личный кабинет */
 .nav__login { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px 0 12px; border-radius: 999px; border: 1px solid rgba(245, 244, 240, 0.28); color: var(--chalk); font-size: 15px; font-weight: 500; text-decoration: none; white-space: nowrap; transition: background-color 0.2s, border-color 0.2s; }
 .nav__login svg { width: 20px; height: 20px; flex: none; }
+/* Signed in to the cabinet on this browser (set in the page's head): its links say «Кабинет», not «Войти». */
+.if-in { display: none; }
+.signed-in .if-in { display: inline; }
+.signed-in .if-out { display: none; }
 @media (hover: hover) { .nav__login:hover { background: rgba(245, 244, 240, 0.1); border-color: rgba(245, 244, 240, 0.4); } }
 /* На узких экранах шапка не вмещает и вход, и запись — вход остаётся в меню */
 @media (max-width: 600px) { .nav__login { display: none; } }
