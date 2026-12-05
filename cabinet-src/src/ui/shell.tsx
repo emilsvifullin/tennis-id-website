@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useWide } from '../lib/hooks';
 import { signOut } from '../lib/auth';
 import { href, navigate, route } from '../lib/router';
+import { clearSwipedBack, PullToRefresh, swipedBack, useEdgeBack } from './gestures';
 import { Icon, type IconName } from './icons';
 import { Avatar } from './kit';
 import { confirmBox, openPopover } from './overlays';
@@ -43,6 +44,8 @@ export function AppShell({
   const onSettings = !!me && active === settingsId;
   const view = useRef<HTMLDivElement>(null);
   useViewTransition(view);
+  useEdgeBack(view);
+  const tap = useTabTap();
   return (
     <div class={`shell${chat ? ' shell--chat' : ''}`}>
       <aside class="sidebar" aria-label="Разделы">
@@ -104,7 +107,7 @@ export function AppShell({
       <nav class="tabbar" aria-label="Разделы" style={{ '--i': index, '--n': tabs.length } as Record<string, number>}>
         <span class="tabbar__indicator" aria-hidden="true" />
         {tabs.map((tab) => (
-          <a key={tab.id} href={href(tab.id)} aria-current={tab.id === active ? 'page' : undefined}>
+          <a key={tab.id} href={href(tab.id)} aria-current={tab.id === active ? 'page' : undefined} onTouchStart={tap.start} onTouchEnd={(e) => tap.end(e, tab.id)}>
             <Icon name={tab.icon} />
             <span>{tab.label}</span>
             {!!tab.badge && (
@@ -115,8 +118,32 @@ export function AppShell({
           </a>
         ))}
       </nav>
+      <PullToRefresh />
     </div>
   );
+}
+
+/**
+ * A tab opens on the touch itself. iOS keeps the click from a tap that only stopped the page's coasting after a
+ * swipe, and the tab then took a second tap; the bar answers the finger lifting instead, as the app's does.
+ */
+function useTabTap() {
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  return {
+    start: (event: TouchEvent) => {
+      const t = event.touches[0];
+      touch.current = event.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null;
+    },
+    end: (event: TouchEvent, id: string) => {
+      const from = touch.current;
+      touch.current = null;
+      const t = event.changedTouches[0];
+      if (!from || !t || Math.hypot(t.clientX - from.x, t.clientY - from.y) > 12) return;
+      // The click that may still follow would only repeat it.
+      if (event.cancelable) event.preventDefault();
+      navigate(id);
+    },
+  };
 }
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -135,6 +162,14 @@ function useViewTransition(view: { current: HTMLDivElement | null }): void {
     const before = last.current;
     last.current = path;
     const node = view.current;
+    if (node && swipedBack) {
+      // Back by a swipe from the edge: the page it led to simply stands where the swiped one was.
+      clearSwipedBack();
+      node.getAnimations().forEach((a) => a.cancel());
+      node.style.transform = '';
+      node.classList.remove('is-swiping');
+      return;
+    }
     if (!node || before.join('/') === key || reducedMotion()) return;
     const sameTab = (before[0] ?? '') === (path[0] ?? '');
     if (sameTab && path[0] === 'chats' && window.matchMedia('(min-width: 900px)').matches) return;

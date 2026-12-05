@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { messageOf } from '../../lib/errors';
 import type { AdminSession } from '../../lib/models';
 import { addDays, dayMonth, monthEnd, ms, parts, startOfDay, time } from '../../lib/moscow';
+import { onRefresh } from '../../lib/refresh';
 import { navigate } from '../../lib/router';
 import {
   cancelDay as cancelDayCall,
@@ -15,6 +16,7 @@ import {
   weekSessions,
   weekStart,
 } from '../../state/admin';
+import { useWeekSwipe } from '../../ui/gestures';
 import { Icon } from '../../ui/icons';
 import { Button, Skeleton } from '../../ui/kit';
 import { infoBox, openMenu, Sheet, useSheet } from '../../ui/overlays';
@@ -98,6 +100,7 @@ export function AdminSchedule() {
   useEffect(() => {
     void loadSessions();
     if (catalog.value.state === 'failed') void loadCatalog();
+    return onRefresh(reloadWeeks);
   }, []);
 
   // A group closed, edited or laid out elsewhere in the cabinet: the weeks fetched before are stale.
@@ -225,7 +228,7 @@ export function AdminSchedule() {
           </div>
         </div>
 
-        <WeekStrip start={start} selected={selected} week={week} />
+        <WeekStrip start={start} selected={selected} week={week} onWeek={shiftWeek} />
 
         <div
           ref={dayRef}
@@ -244,17 +247,18 @@ export function AdminSchedule() {
         </div>
       </div>
       {plans && <PlanSheet onClose={() => setPlans(false)} />}
-      {cancelsDay && <CancelDaySheet day={selected} sessions={cancellable} onClose={() => setCancelsDay(false)} />}
+      {cancelsDay && <CancelDaySheet day={selected} sessions={cancellable} rest={started} onClose={() => setCancelsDay(false)} />}
     </Page>
   );
 }
 
-function WeekStrip({ start, selected, week }: { start: number; selected: number; week?: AdminSession[] }) {
+function WeekStrip({ start, selected, week, onWeek }: { start: number; selected: number; week?: AdminSession[]; onWeek: (by: number) => void }) {
   const index = Math.round((selected - start) / 86400000);
   const now = today();
+  const swipe = useWeekSwipe(onWeek);
   return (
-    <div class="week" role="tablist" aria-label="Дни недели">
-      <div key={start} class={`week__days${weekDirection.value ? ` is-${weekDirection.value}` : ''}`}>
+    <div class="week" role="tablist" aria-label="Дни недели" {...swipe.handlers}>
+      <div ref={swipe.days} key={start} class={`week__days${weekDirection.value ? ` is-${weekDirection.value}` : ''}`}>
         <span class="week__plaque" style={{ '--i': index } as Record<string, number>} aria-hidden="true" />
         {Array.from({ length: 7 }, (_, i) => {
           const date = addDays(start, i);
@@ -473,13 +477,13 @@ function PlanButton({ groups, picked, months }: { groups: number; picked: Set<st
 }
 
 /** «Отмена дня»: one reason for every training of the day still ahead, on one court or on all. */
-function CancelDaySheet({ day, sessions, onClose }: { day: number; sessions: AdminSession[]; onClose: () => void }) {
+function CancelDaySheet({ day, sessions, rest, onClose }: { day: number; sessions: AdminSession[]; rest: boolean; onClose: () => void }) {
   const [note, setNote] = useState('');
   const [court, setCourt] = useState<string | null>(null);
   const courts = sessions.map((s) => s.court).filter((c, i, all) => all.findIndex((o) => o.id === c.id) === i);
   const affected = sessions.filter((s) => !court || s.court.id === court);
   return (
-    <Sheet title="Отмена дня" onClose={onClose} footer={<CancelDayButton day={day} note={note} court={court} affected={affected} />}>
+    <Sheet title={rest ? 'Отмена оставшихся' : 'Отмена дня'} onClose={onClose} footer={<CancelDayButton day={day} note={note} court={court} affected={affected} />}>
       <h3 class="admin-section admin-section--sheet">{capitalized(dayText(day))}</h3>
       <div class="fields">
         <div class="field">
