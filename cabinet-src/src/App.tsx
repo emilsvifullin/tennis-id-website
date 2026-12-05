@@ -2,6 +2,7 @@ import { useSignalEffect } from '@preact/signals';
 import type { ComponentType } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { globalNotice, needsName, needsNewPassword, pendingCode, restoring, session, signOut, userId } from './lib/auth';
+import { onRefresh } from './lib/refresh';
 import { releaseSplash } from './lib/splash';
 import { storage } from './lib/storage';
 import { isAdmin, isInGroup, load, loadError, phase, profile, reset } from './state/cabinet';
@@ -50,7 +51,9 @@ function Cabinet() {
     };
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('online', onVisible);
+    const off = onRefresh(() => load(true));
     return () => {
+      off();
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('online', onVisible);
       reset();

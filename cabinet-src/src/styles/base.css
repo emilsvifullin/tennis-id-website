@@ -97,8 +97,16 @@ button:disabled { cursor: default; }
 #app { min-height: 100vh; min-height: 100dvh; }
 /* A tap is a tap: no double-tap zoom on a button or a day of the week. */
 html { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-/* Installed on the home screen, the page does not rubber-band: the tab bar and the title stay put, as an app's. */
-@media (display-mode: standalone) { html, body { overscroll-behavior: none; } }
+/* Installed on the home screen, the page springs back at its ends as an app's list does, and a pull at the top
+   fetches it again (`PullToRefresh`). A conversation keeps still: it scrolls inside itself, the composer stays put. */
+@media (display-mode: standalone) {
+  html, body { overscroll-behavior: auto; }
+  html:has(.shell--chat, .standalone-chat), html:has(.shell--chat, .standalone-chat) body { overscroll-behavior: none; }
+  /* No scroll bars at all, as in an app: iOS shows its own thin indicator only while a list moves. */
+  * { scrollbar-width: none; }
+  ::-webkit-scrollbar { display: none; width: 0; height: 0; }
+  html { scrollbar-gutter: auto; }
+}
 .boot { min-height: 100vh; min-height: 100dvh; background: var(--black); }
 
 @media (prefers-reduced-motion: reduce) {

@@ -14,6 +14,7 @@ import {
   type Training,
 } from '../../lib/schedule';
 import { pendingKey, schedule, staleSince } from '../../state/cabinet';
+import { useWeekSwipe } from '../../ui/gestures';
 import { Icon } from '../../ui/icons';
 import { openCalendar } from '../../ui/pickers';
 import { Page } from '../../ui/shell';
@@ -112,7 +113,7 @@ export function ScheduleScreen() {
               </button>
             </div>
           </div>
-          <PlayerWeek start={start} day={day} trainings={trainings} schedule={s} next={next} now={now} direction={direction} onPick={go} />
+          <PlayerWeek start={start} day={day} trainings={trainings} schedule={s} next={next} now={now} direction={direction} onPick={go} onWeek={shiftWeek} />
           {current ? (
             <SessionPanel
               key={trainingKey(current)}
@@ -175,6 +176,7 @@ function PlayerWeek({
   now,
   direction,
   onPick,
+  onWeek,
 }: {
   start: number;
   day: number;
@@ -184,9 +186,11 @@ function PlayerWeek({
   now: number;
   direction: 'next' | 'prev' | null;
   onPick: (day: number, key?: string) => void;
+  onWeek: (by: number) => void;
 }) {
   const index = Math.round((day - start) / 86400000);
   const today = startOfDay(now);
+  const swipe = useWeekSwipe(onWeek);
   const onKey = (event: KeyboardEvent) => {
     const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
     if (!by) return;
@@ -195,8 +199,8 @@ function PlayerWeek({
     requestAnimationFrame(() => document.querySelector<HTMLElement>('.week__day.is-chosen')?.focus());
   };
   return (
-    <div class="week week--player" role="tablist" aria-label="Дни недели" onKeyDown={onKey}>
-      <div key={start} class={`week__days${direction ? ` is-${direction}` : ''}`}>
+    <div class="week week--player" role="tablist" aria-label="Дни недели" onKeyDown={onKey} {...swipe.handlers}>
+      <div ref={swipe.days} key={start} class={`week__days${direction ? ` is-${direction}` : ''}`}>
         <span class="week__plaque" style={{ '--i': index } as Record<string, number>} aria-hidden="true" />
         {Array.from({ length: 7 }, (_, i) => {
           const date = addDays(start, i);

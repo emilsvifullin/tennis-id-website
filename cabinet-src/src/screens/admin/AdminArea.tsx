@@ -2,8 +2,9 @@ import { useEffect } from 'preact/hooks';
 import { useWide } from '../../lib/hooks';
 import { fullName } from '../../lib/models';
 import { refreshPush } from '../../lib/push';
+import { onRefresh } from '../../lib/refresh';
 import { navigate, route } from '../../lib/router';
-import { newTrials, openFrequencyRequests, pendingPayments, startAdmin, stopAdmin, unreadThreads } from '../../state/admin';
+import { newTrials, openFrequencyRequests, pendingPayments, refreshAdmin, startAdmin, stopAdmin, unreadThreads } from '../../state/admin';
 import { profile } from '../../state/cabinet';
 import { AppShell, type Tab } from '../../ui/shell';
 import { AdminChats } from './AdminChats';
@@ -33,7 +34,11 @@ export function AdminArea() {
   useEffect(() => {
     startAdmin();
     void refreshPush(true);
-    return () => stopAdmin();
+    const off = onRefresh(refreshAdmin);
+    return () => {
+      off();
+      stopAdmin();
+    };
   }, []);
 
   const tabs: Tab[] = [

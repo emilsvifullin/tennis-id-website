@@ -121,3 +121,26 @@
 
 /* Under the launch splash the first screen waits, already laid out: its entrance plays as the splash lets it in. */
 html:has(#splash:not(.is-leaving)) #app * { animation-play-state: paused !important; }
+
+/* ---------- Pull to refresh ---------- */
+/* A small glass circle under the status bar: its ring draws as the page is pulled and spins while it refreshes. */
+/* Never higher than just under the Dynamic Island, even before the safe-area inset is known. */
+.ptr {
+  position: fixed; z-index: 60; left: 50%; top: max(calc(var(--safe-top) + 10px), 64px);
+  display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%;
+  background: rgba(30, 28, 26, 0.72); box-shadow: inset 0 0 0 1px var(--glass-line), 0 8px 24px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(20px) saturate(160%); -webkit-backdrop-filter: blur(20px) saturate(160%);
+  color: var(--fg-3); pointer-events: none; visibility: hidden;
+  /* Let go: it rises back and fades, and only then leaves the page. */
+  transition: transform 0.36s var(--ease-smooth), opacity 0.3s var(--ease), color var(--quick), visibility 0s linear 0.36s;
+}
+.ptr.is-on { visibility: visible; transition: color var(--quick); }
+.ptr.is-ready, .ptr.is-busy { color: var(--clay-text); }
+.ptr.is-busy { transition: transform 0.36s var(--ease-smooth), opacity 0.3s var(--ease), color var(--quick); }
+.ptr svg { width: 22px; height: 22px; transform: rotate(-90deg); }
+.ptr circle { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.ptr.is-busy svg { animation: spin 0.8s linear infinite; }
+
+/* ---------- Swipe back from the edge ---------- */
+/* The page being taken back casts a shadow on its left edge, over the dark under it, as a pushed page on iOS. */
+.view.is-swiping { box-shadow: -18px 0 40px rgba(0, 0, 0, 0.5); }

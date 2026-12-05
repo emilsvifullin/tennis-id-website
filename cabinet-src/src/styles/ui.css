@@ -374,7 +374,7 @@ button.link::after { content: ""; position: absolute; inset: -6px -8px; }
 .weekbar__arrows svg { width: 19px; height: 19px; stroke-width: 2.2; }
 .fade-in { animation: fade-in var(--quick) var(--ease) both; }
 
-.week { overflow: hidden; margin: 0 -2px 16px; padding: 0 2px; }
+.week { overflow: hidden; margin: 0 -2px 16px; padding: 0 2px; touch-action: pan-y; }
 .week__days { position: relative; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
 .week__days.is-next { animation: week-next 0.42s var(--ease-smooth) both; }
 .week__days.is-prev { animation: week-prev 0.42s var(--ease-smooth) both; }

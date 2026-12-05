@@ -509,6 +509,11 @@ export function startAdmin(): void {
   document.addEventListener('visibilitychange', onVisible);
 }
 
+/** A pull on the page: every list of the club's panel comes again from the server, the shown ones kept meanwhile. */
+export async function refreshAdmin(): Promise<void> {
+  await Promise.all([loadThreads(), loadPayments(), loadTrials(), loadFrequencyRequests(), loadPlayers(playersQuery.value), loadCatalog(), loadSessions()]);
+}
+
 export function stopAdmin(): void {
   if (feed) void backend.client.removeChannel(feed);
   feed = null;
