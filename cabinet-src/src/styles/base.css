@@ -38,8 +38,8 @@
   --r-lg: 28px;
   --gutter: 16px;
   --tabbar-h: 64px;
-  --safe-top: env(safe-area-inset-top, 0px);
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* The safe-area insets are written as env() where they are used, never through a custom property: opened from the
+     home screen, iOS can keep a property computed from env() at the zero it had before the app was laid out. */
 
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -54,13 +54,11 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; background: var(--black); height: 100%; }
-/* Windows and Linux draw a scrollbar that takes room: its place is kept always, so a page that scrolls and one that
-   does not stand in exactly the same spot, and nothing shifts sideways from tab to tab. */
-html { scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: rgba(245, 244, 240, 0.18) transparent; }
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 999px; background: rgba(245, 244, 240, 0.18) padding-box; }
-::-webkit-scrollbar-thumb:hover { background-color: rgba(245, 244, 240, 0.3); }
-::-webkit-scrollbar-track { background: transparent; }
+/* No scroll bars anywhere, on a phone or a computer, as in the app: the page scrolls under the wheel and the finger
+   all the same. A two-finger swipe across is the cabinet's (days, weeks, back), never the browser's «back». */
+html { scrollbar-width: none; overscroll-behavior-x: none; }
+* { scrollbar-width: none; }
+::-webkit-scrollbar { display: none; width: 0; height: 0; }
 body {
   margin: 0;
   min-height: 100%;
@@ -84,6 +82,9 @@ button:disabled { cursor: default; }
 ::selection { background: var(--clay); color: var(--black); }
 :focus { outline: none; }
 :focus-visible { outline: 2px solid var(--clay); outline-offset: 3px; border-radius: 10px; }
+/* The ring shows only while the cabinet is walked with Tab: a shortcut (a screenshot, ⌘K) or a click leaves none. */
+html:not(.is-tabbing) :focus-visible, html:not(.is-tabbing) .toggle input:focus-visible + span { outline: none; }
+html:not(.is-tabbing) .segmented:has(button:focus-visible) .segmented__thumb { box-shadow: 0 3px 8px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
 [hidden] { display: none !important; }
 .sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .nowrap { white-space: nowrap; }
@@ -100,12 +101,8 @@ html { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 /* Installed on the home screen, the page springs back at its ends as an app's list does, and a pull at the top
    fetches it again (`PullToRefresh`). A conversation keeps still: it scrolls inside itself, the composer stays put. */
 @media (display-mode: standalone) {
-  html, body { overscroll-behavior: auto; }
+  html, body { overscroll-behavior-y: auto; }
   html:has(.shell--chat, .standalone-chat), html:has(.shell--chat, .standalone-chat) body { overscroll-behavior: none; }
-  /* No scroll bars at all, as in an app: iOS shows its own thin indicator only while a list moves. */
-  * { scrollbar-width: none; }
-  ::-webkit-scrollbar { display: none; width: 0; height: 0; }
-  html { scrollbar-gutter: auto; }
 }
 .boot { min-height: 100vh; min-height: 100dvh; background: var(--black); }
 

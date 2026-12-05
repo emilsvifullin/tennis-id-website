@@ -162,12 +162,17 @@ function useViewTransition(view: { current: HTMLDivElement | null }): void {
     const before = last.current;
     last.current = path;
     const node = view.current;
-    if (node && swipedBack) {
-      // Back by a swipe from the edge: the page it led to simply stands where the swiped one was.
-      clearSwipedBack();
+    // Whatever a gesture left on the view (a swipe back or a pull in the middle of its motion), the new page stands
+    // in its place: never off to the side or lowered, with only the photo behind it to see.
+    if (node && (swipedBack || node.style.transform || node.classList.contains('is-swiping'))) {
       node.getAnimations().forEach((a) => a.cancel());
       node.style.transform = '';
+      node.style.transition = '';
       node.classList.remove('is-swiping');
+    }
+    if (node && swipedBack) {
+      // Back by a swipe: the page it led to simply stands where the swiped one was.
+      clearSwipedBack();
       return;
     }
     if (!node || before.join('/') === key || reducedMotion()) return;

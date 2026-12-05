@@ -20,6 +20,12 @@ window.addEventListener('vite:preloadError', (event) => {
 
 followViewport();
 followPointer();
+
+// Focus rings only for walking the cabinet with Tab (see base.css): the first Tab turns them on, a click or a touch off.
+window.addEventListener('keydown', (event) => {
+  if (event.key === 'Tab') document.documentElement.classList.add('is-tabbing');
+});
+window.addEventListener('pointerdown', () => document.documentElement.classList.remove('is-tabbing'), { passive: true });
 preloadFirstScreen(hasStoredSession());
 void findReachableOrigin().finally(() => void observeSession());
 

@@ -1,11 +1,11 @@
 /* ---------- Shell: tab bar on a phone, sidebar on a wide screen ---------- */
 .shell { min-height: 100vh; min-height: 100dvh; }
-.shell__main { position: relative; min-height: 100vh; min-height: 100dvh; padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 20px); }
+.shell__main { position: relative; min-height: 100vh; min-height: 100dvh; padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 20px); }
 
 .tabbar {
   position: fixed; z-index: 50;
   /* As low as the system's own tab bar: just over the home indicator, not a whole inset above it. */
-  left: 50%; bottom: max(10px, calc(var(--safe-bottom) - 12px));
+  left: 50%; bottom: max(10px, calc(env(safe-area-inset-bottom, 0px) - 12px));
   transform: translateX(-50%);
   display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
   width: min(420px, calc(100% - 24px)); height: var(--tabbar-h);
@@ -133,7 +133,7 @@
   .wall { background-position: center 20%; }
   .wall::after { background: linear-gradient(to bottom, rgba(8, 8, 8, 0.55) 0%, rgba(8, 8, 8, 0.35) 30%, rgba(8, 8, 8, 0.75) 62%, var(--black) 100%); }
 }
-.page { position: relative; z-index: 1; width: 100%; max-width: var(--column); margin: 0 auto; padding: calc(var(--safe-top) + 18px) var(--gutter) 0; }
+.page { position: relative; z-index: 1; width: 100%; max-width: var(--column); margin: 0 auto; padding: calc(env(safe-area-inset-top, 0px) + 18px) var(--gutter) 0; }
 @media (min-width: 600px) { .page { padding-left: 24px; padding-right: 24px; } }
 @media (min-width: 900px) { .page { padding-top: 40px; padding-left: 40px; padding-right: 40px; } }
 /* One column for every page on a wide screen: the title, the lists and the schedule start at the same edge on each

@@ -41,6 +41,17 @@
 </head>
 <body>
   <div class="splash" id="splash" role="img" aria-label="Tennis ID — загрузка"><div class="splash__ball"><div class="splash__light"></div></div></div>
+  <script>
+    /* From the home screen iOS can start the app a status bar short of the screen and stretch it a moment later:
+       the ball is centred on the whole screen from the start, so it does not jump down when that happens. */
+    (function () {
+      var splash = document.getElementById('splash');
+      if (!splash || !(matchMedia('(display-mode: standalone)').matches || navigator.standalone)) return;
+      var full = matchMedia('(orientation: portrait)').matches ? screen.height : screen.width;
+      var gap = full - innerHeight;
+      if (gap > 0 && gap <= 80) { splash.style.bottom = 'auto'; splash.style.height = full + 'px'; }
+    })();
+  </script>
   <div id="app"><div class="boot" aria-hidden="true"></div></div>
   <noscript><p class="noscript">Личный кабинет работает с включённым JavaScript.</p></noscript>
   <script type="module" src="/src/main.tsx"></script>

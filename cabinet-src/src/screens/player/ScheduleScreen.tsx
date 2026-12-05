@@ -199,7 +199,7 @@ function PlayerWeek({
     requestAnimationFrame(() => document.querySelector<HTMLElement>('.week__day.is-chosen')?.focus());
   };
   return (
-    <div class="week week--player" role="tablist" aria-label="Дни недели" onKeyDown={onKey} {...swipe.handlers}>
+    <div ref={swipe.strip} class="week week--player" role="tablist" aria-label="Дни недели" onKeyDown={onKey} {...swipe.handlers}>
       <div ref={swipe.days} key={start} class={`week__days${direction ? ` is-${direction}` : ''}`}>
         <span class="week__plaque" style={{ '--i': index } as Record<string, number>} aria-hidden="true" />
         {Array.from({ length: 7 }, (_, i) => {

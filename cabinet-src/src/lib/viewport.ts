@@ -14,6 +14,14 @@ const fields = 'input:not([type="checkbox"]):not([type="radio"]):not([type="file
 export function followViewport(): void {
   const vv = window.visualViewport;
   if (!vv) return;
+  let touching = false;
+  window.addEventListener('touchstart', () => (touching = true), { passive: true });
+  const lift = (event: TouchEvent) => {
+    touching = event.touches.length > 0;
+    if (!touching) sync();
+  };
+  window.addEventListener('touchend', lift, { passive: true });
+  window.addEventListener('touchcancel', lift, { passive: true });
   let frame = 0;
   const sync = () => {
     cancelAnimationFrame(frame);
@@ -25,7 +33,9 @@ export function followViewport(): void {
       const focused = document.activeElement as HTMLElement | null;
       const typing = !!focused?.matches(fields);
       if (root.scrollHeight <= height + 2) {
-        if (window.scrollY || vv.offsetTop) window.scrollTo(0, 0);
+        // Panned away and left there (by the keyboard), not pulled past the top: a finger on the screen or a scroll
+        // below zero is the page's rubber band, and pulling it back each frame would make it shake.
+        if (!touching && (window.scrollY > 0 || vv.offsetTop > 0)) window.scrollTo(0, 0);
       } else if (keyboard && typing) {
         focused?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       }

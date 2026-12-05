@@ -16,7 +16,7 @@ import {
   weekSessions,
   weekStart,
 } from '../../state/admin';
-import { useWeekSwipe } from '../../ui/gestures';
+import { useDaySwipe, useWeekSwipe } from '../../ui/gestures';
 import { Icon } from '../../ui/icons';
 import { Button, Skeleton } from '../../ui/kit';
 import { infoBox, openMenu, Sheet, useSheet } from '../../ui/overlays';
@@ -137,49 +137,20 @@ export function AdminSchedule() {
     go(weekStart(today()) === target ? today() : addDays(selected, by * 7));
   };
 
-  // A swipe of the day's list turns the day, as the app's drag does: the list follows the finger, and past a third
-  // of the way (or with a quick flick) the next day comes in from that side; otherwise it settles back.
-  const swipe = useRef<{ x: number; y: number; id: number; t: number; dx: number; on: boolean } | null>(null);
+  // A swipe anywhere below the strip turns the day, as the app's drag does: the list follows the finger, and past a
+  // third of the way (or with a quick flick) the next day comes in from that side; otherwise it settles back.
   const dayRef = useRef<HTMLDivElement>(null);
-  const page = () => dayRef.current?.firstElementChild as HTMLElement | null;
-  const onPointerDown = (event: PointerEvent) => {
-    if (event.pointerType === 'mouse') return;
-    swipe.current = { x: event.clientX, y: event.clientY, id: event.pointerId, t: performance.now(), dx: 0, on: false };
-  };
-  const onPointerMove = (event: PointerEvent) => {
-    const s = swipe.current;
-    if (!s || s.id !== event.pointerId) return;
-    const dx = event.clientX - s.x;
-    const dy = event.clientY - s.y;
-    if (!s.on) {
-      if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) s.on = true;
-      else if (Math.abs(dy) > 10) swipe.current = null;
-      if (!s.on) return;
-    }
-    s.dx = dx;
-    const node = page();
-    if (node) {
-      node.style.transition = 'none';
-      node.style.transform = `translateX(${dx * 0.85}px)`;
-      node.style.opacity = String(1 - Math.min(0.5, Math.abs(dx) / 600));
-    }
-  };
-  const settle = () => {
-    const node = page();
-    if (!node) return;
-    node.style.transition = 'transform 0.36s var(--ease-smooth), opacity 0.3s var(--ease)';
-    node.style.transform = '';
-    node.style.opacity = '';
-  };
-  const onPointerUp = (event: PointerEvent) => {
-    const s = swipe.current;
-    swipe.current = null;
-    if (!s || s.id !== event.pointerId || !s.on) return;
-    const width = dayRef.current?.clientWidth ?? 360;
-    const speed = Math.abs(s.dx) / Math.max(1, performance.now() - s.t);
-    if (Math.abs(s.dx) > width / 3 || (Math.abs(s.dx) > 40 && speed > 0.5)) go(addDays(selected, s.dx < 0 ? 1 : -1));
-    else settle();
-  };
+  const [swipes, setSwipes] = useState(0);
+  const daySwipe = useDaySwipe(
+    () => dayRef.current?.firstElementChild as HTMLElement | null,
+    (by) => {
+      setSwipes((n) => n + 1);
+      go(addDays(chosenDay.value, by));
+    },
+  );
+  // From one day without trainings to another nothing on the page changes, so a tap on a day does not slide the
+  // same «Тренировок нет» out and in again; only a swipe, which moved it with the finger, brings the next one in.
+  const pageKey = week && !daySessions.length ? `empty-${swipes}` : String(selected);
 
   const menu = (anchor: HTMLElement) =>
     openMenu(anchor, [
@@ -230,18 +201,8 @@ export function AdminSchedule() {
 
         <WeekStrip start={start} selected={selected} week={week} onWeek={shiftWeek} />
 
-        <div
-          ref={dayRef}
-          class="admin-day"
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={() => {
-            swipe.current = null;
-            settle();
-          }}
-        >
-          <div key={selected} class={`admin-day__page${direction.value ? ` is-${direction.value}` : ''}`}>
+        <div ref={dayRef} class="admin-day" {...daySwipe}>
+          <div key={pageKey} class={`admin-day__page${direction.value ? ` is-${direction.value}` : ''}`}>
             <DayList week={week} sessions={daySessions} onPlan={() => setPlans(true)} />
           </div>
         </div>
@@ -257,7 +218,7 @@ function WeekStrip({ start, selected, week, onWeek }: { start: number; selected:
   const now = today();
   const swipe = useWeekSwipe(onWeek);
   return (
-    <div class="week" role="tablist" aria-label="Дни недели" {...swipe.handlers}>
+    <div ref={swipe.strip} class="week" role="tablist" aria-label="Дни недели" {...swipe.handlers}>
       <div ref={swipe.days} key={start} class={`week__days${weekDirection.value ? ` is-${weekDirection.value}` : ''}`}>
         <span class="week__plaque" style={{ '--i': index } as Record<string, number>} aria-hidden="true" />
         {Array.from({ length: 7 }, (_, i) => {
