@@ -61,6 +61,9 @@ export function followViewport(): void {
       return false;
     }
   })();
+  // The note was just undone by something that came up right after a tap and has not been typed into yet: Safari's
+  // passwords' sheet looks the same as a keyboard, and goes away taking the field with it, nothing typed.
+  let doubt = false;
   const noteSoftKeyboard = (none: boolean) => {
     if (none === noSoftKeyboard) return;
     noSoftKeyboard = none;
@@ -112,13 +115,21 @@ export function followViewport(): void {
     root.style.setProperty('--viewport-top', `${authZoomed ? 0 : vv.offsetTop}px`);
     if (keyboard && !auth && !guessing) keyboardHeight = height;
     if (!guessing && !authZoomed) {
+      const held = !!(document.activeElement as HTMLElement | null)?.matches(fields);
       // Only a keyboard brought up by a finger on a field counts as one: the passwords' sheet that Safari opens by
       // itself after a reload takes the bottom away too, and would set the card guessing again on the next tap.
       if (keyboard) {
-        if (performance.now() - tappedAt < 1500 && (document.activeElement as HTMLElement | null)?.matches(fields))
+        if (held && performance.now() - tappedAt < 1500 && noSoftKeyboard) {
           noteSoftKeyboard(false);
+          doubt = true;
+        }
       }
-      else if (opening && (document.activeElement as HTMLElement | null)?.matches(fields)) noteSoftKeyboard(true);
+      // A field taken with nothing coming up, or the bottom given back while a field is still held: a phone's own
+      // keyboard stays as long as its field does, so what went was Safari's passwords' sheet, not a keyboard.
+      else if (held && (opening || root.classList.contains('has-keyboard'))) {
+        noteSoftKeyboard(true);
+        doubt = false;
+      }
       opening = false;
     }
     root.classList.toggle('has-keyboard', keyboard);
@@ -148,8 +159,14 @@ export function followViewport(): void {
     sync();
   });
   vv.addEventListener('scroll', () => sync());
+  document.addEventListener('input', () => (doubt = false), true);
   // The keyboard closed with nothing in its place: the page comes back to where it belongs.
   document.addEventListener('focusout', (event) => {
+    // Gone with nothing typed and no other field taking over: that was the passwords' sheet, the note stands again.
+    if (doubt && !(event.relatedTarget instanceof HTMLElement && event.relatedTarget.matches(fields))) {
+      doubt = false;
+      noteSoftKeyboard(true);
+    }
     // Sign-in: the field let go with no other field taking it, so the keyboard is going down. Known at once from
     // where the focus goes; waiting for the next task already loses frames of the keyboard's own motion.
     const to = event.relatedTarget;
