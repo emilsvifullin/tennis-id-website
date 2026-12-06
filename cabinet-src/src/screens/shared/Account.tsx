@@ -1,18 +1,19 @@
 import { signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { CODE_LENGTH, codeProblem, confirmEmailChange, emailProblem, requestEmailChange, session, signOut, userId } from '../../lib/auth';
+import { codeProblem, confirmEmailChange, emailProblem, requestEmailChange, session, signOut, userId } from '../../lib/auth';
 import { removeFolder, rpc, upload } from '../../lib/backend';
 import { ApiError, messageOf, toApiError } from '../../lib/errors';
 import { formatPhone, isBlankPhone, maskEmail, normalizePhone } from '../../lib/format';
+import { isIOS } from '../../lib/push';
 import { fullName } from '../../lib/models';
 import { load, profile, saveProfile, setAvatar } from '../../state/cabinet';
 import { Icon } from '../../ui/icons';
-import { Avatar, Button, Row, Spinner } from '../../ui/kit';
+import { Avatar, Button, CodeInput, Row, Spinner } from '../../ui/kit';
 import { alertBox, confirmBox, infoBox, Sheet, toast, useSheet } from '../../ui/overlays';
 
 /**
  * The account's own settings, the same for a player and the club's administrator: the photo and the name, the
- * address for signing in (changed with a code), the privacy policy and deleting the account, installing the cabinet
+ * address for signing in (changed with a code from each address), the privacy policy and deleting the account, installing the cabinet
  * on the home screen, signing out.
  */
 
@@ -268,16 +269,22 @@ export function EmailRow() {
 function EmailChangeSheet({ onClose }: { onClose: () => void }) {
   const [step, setStep] = useState<'email' | 'code'>('email');
   const [email, setEmail] = useState('');
+  const [sentAt, setSentAt] = useState(0);
+  // The address the account has now: one of the two codes comes to it.
+  const [current] = useState(() => profile.value?.email ?? session.value?.user.email ?? '');
   return (
     <Sheet title={step === 'email' ? 'Новая почта' : 'Проверьте почту'} onClose={onClose}>
       {step === 'email' ? (
         <NewEmail
           email={email}
           setEmail={setEmail}
-          onSent={() => setStep('code')}
+          onSent={() => {
+            setSentAt(Date.now());
+            setStep('code');
+          }}
         />
       ) : (
-        <EmailCode email={email.trim()} onBack={() => setStep('email')} />
+        <EmailCodes current={current} next={email.trim()} sentAt={sentAt} onBack={() => setStep('email')} />
       )}
     </Sheet>
   );
@@ -342,34 +349,76 @@ function NewEmail({ email, setEmail, onSent }: { email: string; setEmail: (v: st
   );
 }
 
-function EmailCode({ email, onBack }: { email: string; onBack: () => void }) {
+type Letter = 'current' | 'next';
+const LETTERS: Letter[] = ['current', 'next'];
+const both = <T,>(value: T): Record<Letter, T> => ({ current: value, next: value });
+
+/**
+ * A code from each of the two letters, the one to the current address and the one to the new: each is checked on
+ * its own, in any order, and the address changes once both are in.
+ */
+function EmailCodes({ current, next, sentAt: firstSentAt, onBack }: { current: string; next: string; sentAt: number; onBack: () => void }) {
   const sheet = useSheet();
-  const [code, setCode] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [sentAt, setSentAt] = useState(Date.now());
+  const [codes, setCodes] = useState(both(''));
+  const [accepted, setAccepted] = useState(both(false));
+  const [errors, setErrors] = useState(both<string | null>(null));
+  const [checking, setChecking] = useState<Letter | null>(null);
+  const [resendError, setResendError] = useState<string | null>(null);
+  const [sentAt, setSentAt] = useState(firstSentAt);
   const [now, setNow] = useState(Date.now());
-  const ref = useRef<HTMLInputElement>(null);
+  const refs = { current: useRef<HTMLInputElement>(null), next: useRef<HTMLInputElement>(null) };
+  const firstRef = refs.current;
   useEffect(() => {
-    ref.current?.focus();
+    firstRef.current?.focus();
     const t = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(t);
-  }, []);
+  }, [firstRef]);
   const wait = Math.max(0, 60 - Math.floor((now - sentAt) / 1000));
+  const address = (letter: Letter) => (letter === 'current' ? current : next);
 
-  const confirm = async (value: string) => {
+  const finish = async () => {
+    await load(true);
+    // The session has the new address at once; the profile shows it even if its answer is a moment behind.
+    const me = profile.value;
+    if (me && me.email.toLowerCase() !== next.toLowerCase()) profile.value = { ...me, email: next };
+    toast('Почта изменена');
+    sheet.dismiss();
+  };
+
+  const confirm = async (letter: Letter, value: string) => {
+    if (checking || accepted[letter]) return;
     const problem = codeProblem(value);
-    if (problem) return setError(problem.text);
-    setBusy(true);
+    if (problem) return setErrors((e) => ({ ...e, [letter]: problem.text }));
+    setChecking(letter);
     try {
-      await confirmEmailChange(email, value);
-      await load(true);
-      toast('Почта изменена');
-      sheet.dismiss();
+      const other: Letter = letter === 'current' ? 'next' : 'current';
+      // Done with a session; done also when both codes are in, whatever the answer carries.
+      if ((await confirmEmailChange(address(letter), value, sentAt)) || accepted[other]) {
+        await finish();
+        return;
+      }
+      setAccepted((a) => ({ ...a, [letter]: true }));
+      refs[other].current?.focus();
     } catch (err) {
-      setError((err as Error).message);
+      setErrors((e) => ({ ...e, [letter]: (err as Error).message }));
     } finally {
-      setBusy(false);
+      setChecking(null);
+    }
+  };
+
+  const resend = async () => {
+    setResendError(null);
+    try {
+      await requestEmailChange(next);
+      // New letters, new codes: the ones entered before no longer count.
+      setSentAt(Date.now());
+      setCodes(both(''));
+      setAccepted(both(false));
+      setErrors(both<string | null>(null));
+      toast('Новые коды отправлены');
+      refs.current.current?.focus();
+    } catch (err) {
+      setResendError((err as Error).message);
     }
   };
 
@@ -379,59 +428,59 @@ function EmailCode({ email, onBack }: { email: string; onBack: () => void }) {
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        void confirm(code);
+        const letter = LETTERS.find((l) => !accepted[l]);
+        if (letter) void confirm(letter, codes[letter]);
       }}
     >
-      <p class="lead">
-        Код отправлен на <b class="nowrap">{email}</b>
-      </p>
-      <div class="fields">
-        <div class="field">
-          <label class="sr-only" for="email-code">
-            Код
-          </label>
-          <input
-            ref={ref}
-            id="email-code"
-            class="auth__code"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={CODE_LENGTH}
-            placeholder="Код"
-            value={code}
-            onInput={(e) => {
-              const value = (e.currentTarget as HTMLInputElement).value.replace(/\D/g, '').slice(0, CODE_LENGTH);
-              (e.currentTarget as HTMLInputElement).value = value;
-              setCode(value);
-              setError(null);
-              if (value.length === CODE_LENGTH && !busy) void confirm(value);
-            }}
-          />
+      <p class="lead">{'Письма с\u00a0кодами отправлены на\u00a0текущую и\u00a0на\u00a0новую почту. Почта сменится, когда вы введёте оба кода.'}</p>
+      {LETTERS.map((letter) => (
+        <div key={letter} class="code-pair">
+          <p class="code-pair__label" id={`email-code-${letter}-label`}>
+            Код из письма на <b>{address(letter)}</b>
+          </p>
+          <div class="fields">
+            <div class="field">
+              <CodeInput
+                id={`email-code-${letter}`}
+                inputRef={refs[letter]}
+                label={`Код из письма на ${address(letter)}`}
+                value={codes[letter]}
+                disabled={accepted[letter]}
+                invalid={!!errors[letter]}
+                onInput={(value) => {
+                  setCodes((c) => ({ ...c, [letter]: value }));
+                  setErrors((e) => ({ ...e, [letter]: null }));
+                }}
+                onComplete={(value) => void confirm(letter, value)}
+              />
+              {accepted[letter] ? (
+                <span class="field__end code-pair__mark">
+                  <Icon name="check" label="Код принят" />
+                </span>
+              ) : checking === letter ? (
+                <span class="field__end code-pair__mark">
+                  <Spinner label="Проверка кода" />
+                </span>
+              ) : null}
+            </div>
+          </div>
+          {errors[letter] && (
+            <p class="notice notice--error" role="alert">
+              {errors[letter]}
+            </p>
+          )}
         </div>
-      </div>
-      {error && (
+      ))}
+      {resendError && (
         <p class="notice notice--error" role="alert">
-          {error}
+          {resendError}
         </p>
       )}
-      <Button type="submit" block busy={busy}>
+      <Button type="submit" block busy={checking !== null}>
         Подтвердить
       </Button>
-      <button
-        type="button"
-        class="auth__resend"
-        disabled={wait > 0}
-        onClick={async () => {
-          try {
-            await requestEmailChange(email);
-            setSentAt(Date.now());
-            toast('Новый код отправлен');
-          } catch (err) {
-            setError((err as Error).message);
-          }
-        }}
-      >
-        {wait > 0 ? `Отправить код ещё раз через 0:${String(wait).padStart(2, '0')}` : 'Отправить код ещё раз'}
+      <button type="button" class="auth__resend" disabled={wait > 0} onClick={() => void resend()}>
+        {wait > 0 ? `Отправить коды ещё раз через ${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, '0')}` : 'Отправить коды ещё раз'}
       </button>
       <button type="button" class="btn btn--plain btn--block" onClick={onBack}>
         Другая почта
@@ -497,7 +546,6 @@ window.addEventListener('beforeinstallprompt', (event) => {
 window.addEventListener('appinstalled', () => (installPrompt.value = null));
 
 const standalone = () => matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
-const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 /** «На экран «Домой»»: the browser's own install prompt, or how to do it on an iPhone. */
 export function InstallSection() {

@@ -37,15 +37,31 @@ const client: SupabaseClient = createClient(API_ORIGIN, PUBLISHABLE_KEY, {
 
 export const backend = { client };
 
+/**
+ * Looks at a refusal before it is shown: a promise when the refusal is to be settled first (the club's call refused
+ * before the second step of sign-in), true when the call may then be made again.
+ */
+type Gate = (failure: ApiError) => Promise<boolean> | null;
+let gate: Gate | null = null;
+
+export function setGate(next: Gate | null): void {
+  gate = next;
+}
+
 /** Calls a `public.tennis_*` function and returns its answer, or throws an `ApiError` in the club's words. */
-export async function rpc<T>(fn: string, params: Record<string, unknown> = {}): Promise<T> {
+export async function rpc<T>(fn: string, params: Record<string, unknown> = {}, again = true): Promise<T> {
   let result: { data: unknown; error: unknown };
   try {
     result = await client.rpc(fn, params);
   } catch (error) {
     result = { data: null, error };
   }
-  if (result.error) throw toApiError(result.error);
+  if (result.error) {
+    const failure = toApiError(result.error);
+    const settled = again ? gate?.(failure) : null;
+    if (settled && (await settled)) return rpc<T>(fn, params, false);
+    throw failure;
+  }
   if (KEPT.has(fn)) keep(fn, result.data);
   return result.data as T;
 }

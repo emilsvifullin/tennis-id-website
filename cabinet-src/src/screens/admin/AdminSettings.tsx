@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { secondStepPassed } from '../../lib/auth';
 import { messageOf } from '../../lib/errors';
 import { formatPhone, isBlankPhone, normalizePhone } from '../../lib/format';
 import { fullName, type TransferDetails } from '../../lib/models';
@@ -19,6 +20,7 @@ export function AdminSettingsRoot() {
     <Page wall="club" documentTitle="Настройки">
       <ProfileHeader />
       <ProfileFields />
+      <SecondStepSection />
       <section class="section">
         <div class="group">
           <LinkRow to="settings/groups" icon="people" title="Группы и корты" />
@@ -35,6 +37,18 @@ export function AdminSettingsRoot() {
       <PrivacySection club />
       <SignOutSection />
     </Page>
+  );
+}
+
+/** The second step of sign-in, on for the club's administrator: said here, not turned off from here. */
+function SecondStepSection() {
+  if (!secondStepPassed.value) return null;
+  return (
+    <section class="section">
+      <div class="group">
+        <Row icon="shield" title="Двухфакторный вход включён" />
+      </div>
+    </section>
   );
 }
 

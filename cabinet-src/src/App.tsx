@@ -1,7 +1,19 @@
 import { useSignalEffect } from '@preact/signals';
 import type { ComponentType } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { globalNotice, needsName, needsNewPassword, pendingCode, restoring, retrySession, session, signOut, unreachable, userId } from './lib/auth';
+import {
+  globalNotice,
+  needsName,
+  needsNewPassword,
+  needsSecondStep,
+  pendingCode,
+  restoring,
+  retrySession,
+  session,
+  signOut,
+  unreachable,
+  userId,
+} from './lib/auth';
 import { onRefresh } from './lib/refresh';
 import { releaseSplash } from './lib/splash';
 import { storage } from './lib/storage';
@@ -73,6 +85,8 @@ function Cabinet() {
   // Failed before anything could be shown, the profile itself or the player's schedule after it: say so, with «Повторить».
   if (phase.value === 'failed') return <LoadFailed />;
   if (!ready) return <CabinetSkeleton club={storage.get(LAST_CABINET) === 'club'} />;
+  // The club's panel only after the second step of sign-in: nothing of it shows before the code is entered.
+  if (needsSecondStep(isAdmin.value)) return <Area key="second-step" name="secondStep" />;
   // Keyed: a player added to a group while the waiting screen is open (or a role changed) gets the new area at once.
   if (isAdmin.value) return <Area key="admin" name="admin" />;
   if (isInGroup.value) return <Area key="player" name="player" />;
@@ -85,6 +99,7 @@ function Cabinet() {
  */
 const AREAS = {
   auth: () => import('./screens/auth/AuthScreen').then((m) => m.AuthScreen),
+  secondStep: () => import('./screens/auth/AuthScreen').then((m) => m.SecondStepScreen),
   player: () => import('./screens/player/PlayerArea').then((m) => m.PlayerArea),
   waiting: () => import('./screens/player/WaitingScreen').then((m) => m.WaitingScreen),
   admin: () => import('./screens/admin/AdminArea').then((m) => m.AdminArea),
@@ -139,7 +154,7 @@ function Area({ name }: { name: AreaName }) {
   }, [Screen, failed]);
   if (failed) return <LoadFailed text="Не удалось загрузить кабинет. Проверьте интернет и попробуйте ещё раз." onRetry={() => location.reload()} />;
   if (Screen) return <Screen />;
-  return name === 'auth' ? <div class="boot" aria-hidden="true" /> : <CabinetSkeleton club={name === 'admin'} />;
+  return name === 'auth' || name === 'secondStep' ? <div class="boot" aria-hidden="true" /> : <CabinetSkeleton club={name === 'admin'} />;
 }
 
 function LoadFailed({ title = 'Не удалось загрузить', text, onRetry }: { title?: string; text?: string; onRetry?: () => void | Promise<void> }) {

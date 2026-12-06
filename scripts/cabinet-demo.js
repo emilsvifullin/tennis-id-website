@@ -14,12 +14,22 @@
   FakeDate.UTC = RealDate.UTC; FakeDate.parse = RealDate.parse;
   window.Date = FakeDate;
 
+  // ?demo=admin — панель клуба; ?demo=admin-code — перед ней экран «Код подтверждения» (любые 6 цифр подходят);
+  // ?demo=admin-setup — экран подключения приложения-аутентификатора.
+  var DEMO = new URLSearchParams(location.search).get('demo');
+  var ADMIN = DEMO === 'admin' || DEMO === 'admin-code' || DEMO === 'admin-setup';
   var UID = '00000000-0000-4000-8000-000000000001';
   var meta = { first_name: 'Анна', last_name: 'Смирнова' };
   var user = { id: UID, aud: 'authenticated', role: 'authenticated', email: 'anna@example.com', user_metadata: meta, app_metadata: { provider: 'email' }, created_at: '2026-09-01T10:00:00Z' };
+  var factor = { id: '00000000-0000-4000-8000-0000000000f1', friendly_name: 'Tennis ID', factor_type: 'totp', status: 'verified', created_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-01T10:00:00Z' };
+  if (DEMO === 'admin' || DEMO === 'admin-code') user.factors = [factor];
   function b64(o) { return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_'); }
   var exp = Math.floor(NOW / 1000) + 86400 * 365;
-  var token = b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub: UID, exp: exp, role: 'authenticated', email: user.email, user_metadata: meta }) + '.c2ln';
+  // Панель клуба открывается только после второго шага входа: у токена администратора aal2, у остальных aal1.
+  function makeToken(aal) {
+    return b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub: UID, exp: exp, role: 'authenticated', email: user.email, user_metadata: meta, aal: aal, amr: [{ method: 'password', timestamp: Math.floor(NOW / 1000) }] }) + '.c2ln';
+  }
+  var token = makeToken(DEMO === 'admin' ? 'aal2' : 'aal1');
   // ?demo=signin — экран входа: без сессии.
   if (new URLSearchParams(location.search).get('demo') === 'signin') localStorage.removeItem('tennis-id-auth');
   else localStorage.setItem('tennis-id-auth', JSON.stringify({ access_token: token, token_type: 'bearer', expires_in: 86400 * 365, expires_at: exp, refresh_token: 'demo', user: user }));
@@ -73,8 +83,7 @@
     tennis_support_state: { player_read_at: '2026-12-05T09:25:00+03:00', club_read_at: '2026-12-05T09:26:00+03:00', unread: 0 }
   };
 
-  // ?demo=admin — панель клуба: корты, группы, неделя тренировок, игроки, чаты и заявки (для проверки вёрстки).
-  var ADMIN = new URLSearchParams(location.search).get('demo') === 'admin';
+  // Панель клуба (?demo=admin и экраны второго шага перед ней): корты, группы, неделя тренировок, игроки, чаты и заявки.
   var dynamic = {};
   // Оплата, как считает tennis.quote_for: декабрь оплачен — к оплате следующий месяц, январь. Сезон продаётся только
   // в первый месяц сезона (январь, июнь, сентябрь), «два месяца» — с 16-го числа: 5 декабря нет ни того, ни другого.
@@ -157,11 +166,35 @@
   function reply(body, status) {
     return Promise.resolve(new Response(body === undefined ? 'null' : JSON.stringify(body), { status: status || 200, headers: { 'Content-Type': 'application/json' } }));
   }
+  // Второй шаг входа: ключ для приложения-аутентификатора (QR-код — узор в формате сервера), проверка кода.
+  function demoQr() {
+    var n = 33, b = 3, out = '<svg width="' + (n + 8) * b + '" height="' + (n + 8) * b + '"\n     xmlns="http://www.w3.org/2000/svg">\n', seed = 7;
+    function finder(x, y) { var dx = x < 7 ? x : x - (n - 7), dy = y < 7 ? y : y - (n - 7); return dx >= 0 && dx < 7 && dy >= 0 && dy < 7 ? (dx === 0 || dx === 6 || dy === 0 || dy === 6 || (dx > 1 && dx < 5 && dy > 1 && dy < 5)) : null; }
+    for (var x = 0; x < n; x++) for (var y = 0; y < n; y++) {
+      var on = (x < 7 && y < 7) || (x >= n - 7 && y < 7) || (x < 7 && y >= n - 7) ? finder(x, y) : (x < 8 && y < 8) || (x >= n - 8 && y < 8) || (x < 8 && y >= n - 8) ? false : ((seed = (seed * 1103515245 + 12345) % 2147483648) >> 16) % 2 === 1;
+      out += '<rect x="' + (x + 4) * b + '" y="' + (y + 4) * b + '" width="' + b + '" height="' + b + '" style="fill:' + (on ? 'black' : 'white') + ';stroke:none" />\n';
+    }
+    return out + '</svg>\n';
+  }
+  function factorReply(id, action, method) {
+    if (!id && method === 'POST') {
+      var secret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
+      return reply({ id: factor.id, type: 'totp', friendly_name: 'Tennis ID', totp: { qr_code: demoQr(), secret: secret, uri: 'otpauth://totp/Tennis%20ID:' + encodeURIComponent(user.email) + '?algorithm=SHA1&digits=6&issuer=Tennis%20ID&period=30&secret=' + secret } });
+    }
+    if (action === 'challenge') return reply({ id: '00000000-0000-4000-8000-0000000000c1', type: 'totp', expires_at: Math.floor(NOW / 1000) + 300 });
+    if (action === 'verify') {
+      user.factors = [factor];
+      return reply({ access_token: makeToken('aal2'), token_type: 'bearer', expires_in: 86400 * 365, expires_at: exp, refresh_token: 'demo', user: user });
+    }
+    return reply({ id: id });
+  }
   window.fetch = function (input, init) {
     var url = typeof input === 'string' ? input : input.url;
     if (url.indexOf('api.tennis-id.ru') < 0) return realFetch.apply(this, arguments);
     if (url.indexOf('/auth/v1/health') >= 0) return reply({});
     if (url.indexOf('/auth/v1/user') >= 0) return reply(user);
+    var f = url.match(/\/auth\/v1\/factors(?:\/([^/?]+)(?:\/(challenge|verify))?)?/);
+    if (f) return factorReply(f[1], f[2], (init && init.method) || 'GET');
     var m = url.match(/\/rest\/v1\/rpc\/([a-z_]+)/);
     if (m) {
       var params = {};

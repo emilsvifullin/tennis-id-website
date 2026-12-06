@@ -12,10 +12,14 @@
  * to the server's psql (E2E_SSH, default root@129.101.113.35 with the key ~/.ssh/tennis_timeweb). Nothing else in the
  * database is touched: every row this script makes is remembered in the state file (E2E_STATE, a temporary file by
  * default) and only those rows are removed. Passwords live in that file only and are never printed.
+ *
+ * The club's calls need the second step of sign-in: `seed` sets up an authenticator for the test admin (its key is kept
+ * in the state file, like the passwords) and every sign-in of the admin enters the code. While the server does not
+ * take such codes yet, the admin signs in with the password alone.
  */
 import { createClient } from '@supabase/supabase-js';
 import { execFileSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -61,11 +65,39 @@ const uuidList = (ids) => {
   return `array[${ids.map((id) => `'${id}'`).join(',')}]::uuid[]`;
 };
 
-async function signIn(account) {
+/** The code an authenticator app shows for a key (RFC 6238: SHA-1, six digits, 30 seconds). */
+function totp(secret, at = Date.now()) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const bits = [...secret.replace(/=+$/, '').toUpperCase()].map((c) => alphabet.indexOf(c).toString(2).padStart(5, '0')).join('');
+  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(at / 30000)));
+  const hash = createHmac('sha1', key).update(counter).digest();
+  const offset = hash[hash.length - 1] & 15;
+  return String((hash.readUInt32BE(offset) & 0x7fffffff) % 1e6).padStart(6, '0');
+}
+
+/** Signs in with the password and, for an account with an authenticator, the code: the session the cabinet has. */
+async function signIn(account, secondStep = true) {
   const client = createClient(URL, PUBLISHABLE, { auth: { persistSession: false, autoRefreshToken: false } });
   const { error } = await client.auth.signInWithPassword({ email: account.email, password: account.password });
   if (error) throw new Error(`sign-in ${account.email}: ${error.message}`);
+  if (secondStep && account.totp) {
+    const { error: stepError } = await client.auth.mfa.challengeAndVerify({ factorId: account.totp.factor, code: totp(account.totp.secret) });
+    if (stepError) throw new Error(`second step ${account.email}: ${stepError.message}`);
+  }
   return client;
+}
+
+/** The admin's authenticator, as the cabinet sets it up; nothing when the server does not take codes yet. */
+async function enrollSecondStep(account) {
+  const client = await signIn(account, false);
+  const { data, error } = await client.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Tennis ID', issuer: 'Tennis ID' });
+  if (error?.code === 'mfa_totp_enroll_not_enabled') return;
+  if (error) throw new Error(`enroll: ${error.message}`);
+  const { error: verifyError } = await client.auth.mfa.challengeAndVerify({ factorId: data.id, code: totp(data.totp.secret) });
+  if (verifyError) throw new Error(`enroll verify: ${verifyError.message}`);
+  account.totp = { factor: data.id, secret: data.totp.secret };
 }
 
 async function call(client, fn, args = {}) {
@@ -116,6 +148,8 @@ async function seed() {
     saveState(state);
   }
   sql(`select tennis.set_role('${state.accounts.admin.email}', 'admin')`);
+  await enrollSecondStep(state.accounts.admin);
+  saveState(state);
 
   const admin = await signIn(state.accounts.admin);
   const player = await signIn(state.accounts.player);
@@ -156,6 +190,16 @@ async function run() {
   const playerId = state.accounts.player.id;
 
   try {
+    await step('the club panel needs the second step of sign-in', async () => {
+      if (!state.accounts.admin.totp) return console.log('    (the server does not take authenticator codes yet)');
+      const halfway = await signIn(state.accounts.admin, false);
+      const me = await call(halfway, 'tennis_me');
+      assert(me.role === 'admin', `tennis_me before the second step: role ${me.role}`);
+      const { error } = await halfway.rpc('tennis_admin_players', { p_search: null });
+      if (!error) return console.log('    (the server does not require the second step yet)');
+      assert(error.message.includes('not_allowed'), `expected not_allowed, got ${error.message}`);
+    });
+
     await step('player sees the schedule of both groups', async () => {
       const now = Date.now();
       const s = await call(player, 'tennis_schedule', { p_from: new Date(now - 40 * 86400_000).toISOString(), p_to: new Date(now + 70 * 86400_000).toISOString() });

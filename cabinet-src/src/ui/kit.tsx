@@ -1,5 +1,6 @@
-import type { ButtonHTMLAttributes, ComponentChildren, CSSProperties } from 'preact';
+import type { ButtonHTMLAttributes, ComponentChildren, CSSProperties, Ref } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { CODE_LENGTH } from '../lib/auth';
 import { signedUrl } from '../lib/backend';
 import { Icon, type IconName } from './icons';
 
@@ -211,4 +212,58 @@ export async function copyText(text: string): Promise<boolean> {
     area.remove();
     return ok;
   }
+}
+
+/**
+ * The six digits of a code, as the app's code field: digits only (a pasted code keeps its digits, whatever stands
+ * between them), the browser's offer of the code from a message, and the code sent on its own with the sixth digit.
+ */
+export function CodeInput({
+  id,
+  value,
+  onInput,
+  onComplete,
+  invalid,
+  disabled,
+  inputRef,
+  label = 'Код',
+  placeholder = 'Код',
+}: {
+  id: string;
+  value: string;
+  onInput: (value: string) => void;
+  onComplete?: (code: string) => void;
+  invalid?: boolean;
+  disabled?: boolean;
+  inputRef?: Ref<HTMLInputElement>;
+  /** What a screen reader says; the field itself shows the short placeholder. */
+  label?: string;
+  placeholder?: string;
+}) {
+  return (
+    <>
+      <label class="sr-only" for={id}>
+        {label}
+      </label>
+      <input
+        ref={inputRef}
+        id={id}
+        class="auth__code"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        pattern="[0-9]*"
+        placeholder={placeholder}
+        value={value}
+        disabled={disabled}
+        aria-invalid={invalid || undefined}
+        onInput={(e) => {
+          const field = e.currentTarget as HTMLInputElement;
+          const code = field.value.replace(/\D/g, '').slice(0, CODE_LENGTH);
+          field.value = code;
+          onInput(code);
+          if (code.length === CODE_LENGTH) onComplete?.(code);
+        }}
+      />
+    </>
+  );
 }

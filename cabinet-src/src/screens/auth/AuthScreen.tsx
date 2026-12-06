@@ -1,18 +1,19 @@
-import type { ComponentChildren } from 'preact';
+import type { ComponentChildren, Ref } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
   accountNotice,
   busy,
   clearNotice,
-  CODE_LENGTH,
   codeProblem,
   COPY,
   dismissPendingCode,
   emailProblem,
   needsName,
   needsNewPassword,
+  passSecondStep,
   passwordProblem,
   pendingCode,
+  prepareSecondStep,
   requestRecovery,
   resendCode,
   savePlayerName,
@@ -24,16 +25,19 @@ import {
   verify,
   type AuthNotice,
   type NoticeField,
+  type SecondStep,
 } from '../../lib/auth';
 import { formatPhone, isBlankPhone, normalizePhone } from '../../lib/format';
+import { isIOS } from '../../lib/push';
 import { Icon } from '../../ui/icons';
-import { Button } from '../../ui/kit';
+import { Button, CodeInput, copyText, Spinner } from '../../ui/kit';
+import { toast } from '../../ui/overlays';
 import { wallUrl } from '../../ui/shell';
 
 /**
  * Signing in and everything before the cabinet opens: the wordmark and the sign-in form at once (no welcome page to
  * tap through), registration and recovery a tap away, the code from the letter, the name of a new account, a new
- * password.
+ * password; and for the club's administrator the second step, the code from the authenticator app.
  */
 
 type Mode = 'signIn' | 'registration' | 'recovery';
@@ -94,6 +98,17 @@ export function AuthScreen() {
   else content = <AccountForm mode={mode} setMode={setMode} email={email} setEmail={setEmail} />;
 
   return (
+    <AuthFrame cardRef={cardRef}>
+      <div class={moved || contentKey(mode) !== mode ? 'auth__enter' : undefined} key={contentKey(mode)}>
+        {content}
+      </div>
+    </AuthFrame>
+  );
+}
+
+/** The photo, the wordmark and the card the forms stand in. */
+function AuthFrame({ cardRef, children }: { cardRef?: Ref<HTMLDivElement>; children: ComponentChildren }) {
+  return (
     <div class="auth">
       <div class="auth__photo" style={{ backgroundImage: `url(${wallUrl('welcome')})` }} aria-hidden="true" />
       <div class="auth__viewport">
@@ -103,9 +118,7 @@ export function AuthScreen() {
           </div>
           <div class="auth__content">
             <div class="auth__card" ref={cardRef}>
-              <div class={moved || contentKey(mode) !== mode ? 'auth__enter' : undefined} key={contentKey(mode)}>
-                {content}
-              </div>
+              {children}
             </div>
           </div>
         </div>
@@ -449,27 +462,18 @@ function CodeForm() {
       </p>
       <div class="fields">
         <div class="field">
-          <label class="sr-only" for="auth-code">
-            Код
-          </label>
-          <input
-            ref={ref}
+          <CodeInput
             id="auth-code"
-            class="auth__code"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            pattern="[0-9]*"
-            maxLength={CODE_LENGTH}
-            placeholder="Код"
+            inputRef={ref}
             value={code}
-            aria-invalid={(notice?.field === 'code' && notice.isError) || undefined}
-            onInput={(e) => {
-              const value = (e.currentTarget as HTMLInputElement).value.replace(/\D/g, '').slice(0, CODE_LENGTH);
-              (e.currentTarget as HTMLInputElement).value = value;
+            invalid={notice?.field === 'code' && notice.isError}
+            onInput={(value) => {
               setCode(value);
               settleNotice('code');
+            }}
+            onComplete={(value) => {
               // A full code goes at once, as the app does when the last digit is typed.
-              if (value.length === CODE_LENGTH && !busy.value) void verify(value);
+              if (!busy.value) void verify(value);
             }}
           />
         </div>
@@ -597,11 +601,16 @@ function NameForm() {
 function NewPasswordForm() {
   const [password, setPassword] = useState('');
   const [repeat, setRepeat] = useState('');
+  // The club's administrator: the server takes the new password once the code from the authenticator app is in.
+  const [secondStep, setSecondStep] = useState(false);
   const notice = accountNotice.value;
   useEffect(() => {
     clearNotice();
     document.getElementById('new-password')?.focus();
   }, []);
+  const save = async () => {
+    if ((await updatePassword(password)) === 'second-step') setSecondStep(true);
+  };
   const onSubmit = (event: Event) => {
     event.preventDefault();
     const problem = passwordProblem(password) ?? (!repeat ? COPY.emptyRepeat : repeat !== password ? COPY.passwordsDiffer : null);
@@ -609,8 +618,21 @@ function NewPasswordForm() {
       accountNotice.value = problem;
       return;
     }
-    void updatePassword(password);
+    void save();
   };
+  if (secondStep) {
+    return (
+      <div class="auth__enter">
+        <SecondStepForm
+          onBack={() => {
+            clearNotice();
+            setSecondStep(false);
+          }}
+          onPassed={() => void save()}
+        />
+      </div>
+    );
+  }
   return (
     <form class="auth__form" onSubmit={onSubmit} noValidate>
       <BackButton onClick={() => void signOut()} />
@@ -645,6 +667,212 @@ function NewPasswordForm() {
         <Button type="submit" block busy={busy.value}>
           Сохранить пароль
         </Button>
+      </div>
+    </form>
+  );
+}
+
+// MARK: The second step of the club's administrators
+
+/** The club's panel asks for the code from the authenticator app first, or for one to be set up. */
+export function SecondStepScreen() {
+  useEffect(() => {
+    document.title = 'Вход — Tennis ID';
+    clearNotice();
+  }, []);
+  return (
+    <AuthFrame>
+      <div class="auth__enter">
+        <SecondStepForm />
+      </div>
+    </AuthFrame>
+  );
+}
+
+/** «JBSW Y3DP EHPK 3PXP»: the key in blocks of four, easier to read and to type. */
+const inBlocks = (secret: string) => secret.replace(/(.{4})(?=.)/g, '$1 ');
+
+/**
+ * The QR code of a new key as the server draws it (an SVG of squares, three units each), turned into one path of the
+ * dark squares: drawn by the page itself, nothing is loaded from anywhere. Null if the drawing is not the expected one.
+ */
+function qrShape(svg: string): { size: number; path: string } | null {
+  const size = Number(/<svg[^>]*?\swidth="(\d+)"/.exec(svg)?.[1]);
+  const rows = new Map<number, number[][]>();
+  for (const [, x, y, w, h] of svg.matchAll(/<rect x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)" style="fill:black/g)) {
+    const row = rows.get(Number(y)) ?? [];
+    row.push([Number(x), Number(w), Number(h)]);
+    rows.set(Number(y), row);
+  }
+  let path = '';
+  for (const [y, squares] of rows) {
+    squares.sort((a, b) => a[0] - b[0]);
+    // Neighbours in a row become one bar: a few hundred shapes instead of a couple of thousand.
+    for (let i = 0; i < squares.length; ) {
+      const [x, , h] = squares[i];
+      let end = x + squares[i][1];
+      while (++i < squares.length && squares[i][0] === end) end += squares[i][1];
+      path += `M${x} ${y}h${end - x}v${h}h${x - end}z`;
+    }
+  }
+  return size > 0 && path ? { size, path } : null;
+}
+
+function SecondStepForm({ onPassed, onBack }: { onPassed?: () => void; onBack?: () => void }) {
+  // Undefined while the server is asked what the account has; null when it could not say.
+  const [step, setStep] = useState<SecondStep | null | undefined>(undefined);
+  const [code, setCode] = useState('');
+  const notice = accountNotice.value;
+  const ref = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let live = true;
+    void prepareSecondStep().then((next) => live && setStep(next));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const kind = step?.kind;
+  useEffect(() => {
+    // The code is all there is to type; with a new key the screen is read first, so a phone keeps its keyboard down.
+    if (kind === 'code') ref.current?.focus();
+    else if (kind === 'setup') focusOnDesktop(ref.current);
+  }, [kind]);
+
+  const retry = async () => {
+    setStep(undefined);
+    setStep(await prepareSecondStep());
+  };
+
+  const send = async (value: string) => {
+    if (!step || busy.value) return;
+    const problem = codeProblem(value);
+    if (problem) {
+      accountNotice.value = problem;
+      return;
+    }
+    if (await passSecondStep(step.factorId, value)) {
+      onPassed?.();
+    } else if (accountNotice.value === COPY.wrongAppCode) {
+      // A code from the app lasts half a minute: the next try is a new code, typed from the start.
+      setCode('');
+      ref.current?.focus();
+    }
+  };
+
+  const leave = (
+    <button type="button" class="auth__resend" onClick={() => void signOut()}>
+      Выйти из аккаунта
+    </button>
+  );
+
+  if (step === undefined) {
+    return (
+      <div class="auth__form">
+        {onBack && <BackButton onClick={onBack} />}
+        <div class="auth__wait">
+          <Spinner large />
+        </div>
+        <div class="auth__actions">{leave}</div>
+      </div>
+    );
+  }
+
+  if (step === null) {
+    return (
+      <div class="auth__form">
+        {onBack && <BackButton onClick={onBack} />}
+        <h1 class="auth__title">Вход в панель клуба</h1>
+        <Notice notice={notice ?? COPY.serverError} field={['code', 'general']} />
+        <div class="auth__actions">
+          <Button block busy={busy.value} onClick={() => void retry()}>
+            Повторить
+          </Button>
+          {leave}
+        </div>
+      </div>
+    );
+  }
+
+  const setup = step.kind === 'setup' ? step : null;
+  const qr = setup ? qrShape(setup.qr) : null;
+  const ios = isIOS();
+
+  return (
+    <form
+      class="auth__form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void send(code);
+      }}
+      noValidate
+    >
+      {onBack && <BackButton onClick={onBack} />}
+      {setup ? (
+        <>
+          <h1 class="auth__title">Защитите вход в панель клуба</h1>
+          <p class="auth__lead">Панель клуба открывается после второго шага: кода из приложения-аутентификатора на телефоне.</p>
+          <div class="totp">
+            <p class="totp__step">
+              {ios
+                ? 'Добавьте ключ в\u00a0«Пароли» или в\u00a0другое приложение-аутентификатор.'
+                : 'Отсканируйте QR-код камерой iPhone или в\u00a0приложении-аутентификаторе.'}
+            </p>
+            {ios && (
+              <a class="btn btn--chalk btn--block" href={setup.uri}>
+                <span>Добавить в Пароли</span>
+              </a>
+            )}
+            {qr && (
+              <svg class="totp__qr" viewBox={`0 0 ${qr.size} ${qr.size}`} role="img" aria-label="QR-код ключа" shape-rendering="crispEdges">
+                <rect width={qr.size} height={qr.size} fill="#fff" />
+                <path d={qr.path} fill="#000" />
+              </svg>
+            )}
+            <p class="totp__step">Или введите ключ вручную:</p>
+            <p class="totp__key" translate={false}>
+              {inBlocks(setup.secret)}
+            </p>
+            <button
+              type="button"
+              class="link totp__copy"
+              onClick={async () => {
+                if (await copyText(setup.secret)) toast('Ключ скопирован');
+              }}
+            >
+              Скопировать ключ
+            </button>
+            <p class="totp__step">Затем введите 6 цифр, которые покажет приложение.</p>
+          </div>
+        </>
+      ) : (
+        <>
+          <h1 class="auth__title">Код подтверждения</h1>
+          <p class="auth__lead">Введите 6 цифр из приложения-аутентификатора</p>
+        </>
+      )}
+      <div class="fields">
+        <div class="field">
+          <CodeInput
+            id="second-step-code"
+            inputRef={ref}
+            value={code}
+            invalid={notice?.field === 'code' && notice.isError}
+            onInput={(value) => {
+              setCode(value);
+              settleNotice('code');
+            }}
+            onComplete={(value) => void send(value)}
+          />
+        </div>
+      </div>
+      <Notice notice={notice} field={['code', 'general']} />
+      <div class="auth__actions">
+        <Button type="submit" block busy={busy.value}>
+          Подтвердить
+        </Button>
+        {leave}
       </div>
     </form>
   );

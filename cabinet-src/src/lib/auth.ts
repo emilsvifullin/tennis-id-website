@@ -1,4 +1,4 @@
-import { batch, computed, signal } from '@preact/signals';
+import { batch, computed, effect, signal } from '@preact/signals';
 import { isAuthRetryableFetchError, type AuthError, type Session } from '@supabase/supabase-js';
 import { flushSync } from 'preact/compat';
 import { backend, forgetKept, hasStoredSession, setKeptUser } from './backend';
@@ -39,6 +39,7 @@ export const COPY = {
   emptyCode: notice('Введите код.', 'code'),
   partialCode: notice('Введите код полностью.', 'code'),
   wrongCode: notice('Неверный код.', 'code'),
+  wrongAppCode: notice('Неверный код. Проверьте время на телефоне и попробуйте ещё раз.', 'code'),
   expiredCode: notice('Срок действия кода истёк. Запросите новый код.', 'code'),
   codeResent: notice('Новый код отправлен.', 'code', false),
   sendFailed: notice('Не удалось отправить код. Попробуйте позже.', 'general'),
@@ -59,8 +60,8 @@ export const COPY = {
 
 export const CODE_LENGTH = 6;
 export const MIN_PASSWORD = 8;
-/** How long a code from a letter lives: the server's `mailer_otp_exp`. */
-const CODE_LIFETIME_MS = 3600 * 1000;
+/** How long a code from a letter lives (sign-up, recovery, address change): the server's `GOTRUE_MAILER_OTP_EXP`. */
+const CODE_LIFETIME_MS = 15 * 60 * 1000;
 const RECOVERY_KEY = 'tennis-recovery';
 
 export function emailProblem(email: string): AuthNotice | null {
@@ -118,6 +119,10 @@ export function noticeFor(error: unknown, request: Request): AuthNotice {
       return COPY.accountExists;
     case 'otp_expired':
       return COPY.wrongCode;
+    case 'mfa_verification_failed':
+      return COPY.wrongAppCode;
+    case 'mfa_challenge_expired':
+      return COPY.timedOut;
     case 'request_timeout':
     case 'hook_timeout':
     case 'hook_timeout_after_retry':
@@ -207,6 +212,7 @@ export function observeSession(): void {
         globalNotice.value = needsNewPassword.value ? COPY.recoveryExpired.text : COPY.sessionExpired.text;
       }
       setRecovery(false);
+      secondStepUnavailable.value = false;
     } else if (event === 'INITIAL_SESSION') {
       // A sign-in is still saved, yet none came: its renewal failed. Asked once more, outside this callback (the
       // client's lock is held here), to tell a server out of reach from a sign-in that ran out.
@@ -397,27 +403,155 @@ export async function savePlayerName(first: string, last: string, phone: string 
   });
 }
 
-export async function updatePassword(password: string): Promise<void> {
-  if (!needsNewPassword.value || !session.value) return;
+/**
+ * The new password after a recovery. An account with the second step (the club's administrator) gets a new password
+ * only from a session that has passed it: the answer is then `'second-step'`, and the form asks for the code first.
+ */
+export async function updatePassword(password: string): Promise<'second-step' | null> {
+  if (!needsNewPassword.value || !session.value) return null;
+  let answer: 'second-step' | null = null;
   await perform('newPassword', async () => {
     const { error } = await backend.client.auth.updateUser({ password });
+    if (error?.code === 'insufficient_aal') {
+      answer = 'second-step';
+      return;
+    }
     if (error) throw error;
     setRecovery(false);
     globalNotice.value = COPY.passwordChanged;
   });
+  return answer;
 }
 
 // MARK: Changing the address
 
-/** A code to the new address; the account keeps the old one until it is entered. */
+/**
+ * A code to each address, the current one and the new one; the account keeps the old address until both are entered.
+ * Asking again sends both letters anew, with new codes: the ones entered before no longer count.
+ */
 export async function requestEmailChange(newEmail: string): Promise<void> {
   const { error } = await backend.client.auth.updateUser({ email: newEmail }, { emailRedirectTo: redirectTo() });
   if (error) throw new Error(noticeFor(error, 'sendCode').text);
 }
 
-export async function confirmEmailChange(newEmail: string, code: string): Promise<void> {
-  const { error } = await backend.client.auth.verifyOtp({ email: newEmail, token: code, type: 'email_change' });
-  if (error) throw new Error(error.code === 'otp_expired' ? COPY.wrongCode.text : noticeFor(error, 'verifyCode').text);
+/**
+ * One of the two codes, with the address its letter came to. True once the change is done: after the second code,
+ * or after the only one while the server sends a code to the new address alone. The session then carries the new
+ * address.
+ */
+export async function confirmEmailChange(address: string, code: string, sentAt: number): Promise<boolean> {
+  const { data, error } = await backend.client.auth.verifyOtp({ email: address, token: code, type: 'email_change' });
+  if (error) {
+    if (error.code !== 'otp_expired') throw new Error(noticeFor(error, 'verifyCode').text);
+    // One answer for a wrong code and a late one: the letters' age tells which.
+    throw new Error((Date.now() - sentAt >= CODE_LIFETIME_MS ? COPY.expiredCode : COPY.wrongCode).text);
+  }
+  return !!data.session;
+}
+
+// MARK: The second step of the club's administrators
+
+/** The assurance level the session's token carries: `aal2` once the code from the authenticator app is entered. */
+function levelOf(token: string | undefined): string | null {
+  const payload = token?.split('.')[1];
+  if (!payload) return null;
+  try {
+    const bytes = Uint8Array.from(atob(payload.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+    const claims = JSON.parse(new TextDecoder().decode(bytes)) as { aal?: unknown };
+    return typeof claims.aal === 'string' ? claims.aal : null;
+  } catch {
+    return null;
+  }
+}
+
+/** This session has passed the second step. */
+export const secondStepPassed = computed(() => levelOf(session.value?.access_token) === 'aal2');
+/**
+ * The server does not take codes from an authenticator app (TOTP is off in Auth): the club's panel opens without the
+ * second step, and the server's own rules decide what it may do. Cleared as soon as one of the club's calls is refused.
+ */
+export const secondStepUnavailable = signal(false);
+
+/** The club's administrator still has to pass the second step before anything of the club's panel shows. */
+export function needsSecondStep(admin: boolean): boolean {
+  return admin && !!session.value && !secondStepPassed.value && !secondStepUnavailable.value;
+}
+
+/**
+ * One of the club's calls refused while the session has not passed the second step (it may have dropped, as after
+ * the address changes): the code screen comes back instead of an error. The answer says whether the step was then
+ * passed, so the call can be made again; null when the session has passed it and the refusal is the server's word.
+ */
+export function awaitSecondStep(): Promise<boolean> | null {
+  if (!session.value || secondStepPassed.value) return null;
+  secondStepUnavailable.value = false;
+  return new Promise((resolve) => {
+    let settled = false;
+    // The first run finds the step not passed yet (checked above): the effect is assigned before it can settle.
+    const stop = effect(() => {
+      const passed = secondStepPassed.value;
+      if (settled || (!passed && session.value && !secondStepUnavailable.value)) return;
+      settled = true;
+      queueMicrotask(() => stop());
+      resolve(passed);
+    });
+  });
+}
+
+export type SecondStep =
+  | { kind: 'code'; factorId: string }
+  | { kind: 'setup'; factorId: string; secret: string; uri: string; qr: string };
+
+const AUTHENTICATOR_NAME = 'Tennis ID';
+
+/**
+ * What the second step asks for: the code, when the account has its authenticator; otherwise a new key to add to
+ * one. A key left unconfirmed by an earlier visit is removed first: the server refuses a second one by the same name.
+ * Null when the server does not do the second step, or when asking failed (the form's notice says why).
+ */
+export async function prepareSecondStep(): Promise<SecondStep | null> {
+  let step: SecondStep | null = null;
+  await perform('other', async () => {
+    clearNotice();
+    const mfa = backend.client.auth.mfa;
+    const { data, error } = await mfa.listFactors();
+    if (error) throw error;
+    const verified = data.totp[0];
+    if (verified) {
+      step = { kind: 'code', factorId: verified.id };
+      return;
+    }
+    for (const factor of data.all) {
+      if (factor.factor_type !== 'totp' || factor.status !== 'unverified') continue;
+      const { error: removeError } = await mfa.unenroll({ factorId: factor.id });
+      if (removeError) throw removeError;
+    }
+    const enrolled = await mfa.enroll({ factorType: 'totp', friendlyName: AUTHENTICATOR_NAME, issuer: AUTHENTICATOR_NAME });
+    if (enrolled.error?.code === 'mfa_totp_enroll_not_enabled') {
+      secondStepUnavailable.value = true;
+      return;
+    }
+    if (enrolled.error) throw enrolled.error;
+    const { id, totp } = enrolled.data;
+    step = { kind: 'setup', factorId: id, secret: totp.secret, uri: totp.uri, qr: totp.qr_code };
+  });
+  return step;
+}
+
+/** The six digits from the authenticator app: true when the session has passed the second step. */
+export async function passSecondStep(factorId: string, code: string): Promise<boolean> {
+  let passed = false;
+  await perform('verifyCode', async () => {
+    clearNotice();
+    const { error } = await backend.client.auth.mfa.challengeAndVerify({ factorId, code });
+    if (error?.code === 'mfa_totp_verify_not_enabled') {
+      secondStepUnavailable.value = true;
+      return;
+    }
+    if (error) throw error;
+    passed = true;
+  });
+  return passed;
 }
 
 export async function signOut(): Promise<void> {
@@ -436,6 +570,7 @@ export async function signOut(): Promise<void> {
       setRecovery(false);
       pendingCode.value = null;
       unreachable.value = false;
+      secondStepUnavailable.value = false;
       setKeptUser(null);
       session.value = null;
       resetRoute();

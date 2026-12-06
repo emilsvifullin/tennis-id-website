@@ -43,6 +43,17 @@
 .auth__code { font-family: var(--mono); font-size: 22px !important; letter-spacing: 0.4em; }
 .auth__code::placeholder { font-family: var(--sans); letter-spacing: 0; font-size: 17px; }
 
+/* The club's second step: while the server is asked, then a new key for the authenticator app (QR code, the key
+   itself, «Добавить в Пароли» on an iPhone) above the code field. */
+.auth__wait { display: grid; place-items: center; min-height: 160px; }
+.totp { display: grid; justify-items: center; gap: 10px; margin: -4px 0 18px; text-align: center; }
+.totp__step { margin: 0; font-size: 15px; line-height: 1.4; color: var(--fg-2); text-wrap: balance; }
+.totp a.btn { margin: 2px 0 4px; text-decoration: none; }
+/* The code's own light margin is part of the drawing; the corners only soften it. */
+.totp__qr { display: block; width: 176px; height: 176px; margin: 4px 0; border-radius: 14px; overflow: hidden; }
+.totp__key { margin: 0; font: 500 17px/1.4 var(--mono); letter-spacing: 0.04em; color: var(--fg); text-wrap: balance; overflow-wrap: anywhere; -webkit-user-select: all; user-select: all; }
+.totp__copy { min-height: 36px; margin-top: -6px; font-size: 15px; }
+
 @media (width < 900px) {
   /* The visual viewport may pan independently of the layout viewport in iOS. Move both layers by the pan,
      but resize only the scrollable form viewport. The photo keeps its full screen crop. */

@@ -35,7 +35,8 @@ export function clubPrefs(): ClubPrefs {
 
 const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const standalone = () => matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
-const iPhone = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+/** An iPhone or an iPad (an iPad asks for pages as a Mac, but has a touch screen). */
+export const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
   const padded = (base64url + '='.repeat((4 - (base64url.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/');
@@ -86,7 +87,7 @@ async function save(subscription: PushSubscription, prefs: ClubPrefs | null): Pr
 /** Where things stand in this browser; a subscription already there is handed to the account now signed in. */
 export async function refreshPush(isClub: boolean): Promise<void> {
   if (!supported()) {
-    pushState.value = iPhone() && !standalone() ? 'needs-install' : 'unsupported';
+    pushState.value = isIOS() && !standalone() ? 'needs-install' : 'unsupported';
     return;
   }
   if (Notification.permission === 'denied') {

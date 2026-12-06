@@ -1,5 +1,6 @@
 import { computed, signal } from '@preact/signals';
-import { kept, keptTime, rpc } from '../lib/backend';
+import { awaitSecondStep } from '../lib/auth';
+import { kept, keptTime, rpc, setGate } from '../lib/backend';
 import { isNetworkError, messageOf } from '../lib/errors';
 import type { FrequencyRequest, Pass, Payment, PaymentStart, Profile, Quote, Schedule, TransferDetails } from '../lib/models';
 import { addMonths, iso, monthName, monthStart, ms } from '../lib/moscow';
@@ -25,7 +26,11 @@ export const staleSince = signal<number | null>(null);
 export const pendingKey = signal<string | null>(null);
 
 export const isAdmin = computed(() => profile.value?.role === 'admin');
+
 export const isInGroup = computed(() => schedule.value.isInGroup);
+
+// The club's call refused before the second step of sign-in: the code screen, not an error, and then the call again.
+setGate((failure) => (failure.code === 'not_allowed' && isAdmin.value ? awaitSecondStep() : null));
 
 export const paidPasses = computed<PassQuote[]>(() =>
   passes.value
