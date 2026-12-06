@@ -284,10 +284,12 @@ async function run() {
     });
 
     await step('browser notifications: subscribe and unsubscribe', async () => {
-      const endpoint = `https://push.example.com/e2e/${state.tag}`;
+      // Only the browsers' own push services are accepted; this subscription is never sent to.
+      const endpoint = `https://fcm.googleapis.com/fcm/send/e2e-${state.tag}`;
       const p256dh = Buffer.alloc(65, 4).toString('base64url');
       await call(player, 'tennis_register_web_push', { p_endpoint: endpoint, p_p256dh: p256dh, p_auth: Buffer.alloc(16, 1).toString('base64url'), p_club_prefs: {} });
       await expectError(player, 'tennis_register_web_push', { p_endpoint: 'http://insecure', p_p256dh: p256dh, p_auth: 'x', p_club_prefs: {} }, 'bad_subscription');
+      await expectError(player, 'tennis_register_web_push', { p_endpoint: `https://push.example.com/e2e/${state.tag}`, p_p256dh: p256dh, p_auth: Buffer.alloc(16, 1).toString('base64url'), p_club_prefs: {} }, 'bad_subscription');
       await call(player, 'tennis_unregister_web_push', { p_endpoint: endpoint });
     });
 
