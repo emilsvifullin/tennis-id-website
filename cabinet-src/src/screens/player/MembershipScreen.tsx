@@ -199,7 +199,8 @@ function PaymentSection() {
   const pendingId = pending?.payment.id;
   useEffect(() => {
     if (!pendingId) return;
-    const timer = window.setInterval(() => void load(true), 8000);
+    // Only while the page is seen: a tab in the background does not ask the server every 8 s (coming back reloads).
+    const timer = window.setInterval(() => document.visibilityState === 'visible' && void load(true), 8000);
     return () => window.clearInterval(timer);
   }, [pendingId]);
 

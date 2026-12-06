@@ -96,6 +96,10 @@ html:not(.is-tabbing) .segmented:has(button:focus-visible) .segmented__thumb { b
 .noscript { padding: 40px 20px; text-align: center; color: var(--fg-2); }
 
 #app { min-height: 100vh; min-height: 100dvh; }
+/* A phone on its side: the Dynamic Island (or the notch) and the rounded corners take the left or right edge
+   (`viewport-fit=cover` hands them to the page). The page stands clear of them; photos laid over the whole screen
+   (fixed) still reach the edges. Zero when the phone stands upright and on a computer. */
+#app, .overlay, .paypage { padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px); }
 /* A tap is a tap: no double-tap zoom on a button or a day of the week. */
 html { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 /* Installed on the home screen, the page springs back at its ends as an app's list does, and a pull at the top

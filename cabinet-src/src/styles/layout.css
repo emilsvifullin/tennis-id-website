@@ -1,6 +1,9 @@
 /* ---------- Shell: tab bar on a phone, sidebar on a wide screen ---------- */
 .shell { min-height: 100vh; min-height: 100dvh; }
 .shell__main { position: relative; min-height: 100vh; min-height: 100dvh; padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 20px); }
+/* A page pushed in from the right (or slid aside by a swipe back) stays inside the screen: while it moves, the page
+   does not grow sideways and cannot be panned left and right. `clip`, not `hidden`: no scroll box, sticky bars work. */
+.shell__main { overflow-x: clip; }
 
 .tabbar {
   position: fixed; z-index: 50;
@@ -56,9 +59,13 @@
   .sidebar__brand i { display: inline-block; transition: transform 0.5s var(--ease-smooth); }
   .sidebar__brand small { display: inline-flex; align-items: center; gap: 3px; color: var(--fg-3); font: 500 12px/1 var(--sans); letter-spacing: 0; opacity: 0; transform: translateX(-6px); transition: opacity 0.25s var(--ease), transform 0.4s var(--ease-smooth); }
   .sidebar__brand small svg { width: 12px; height: 12px; stroke-width: 2.2; }
-  .sidebar__brand:hover { background: rgba(245, 244, 240, 0.04); }
-  .sidebar__brand:hover small, .sidebar__brand:focus-visible small { opacity: 1; transform: none; }
-  .sidebar__brand:hover i { transform: translateY(-3px) scale(1.3); }
+  /* A finger leaves `:hover` stuck on what it tapped (an iPad in landscape has this sidebar): hover is for a pointer. */
+  @media (hover: hover) {
+    .sidebar__brand:hover { background: rgba(245, 244, 240, 0.04); }
+    .sidebar__brand:hover small { opacity: 1; transform: none; }
+    .sidebar__brand:hover i { transform: translateY(-3px) scale(1.3); }
+  }
+  .sidebar__brand:focus-visible small { opacity: 1; transform: none; }
   .sidebar__brand:active > span { transform: scale(0.97); }
   .sidebar__brand i { color: var(--clay); font-style: normal; }
   .sidebar__role { margin: -18px 12px 24px; }
@@ -80,8 +87,10 @@
     transition: background-color var(--quick), color 0.3s var(--ease);
   }
   .sidebar nav a svg { width: 22px; height: 22px; transition: color 0.3s var(--ease), transform 0.35s var(--ease-smooth); }
-  .sidebar nav a:hover:not([aria-current]) { background: rgba(245, 244, 240, 0.045); color: var(--fg); }
-  .sidebar nav a:hover svg { transform: translateX(1px) scale(1.06); }
+  @media (hover: hover) {
+    .sidebar nav a:hover:not([aria-current]) { background: rgba(245, 244, 240, 0.045); color: var(--fg); }
+    .sidebar nav a:hover svg { transform: translateX(1px) scale(1.06); }
+  }
   .sidebar nav a:active svg { transform: scale(0.9); }
   .sidebar nav a[aria-current="page"] { color: var(--fg); }
   .sidebar nav a[aria-current="page"] svg { color: var(--clay-text); }
@@ -92,14 +101,15 @@
     background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer;
     transition: background-color var(--quick), transform 0.16s var(--ease);
   }
-  .sidebar__me:hover, .sidebar__me[aria-expanded="true"] { background: rgba(245, 244, 240, 0.06); }
+  .sidebar__me[aria-expanded="true"] { background: rgba(245, 244, 240, 0.06); }
+  @media (hover: hover) { .sidebar__me:hover { background: rgba(245, 244, 240, 0.06); } }
   .sidebar__me:active { transform: scale(0.98); }
   .sidebar__who { flex: 1; min-width: 0; display: grid; gap: 2px; }
   .sidebar__who b, .sidebar__who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sidebar__who b { font-size: 15px; line-height: 19px; font-weight: 600; }
   .sidebar__who small { color: var(--fg-3); font-size: 13px; line-height: 16px; }
   .sidebar__me-icon { width: 16px; height: 16px; flex: none; color: var(--fg-3); transition: color var(--quick); }
-  .sidebar__me:hover .sidebar__me-icon { color: var(--fg); }
+  @media (hover: hover) { .sidebar__me:hover .sidebar__me-icon { color: var(--fg); } }
 }
 
 /* ---------- Page with the tab's photo at its top ---------- */

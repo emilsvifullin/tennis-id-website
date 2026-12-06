@@ -84,8 +84,28 @@ async function save(subscription: PushSubscription, prefs: ClubPrefs | null): Pr
   });
 }
 
+/** The permission as last seen, and whose cabinet asked: see `followPermission`. */
+let seenPermission: NotificationPermission | null = null;
+let following: boolean | null = null;
+
+/**
+ * Notifications allowed or forbidden in the system's settings while the cabinet waited in the background (on an
+ * iPhone: Settings → Notifications → Tennis ID): the switch shows it when the cabinet comes back to the front.
+ */
+function followPermission(isClub: boolean): void {
+  const first = following === null;
+  following = isClub;
+  if (!first) return;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || following === null || !supported()) return;
+    if (Notification.permission !== seenPermission && pushState.value !== 'busy') void refreshPush(following);
+  });
+}
+
 /** Where things stand in this browser; a subscription already there is handed to the account now signed in. */
 export async function refreshPush(isClub: boolean): Promise<void> {
+  followPermission(isClub);
+  if (supported()) seenPermission = Notification.permission;
   if (!supported()) {
     pushState.value = isIOS() && !standalone() ? 'needs-install' : 'unsupported';
     return;
@@ -104,15 +124,33 @@ export async function refreshPush(isClub: boolean): Promise<void> {
   }
 }
 
+/** How long turning notifications on waits for the cabinet's service worker to be ready before saying it failed. */
+const WORKER_TIMEOUT_MS = 10000;
+
+/**
+ * The cabinet's service worker, ready to subscribe: registered on the page's load, or now if that has not happened
+ * (or failed). Never waits for ever: `serviceWorker.ready` alone never settles when there is no worker, and the
+ * switch would stay greyed out.
+ */
+async function readyRegistration(): Promise<ServiceWorkerRegistration> {
+  const reg = (await registration()) ?? (await navigator.serviceWorker.register('./sw.js', { scope: './' }));
+  if (reg.active) return reg;
+  return Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error('service worker not ready')), WORKER_TIMEOUT_MS)),
+  ]);
+}
+
 export async function enablePush(isClub: boolean): Promise<string | null> {
   pushState.value = 'busy';
   try {
     const permission = await Notification.requestPermission();
+    seenPermission = permission;
     if (permission !== 'granted') {
       pushState.value = permission === 'denied' ? 'denied' : 'off';
       return null;
     }
-    const reg = (await registration()) ?? (await navigator.serviceWorker.ready);
+    const reg = await readyRegistration();
     const subscription =
       (await currentSubscription(reg, false)) ??
       (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC_KEY) }));
@@ -127,10 +165,14 @@ export async function enablePush(isClub: boolean): Promise<string | null> {
 
 export async function disablePush(): Promise<void> {
   pushState.value = 'busy';
-  const subscription = await (await registration())?.pushManager.getSubscription();
-  if (subscription) {
-    await rpc('tennis_unregister_web_push', { p_endpoint: subscription.endpoint }).catch(() => undefined);
-    await subscription.unsubscribe().catch(() => undefined);
+  try {
+    const subscription = await (await registration())?.pushManager.getSubscription();
+    if (subscription) {
+      await rpc('tennis_unregister_web_push', { p_endpoint: subscription.endpoint }).catch(() => undefined);
+      await subscription.unsubscribe().catch(() => undefined);
+    }
+  } catch {
+    /* the browser could not say: the switch is off, the next turn-on makes a fresh subscription */
   }
   pushState.value = 'off';
 }
@@ -138,8 +180,11 @@ export async function disablePush(): Promise<void> {
 /** The club's switches live with this browser's subscription, as the app keeps them per phone. */
 export async function setClubPrefs(prefs: ClubPrefs): Promise<void> {
   storage.set(PREFS_KEY, JSON.stringify(prefs));
-  const subscription = await (await registration())?.pushManager.getSubscription();
-  if (subscription) await save(subscription, prefs);
+  // Not saved now (no network): kept here, and handed over with the subscription the next time the cabinet opens.
+  const subscription = await registration()
+    .then((reg) => reg?.pushManager.getSubscription() ?? null)
+    .catch(() => null);
+  if (subscription) await save(subscription, prefs).catch(() => undefined);
 }
 
 /** How long signing out waits for the server to forget this browser: a slow network does not hold it up. */

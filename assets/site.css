@@ -76,7 +76,8 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 .t-burnt { background: var(--burnt); --bg: var(--burnt); --fg-2: #fff; --fg-3: #fff; --line: rgba(245, 244, 240, 0.26); }
 .t-chalk { background: var(--chalk); --bg: var(--chalk); color: var(--black); --fg: var(--black); --fg-2: rgba(8, 8, 8, 0.66); --fg-3: rgba(8, 8, 8, 0.56); --line: rgba(8, 8, 8, 0.12); --surface: #ebe9e3; color-scheme: light; }
 .t-chalk .clay { color: var(--burnt); }
-[class*="t-"] { color: var(--fg); }
+/* Только сами темы: подстрока «t-» встречается и в других классах (form__submit-text, menu__cabinet-icon, float-y) */
+.t-black, .t-carbon, .t-teal, .t-burnt, .t-chalk { color: var(--fg); }
 
 /* ---------- Типографика ---------- */
 .label { display: inline-flex; align-items: center; gap: 12px; color: var(--fg-3); }
@@ -116,8 +117,9 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 .nav__links a { padding: 10px 14px; border-radius: 999px; font-size: 15px; text-decoration: none; color: rgba(245, 244, 240, 0.78); transition: color 0.2s, background-color 0.2s; }
 @media (hover: hover) { .nav__links a:hover { color: var(--chalk); background: rgba(245, 244, 240, 0.08); } }
 .nav__right { display: flex; align-items: center; gap: 8px; justify-self: end; }
-.nav__right .btn { transition: opacity 0.3s, transform 0.3s var(--ease), background-color 0.2s; }
-.nav.is-at-trial .nav__right .btn { opacity: 0; transform: translateY(-6px); pointer-events: none; }
+.nav__right .btn { transition: opacity 0.3s, transform 0.3s var(--ease), background-color 0.2s, visibility 0s; }
+/* Скрытая кнопка уходит и из порядка Tab: невидимая, но достижимая с клавиатуры кнопка сбивала бы фокус */
+.nav.is-at-trial .nav__right .btn { opacity: 0; visibility: hidden; transform: translateY(-6px); pointer-events: none; transition: opacity 0.3s, transform 0.3s var(--ease), background-color 0.2s, visibility 0s 0.3s; }
 .menu-btn { display: none; width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 1px solid rgba(245, 244, 240, 0.28); background: transparent; cursor: pointer; place-items: center; }
 .menu-btn span, .menu-btn span::before, .menu-btn span::after { display: block; width: 16px; height: 1.6px; border-radius: 2px; background: var(--chalk); transition: transform 0.3s var(--ease), background-color 0.2s; }
 .menu-btn span { position: relative; }
@@ -137,6 +139,10 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 @media (hover: hover) { .nav__login:hover { background: rgba(245, 244, 240, 0.1); border-color: rgba(245, 244, 240, 0.4); } }
 /* На узких экранах шапка не вмещает и вход, и запись — вход остаётся в меню */
 @media (max-width: 600px) { .nav__login { display: none; } }
+/* Узкие телефоны: знак, «Пробное занятие» и кнопка меню должны помещаться в 320–374 px без выезда за поле.
+   Уже 360 px кнопке записи не хватает места — она остаётся в меню («Записаться») и на первом экране. */
+@media (max-width: 374px) { .nav__bar { gap: 10px; } .nav__right { gap: 6px; } .nav__trial.btn--sm { padding: 0 14px; } }
+@media (max-width: 359px) { .nav__trial { display: none; } }
 
 /* Меню разделов (до 1000 px). Шапка при открытии сразу становится непрозрачной, а панель разворачивается вниз
    из-под неё непрозрачной шторкой (clip-path), поэтому герой не просвечивает ни в одном кадре.
@@ -163,9 +169,6 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 .menu__row a { padding-block: 10px; margin-block: -10px; font-size: 16px; color: var(--chalk); text-underline-offset: 4px; text-decoration-color: var(--clay); }
 .menu__links a, .menu__foot > * { opacity: 0; transform: translateY(-10px); transition: opacity 0.18s, transform 0.18s; }
 .menu.is-open .menu__links a, .menu.is-open .menu__foot > * { opacity: 1; transform: none; transition: opacity 0.4s var(--ease), transform 0.5s var(--ease); transition-delay: calc(0.06s + var(--i, 0) * 0.03s); }
-/* Старая разметка меню (privacy/ до пересборки build-pages.py): ссылки прямо в .menu */
-.menu > a { display: block; padding: 12px var(--gutter); font-size: 28px; font-weight: 500; line-height: 1.15; text-decoration: none; color: var(--chalk); }
-.menu > a:first-child { margin-top: 12px; }
 .nav.is-open { background: var(--black); border-bottom-color: rgba(245, 244, 240, 0.08); transition: none; }
 html.menu-open { overflow: hidden; }
 @media (max-width: 1000px) { .nav__bar { grid-template-columns: 1fr auto; } .nav__links { display: none; } .menu-btn { display: grid; } }
@@ -376,6 +379,14 @@ html.menu-open { overflow: hidden; }
   .coaches::-webkit-scrollbar { display: none; }
   .js .coaches > .reveal { transform: none; }
 }
+/* Мышь без сенсора: ленту со скрытой полосой прокрутки ей не пролистать (третий и четвёртый тренер оставались за краем),
+   поэтому вместо ленты — та же сетка: четыре в ряд, на окне уже 1024 px — 2 × 2, уже 560 px — столбик */
+@media (max-width: 1080px) and (hover: hover) and (pointer: fine) {
+  .coaches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-inline: 0; padding: 0; overflow: visible; scroll-snap-type: none; }
+  .coach { flex: none; }
+}
+@media (max-width: 1023px) and (hover: hover) and (pointer: fine) { .coaches { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) and (hover: hover) and (pointer: fine) { .coaches { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- Цены ---------- */
 .prices { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: 16px; }
@@ -422,7 +433,7 @@ html.menu-open { overflow: hidden; }
 
 /* ---------- Витрина: кабинет в браузере на компьютере и на телефоне ---------- */
 .showcase { overflow: hidden; padding-bottom: clamp(72px, 7vw, 110px); }
-.showcase__lead { max-width: 46ch; color: rgba(255, 255, 255, 0.9); }
+.showcase__lead { max-width: 46ch; color: #fff; } /* на Burnt полупрозрачный белый не дотягивает до 4,5:1 */
 /* Все размеры — в долях ширины блока (cqw), поэтому сцена масштабируется целиком и не прыгает при загрузке. */
 .devices { position: relative; container-type: inline-size; max-width: 1120px; aspect-ratio: 5 / 3; margin: 28px auto 0; }
 .devices::before { content: ""; position: absolute; left: 50%; top: -4%; width: 90%; aspect-ratio: 1.6; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 214, 170, 0.7), rgba(255, 150, 90, 0.36) 42%, rgba(185, 77, 34, 0) 76%); pointer-events: none; }
@@ -470,9 +481,13 @@ html.menu-open { overflow: hidden; }
 .field > label, .legend { font-size: 14px; font-weight: 500; color: rgba(245, 244, 240, 0.86); padding: 0; }
 .req { color: var(--clay-text); margin-left: 2px; }
 .input { width: 100%; min-height: 54px; padding: 14px 16px; border-radius: 12px; background: rgba(245, 244, 240, 0.05); border: 1px solid rgba(245, 244, 240, 0.16); color: var(--chalk); font-size: 17px; outline: none; transition: border-color 0.2s, background-color 0.2s, box-shadow 0.2s; -webkit-appearance: none; appearance: none; }
-.input::placeholder { color: rgba(245, 244, 240, 0.42); }
+.input::placeholder { color: rgba(245, 244, 240, 0.5); opacity: 1; } /* 0.5 — не меньше 4,5:1 на поле; opacity: 1 — Firefox сам приглушает подсказку */
 @media (hover: hover) { .input:hover { border-color: rgba(245, 244, 240, 0.3); } }
 .input:focus { border-color: var(--clay); background: rgba(245, 244, 240, 0.07); box-shadow: 0 0 0 4px rgba(244, 117, 50, 0.2); }
+/* Автозаполнение (браузер, менеджер паролей): без этого Chrome и Safari красят поле в светло-голубой или жёлтый
+   с чёрным текстом. Цвет текста и курсора — свои, а смену фона браузером откладываем переходом: поле остаётся тёмным. */
+.input:-webkit-autofill, .input:-webkit-autofill:hover, .input:-webkit-autofill:focus { -webkit-text-fill-color: var(--chalk); caret-color: var(--chalk); transition: border-color 0.2s, box-shadow 0.2s, background-color 0s 100000s, color 0s 100000s; }
+.input:autofill { -webkit-text-fill-color: var(--chalk); caret-color: var(--chalk); transition: border-color 0.2s, box-shadow 0.2s, background-color 0s 100000s, color 0s 100000s; }
 textarea.input { min-height: 104px; resize: vertical; line-height: 1.45; }
 select.input { padding-right: 44px; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f5f4f0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 16px center; background-size: 18px; }
 select.input option { background: #1a1a1a; color: var(--chalk); }

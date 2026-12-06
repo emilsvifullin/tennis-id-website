@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { count, DAYS } from '../../lib/format';
 import { useNow } from '../../lib/hooks';
 import type { Court } from '../../lib/models';
-import { addDays, dayMonth, dayMonthDigits, daysBetween, monthName, monthStart, parts, startOfDay, time, trainingDate, weekdayShort, weekRange } from '../../lib/moscow';
+import { addDays, dayMonth, dayMonthDigits, daysBetween, monthName, monthStart, parts, startOfDay, time, trainingDate, weekdayShort, weekRange, weekRangeShort } from '../../lib/moscow';
 import {
   CANCEL_WINDOW_MS,
   hasOpenMakeup,
@@ -94,7 +94,8 @@ export function ScheduleScreen() {
               }
             >
               <span key={start} class="fade-in">
-                {weekRange(start)}
+                <span class="weekbar__long">{weekRange(start)}</span>
+                <span class="weekbar__short">{weekRangeShort(start)}</span>
               </span>
               <Icon name="chevronDown" />
             </button>
@@ -219,7 +220,7 @@ function PlayerWeek({
               aria-selected={chosen}
               tabIndex={chosen ? 0 : -1}
               class={`week__day${chosen ? ' is-chosen' : ''}${date === today ? ' is-today' : ''}${t ? ' has-training' : ''}${calledOff ? ' is-off' : ''}${date < today && !chosen ? ' is-past' : ''}${t && pendingKey.value === t.sourceId ? ' is-busy' : ''}`}
-              aria-label={`${trainingDate(date)}${t ? `, тренировка в ${time(t.startsAt)}` : ', тренировок нет'}${mark ? `, ${mark}` : ''}`}
+              aria-label={`${capitalize(weekdayLong(date))}, ${dayMonth(date)}${t ? `, тренировка в ${time(t.startsAt)}` : ', тренировок нет'}${mark ? `, ${mark}` : ''}`}
               onClick={() => onPick(date, t ? trainingKey(t) : undefined)}
             >
               <span class="week__weekday">{['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'][i]}</span>

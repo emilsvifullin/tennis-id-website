@@ -11,6 +11,12 @@ import { standalone } from './refresh';
 const root = document.documentElement;
 const fields = 'input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, [contenteditable="true"]';
 const NO_SOFT_KEYBOARD = 'tennis-no-soft-keyboard';
+/**
+ * How tall the page's content stands. Not the root's `scrollHeight`: that is never less than the layout viewport,
+ * which in the installed app on an iPhone stays as tall as at launch while the keyboard is up, and a conversation
+ * that fits above the keyboard would be taken for a long page and scrolled.
+ */
+const contentHeight = () => document.body.scrollHeight;
 
 export function followViewport(): void {
   const vv = window.visualViewport;
@@ -142,7 +148,7 @@ export function followViewport(): void {
     if (keyboard) panned = true;
     const focused = document.activeElement as HTMLElement | null;
     const typing = !!focused?.matches(fields);
-    if (root.scrollHeight <= height + 2) {
+    if (contentHeight() <= height + 2) {
       // Panned away and left there by the keyboard. Anything else moving a page this short is its rubber band, the
       // finger pulling it or the page springing back after it: iOS brings it home smoothly, and putting it back
       // here at once would cut the spring short with a jerk.
@@ -225,7 +231,7 @@ export function followViewport(): void {
         !still ||
         !event.cancelable ||
         field === document.activeElement ||
-        root.scrollHeight > window.innerHeight + 2
+        contentHeight() > window.innerHeight + 2
       )
         return;
       if ((field as HTMLInputElement).disabled || (field as HTMLInputElement).readOnly) return;

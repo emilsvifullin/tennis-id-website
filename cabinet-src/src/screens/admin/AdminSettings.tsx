@@ -6,6 +6,7 @@ import { fullName, type TransferDetails } from '../../lib/models';
 import { ms } from '../../lib/moscow';
 import { clubPrefs, pushState, refreshPush, setClubPrefs, type ClubPrefs } from '../../lib/push';
 import { rpc } from '../../lib/backend';
+import { standalone } from '../../lib/refresh';
 import { confirmPayment, loadPayments, payments, saveTransferDetails, valueOf } from '../../state/admin';
 import { Row, Skeleton, Toggle } from '../../ui/kit';
 import { toast } from '../../ui/overlays';
@@ -18,6 +19,8 @@ import { Empty, LinkRow, LoadFailed, PaymentLine, PersonSkeleton, SectionTitle, 
 export function AdminSettingsRoot() {
   return (
     <Page wall="club" documentTitle="Настройки">
+      {/* The name under the photo heads the page on screen; the page itself is still «Настройки» to a screen reader. */}
+      <h1 class="sr-only">Настройки</h1>
       <ProfileHeader />
       <ProfileFields />
       <SecondStepSection />
@@ -127,7 +130,9 @@ export function TransferDetailsPage() {
     banks: banks.trim(),
     recipient: recipient.trim(),
   };
-  const changed = !!saved && (current.phone !== saved.phone || current.banks !== saved.banks || current.recipient !== saved.recipient);
+  // The number compared as digits: one kept written out («+7 909 943-88-88») is not a change just by being shown.
+  const savedPhone = saved ? (normalizePhone(saved.phone) ?? saved.phone.trim()) : '';
+  const changed = !!saved && (current.phone !== savedPhone || current.banks !== saved.banks || current.recipient !== saved.recipient);
   const phoneOk = !phone.trim() || normalizePhone(phone) !== null;
   const canSave = changed && phoneOk && !saving;
 
@@ -180,7 +185,9 @@ export function TransferDetailsPage() {
           value={value}
           placeholder={placeholder}
           inputMode={type === 'tel' ? 'tel' : undefined}
-          autoComplete={type === 'tel' ? 'tel' : 'off'}
+          // The club's number for transfers, not the administrator's own: the browser must not fill in theirs.
+          autoComplete="off"
+          enterKeyHint="done"
           onInput={(e) => {
             const raw = (e.currentTarget as HTMLInputElement).value;
             set(type === 'tel' ? formatPhone(raw) : raw);
@@ -201,11 +208,20 @@ export function TransferDetailsPage() {
       }
     >
       <SectionTitle>Перевод по СБП</SectionTitle>
-      <div class="fields fields--plate">
+      {/* Enter in a field saves, as «Сохранить» does. */}
+      <form
+        class="fields fields--plate"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (canSave) void save();
+        }}
+      >
         {field('Номер', phone, setPhone, '+7 900 000-00-00', 130, 'tel')}
         {field('Банки', banks, setBanks, 'Яндекс Банк, Озон Банк', 150)}
         {field('Получатель', recipient, setRecipient, 'Иван П.', 80)}
-      </div>
+        <button type="submit" hidden tabIndex={-1} />
+      </form>
       {error ? (
         <p class="admin-foot admin-foot--warn">{error}</p>
       ) : (
@@ -247,7 +263,7 @@ export function AdminNotifications() {
           </div>
           <SectionTitle>Расписание</SectionTitle>
           <div class="group">{toggle('cancellations', 'Отмены и отработки')}</div>
-          {state !== 'on' && <p class="admin-foot">Включите уведомления в этом браузере, чтобы выбрать, о чём они будут.</p>}
+          {state !== 'on' && <p class="admin-foot">Включите уведомления {standalone() ? 'на этом устройстве' : 'в этом браузере'}, чтобы выбрать, о чём они будут.</p>}
         </>
       )}
     </SubPage>

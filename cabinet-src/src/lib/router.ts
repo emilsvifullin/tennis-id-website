@@ -30,9 +30,21 @@ function decode(part: string): string {
 const routed = () => /^#\/./.test(location.hash);
 
 // A cold start opens the first tab, as the app does: the page reloaded or brought back by the browser does not
-// reopen the section it was left on. An address opened on purpose (a notification, a link) keeps its page.
+// reopen the section it was left on. An address opened on purpose (a notification, a link) keeps its page, and so
+// does a reload the cabinet made by itself out of sight, to take up a new version (`KEEP_ROUTE`, main.tsx): the
+// person comes back to where they were.
+export const KEEP_ROUTE = 'tennis-keep-route';
 const arrival = performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined;
-if (arrival && arrival.type !== 'navigate' && routed()) history.replaceState(history.state, '', location.pathname + location.search);
+const kept = (() => {
+  try {
+    const keep = sessionStorage.getItem(KEEP_ROUTE) === location.hash;
+    sessionStorage.removeItem(KEEP_ROUTE);
+    return keep;
+  } catch {
+    return false;
+  }
+})();
+if (arrival && arrival.type !== 'navigate' && routed() && !kept) history.replaceState(history.state, '', location.pathname + location.search);
 
 export const route = signal<Route>(read());
 

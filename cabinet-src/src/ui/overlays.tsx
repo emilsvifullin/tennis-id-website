@@ -37,13 +37,36 @@ let layerCount = 0;
 let ownPops = 0;
 const backHandlers: { id: number; close: () => void }[] = [];
 const layerOf = (state: unknown) => (state as { layer?: number } | null)?.layer ?? 0;
+/**
+ * Entries of layers that closed while another layer's entry lay over theirs (a menu item that opens an alert): they
+ * could not be taken away then, and are stepped over once they come to the top, so no Back press is spent on nothing.
+ */
+const orphans = new Set<number>();
+function stepOverOrphan(state: unknown): boolean {
+  const at = layerOf(state);
+  if (!orphans.delete(at)) return false;
+  ownPops += 1;
+  history.back();
+  return true;
+}
+/**
+ * A layer that opens while the entry of one just closed is still being taken away (an alert's «Изменить» opening a
+ * sheet): `history.back()` is answered later, and an entry pushed before that is the one it takes away. The new
+ * layer's entry waits until the page is back where the closed layer left it.
+ */
+const waitingPushes: { id: number; push: () => void }[] = [];
+function pushWaiting(): void {
+  while (ownPops === 0 && waitingPushes.length) waitingPushes.shift()?.push();
+}
 window.addEventListener('popstate', (event) => {
   if (ownPops > 0) {
     ownPops -= 1;
+    if (!stepOverOrphan(event.state)) pushWaiting();
     return;
   }
   const at = layerOf(event.state);
   backHandlers.filter((h) => h.id > at).forEach((h) => h.close());
+  if (!stepOverOrphan(event.state)) pushWaiting();
 });
 
 /** Gives a layer its history entry: Back closes it, and closing it otherwise takes the entry away. */
@@ -52,18 +75,42 @@ export function useBackCloses(onBack: () => void): void {
   close.current = onBack;
   useLayoutEffect(() => {
     const id = ++layerCount;
-    history.pushState({ layer: id }, '');
+    const entry = { id, push: () => history.pushState({ layer: id }, '') };
+    if (ownPops > 0) waitingPushes.push(entry);
+    else entry.push();
     const handler = { id, close: () => close.current() };
     backHandlers.push(handler);
     return () => {
       backHandlers.splice(backHandlers.indexOf(handler), 1);
+      const waiting = waitingPushes.indexOf(entry);
       // Closed by its own button, Esc or a tap outside: its history entry goes too, so Back means the page again.
-      if (layerOf(history.state) === id) {
+      if (waiting >= 0) {
+        waitingPushes.splice(waiting, 1);
+      } else if (layerOf(history.state) === id) {
         ownPops += 1;
         history.back();
+      } else if (layerOf(history.state) > id) {
+        orphans.add(id);
       }
     };
   }, []);
+}
+
+/** Where each open layer gives focus back when it closes. */
+const returnTo = new WeakMap<HTMLElement, HTMLElement | null>();
+
+/**
+ * The control last pressed. Safari does not focus a button on a click, so a layer opened by one would find only the
+ * page's body focused and give the focus back to nothing; it goes back to the pressed control instead.
+ */
+let pressed: HTMLElement | null = null;
+document.addEventListener('pointerdown', (event) => {
+  pressed = event.target instanceof Element ? event.target.closest<HTMLElement>(FOCUSABLE) : null;
+}, true);
+function focusedOrPressed(): HTMLElement | null {
+  const active = document.activeElement as HTMLElement | null;
+  if (active && active !== document.body) return active;
+  return pressed?.isConnected ? pressed : null;
 }
 
 /** Keeps Tab inside the layer, closes it on Esc or Back and returns focus where it was when it closes. */
@@ -72,11 +119,18 @@ export function useLayer(ref: { current: HTMLElement | null }, onEscape: () => v
   escape.current = onEscape;
   useBackCloses(() => escape.current());
   useLayoutEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
+    const before = focusedOrPressed();
+    // Opened from inside another layer that is closing (an alert from a menu's item): once the item is gone, focus
+    // goes back where that layer would have given it.
+    const host = before ? layerStack.find((l) => l.contains(before)) : undefined;
+    const fallback = host ? (returnTo.get(host) ?? null) : null;
     const unlock = lockScroll();
     const node = ref.current;
     const layer = (node?.closest('[data-layer]') as HTMLElement | null) ?? node;
-    if (layer) layerStack.push(layer);
+    if (layer) {
+      layerStack.push(layer);
+      returnTo.set(layer, before);
+    }
     if (node && autoFocus) {
       const first = node.querySelector<HTMLElement>('[data-autofocus]') ?? node;
       first.focus({ preventScroll: true });
@@ -91,15 +145,13 @@ export function useLayer(ref: { current: HTMLElement | null }, onEscape: () => v
       } else if (event.key === 'Tab') {
         const items = [...node.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent !== null);
         if (!items.length) return;
-        const first = items[0];
-        const last = items[items.length - 1];
-        if (event.shiftKey && (document.activeElement === first || document.activeElement === node)) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first.focus();
-        }
+        // The layer moves the focus itself: Safari's own Tab skips buttons (unless set otherwise in its settings), and
+        // from an alert's first button it would leave the alert for the page behind.
+        event.preventDefault();
+        const at = items.indexOf(document.activeElement as HTMLElement);
+        const step = event.shiftKey ? -1 : 1;
+        const next = at < 0 ? (event.shiftKey ? items.length - 1 : 0) : (at + step + items.length) % items.length;
+        items[next].focus();
       }
     };
     document.addEventListener('keydown', onKey);
@@ -107,7 +159,13 @@ export function useLayer(ref: { current: HTMLElement | null }, onEscape: () => v
       document.removeEventListener('keydown', onKey);
       if (layer) layerStack.splice(layerStack.lastIndexOf(layer), 1);
       unlock();
-      if (before && before.isConnected) before.focus({ preventScroll: true });
+      // Only a layer that still holds the focus gives it back: one that closed after another opened over it (the
+      // menu fading out under its alert) must not pull the focus out of the newer one.
+      const active = document.activeElement;
+      const holds = !active || active === document.body || !!layer?.contains(active) || !active.isConnected;
+      if (!holds) return;
+      const target = before?.isConnected ? before : fallback?.isConnected ? fallback : null;
+      target?.focus({ preventScroll: true });
     };
   }, [autoFocus, ref]);
 }

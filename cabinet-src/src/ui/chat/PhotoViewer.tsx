@@ -1,5 +1,5 @@
 import { createPortal } from 'preact/compat';
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { download } from '../../lib/backend';
 import { Icon } from '../icons';
 import { toast, useLayer } from '../overlays';
@@ -18,9 +18,16 @@ export function PhotoViewer({
   const [index, setIndex] = useState(start);
   const ref = useRef<HTMLDivElement>(null);
   const swipe = useRef<number | null>(null);
+  // A drag across the dark around the photo is a swipe to the next one, not a click that closes the viewer.
+  const swiped = useRef(false);
   const photo = photos[index];
   const go = (step: number) => setIndex((i) => Math.min(photos.length - 1, Math.max(0, i + step)));
   useLayer(ref, onClose);
+  // The arrow pressed at the last photo turns off: the focus stays in the viewer (its arrows keep working), not lost.
+  useEffect(() => {
+    const active = document.activeElement as HTMLButtonElement | null;
+    if (ref.current && (!active || !ref.current.contains(active) || active.disabled)) ref.current.focus({ preventScroll: true });
+  }, [index]);
 
   const save = async () => {
     try {
@@ -54,12 +61,18 @@ export function PhotoViewer({
         event.preventDefault();
         go(event.key === 'ArrowRight' ? 1 : -1);
       }}
-      onPointerDown={(e) => (swipe.current = e.clientX)}
+      onPointerDown={(e) => {
+        swipe.current = e.clientX;
+        swiped.current = false;
+      }}
       onPointerUp={(e) => {
         if (swipe.current === null) return;
         const dx = e.clientX - swipe.current;
         swipe.current = null;
-        if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
+        if (Math.abs(dx) > 50) {
+          swiped.current = true;
+          go(dx < 0 ? 1 : -1);
+        }
       }}
     >
       <div class="viewer__bar">
@@ -75,7 +88,7 @@ export function PhotoViewer({
           <Icon name="download" />
         </button>
       </div>
-      <div class="viewer__stage" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div class="viewer__stage" onClick={(e) => e.target === e.currentTarget && !swiped.current && onClose()}>
         <RemoteImage key={photo.id} path={photo.path} url={photo.url} alt="Фото" />
       </div>
       {photos.length > 1 && (

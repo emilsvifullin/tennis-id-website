@@ -6,11 +6,16 @@ export function CabinetSkeleton({ club }: { club?: boolean }) {
   return (
     <div class="shell" aria-busy="true" aria-label="Загрузка">
       <aside class="sidebar" aria-hidden="true">
+        {/* As the real sidebar's: the wordmark in its own box (the brand row spreads its children apart). */}
         <span class="sidebar__brand">
-          TENNIS&nbsp;ID<i>.</i>
+          <span>
+            TENNIS&nbsp;ID<i>.</i>
+          </span>
         </span>
+        {club && <Skeleton height={40} radius={12} style={{ margin: '-8px 0 18px' }} />}
+        {/* Three sections: settings live in the profile's menu at the foot, not in the list. */}
         <div class="sk-nav">
-          {[0, 1, 2, 3].map((i) => (
+          {[0, 1, 2].map((i) => (
             <Skeleton key={i} height={20} width={`${60 + ((i * 17) % 30)}%`} />
           ))}
         </div>

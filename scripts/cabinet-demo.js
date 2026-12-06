@@ -2,6 +2,27 @@
 // Подменяет часы, сессию, fetch и WebSocket: ни один запрос не уходит на сервер, в базе ничего не появляется.
 // Игрок в группе пн/ср 19:00 на Живописной, декабрь оплачен, 16-е отменено заранее и ждёт отработки.
 (function () {
+  // Сервер разработки (vite.config.ts) и проверочный сервер собранного кабинета (cabinet-src/tests/mobile/serve.mjs)
+  // вставляют скрипт с TENNIS_DEMO_GATE: демо включается только по просьбе. `?devdemo` (или `?devdemo=admin`, любой
+  // режим ниже) запоминается в cookie этого браузера; `?devdemo=off` выключает и убирает демо-вход. Кабинет,
+  // установленный на экран «Домой», cookie Safari не получает: пока демо включено, оба сервера ставят в страницу
+  // ссылку на `manifest.webmanifest?devdemo=…` и отдают его со `start_url` с тем же флагом — установленный кабинет
+  // открывается сразу на демо. В сборку этот скрипт не попадает.
+  if (window.TENNIS_DEMO_GATE) {
+    var ask = new URLSearchParams(location.search).get('devdemo');
+    if (ask === 'off') {
+      document.cookie = 'tennis-dev-demo=; path=/; max-age=0; samesite=lax';
+      try {
+        var kept = JSON.parse(localStorage.getItem('tennis-id-auth') || 'null');
+        if (kept && kept.refresh_token === 'demo') localStorage.removeItem('tennis-id-auth');
+      } catch (e) { /* нет хранилища */ }
+      return;
+    }
+    if (ask !== null) document.cookie = 'tennis-dev-demo=' + encodeURIComponent(ask || 'player') + '; path=/; max-age=31536000; samesite=lax';
+    var on = /(?:^|;\s*)tennis-dev-demo=([^;]*)/.exec(document.cookie);
+    if (!on) return;
+    window.TENNIS_DEMO = decodeURIComponent(on[1]);
+  }
   var NOW = Date.parse('2026-12-05T09:41:00+03:00');
   var RealDate = Date, shift = NOW - RealDate.now();
   function FakeDate() {
@@ -16,7 +37,7 @@
 
   // ?demo=admin — панель клуба; ?demo=admin-code — перед ней экран «Код подтверждения» (любые 6 цифр подходят);
   // ?demo=admin-setup — экран подключения приложения-аутентификатора.
-  var DEMO = new URLSearchParams(location.search).get('demo');
+  var DEMO = new URLSearchParams(location.search).get('demo') || window.TENNIS_DEMO || null;
   var ADMIN = DEMO === 'admin' || DEMO === 'admin-code' || DEMO === 'admin-setup';
   var UID = '00000000-0000-4000-8000-000000000001';
   var meta = { first_name: 'Анна', last_name: 'Смирнова' };
@@ -30,9 +51,13 @@
     return b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub: UID, exp: exp, role: 'authenticated', email: user.email, user_metadata: meta, aal: aal, amr: [{ method: 'password', timestamp: Math.floor(NOW / 1000) }] }) + '.c2ln';
   }
   var token = makeToken(DEMO === 'admin' ? 'aal2' : 'aal1');
-  // ?demo=signin — экран входа: без сессии.
-  if (new URLSearchParams(location.search).get('demo') === 'signin') localStorage.removeItem('tennis-id-auth');
-  else localStorage.setItem('tennis-id-auth', JSON.stringify({ access_token: token, token_type: 'bearer', expires_in: 86400 * 365, expires_at: exp, refresh_token: 'demo', user: user }));
+  function stored(t, until) { return JSON.stringify({ access_token: t, token_type: 'bearer', expires_in: 86400 * 365, expires_at: until, refresh_token: 'demo', user: user }); }
+  // ?demo=signin — экран входа без сессии; вход, регистрация, код из письма и восстановление пароля работают:
+  // пароль «wrong» — неверный, адрес с «new» — неизвестный, код 000000 — неверный, любой другой код подходит.
+  // ?demo=unreachable — вход на этом устройстве истёк, а сервер недоступен: экран «Нет связи» вместо формы входа.
+  // ?demo=down — сервер отвечает ошибкой: «Не удалось загрузить». ?demo=waiting — игрок ещё не в группе.
+  if (DEMO === 'signin') localStorage.removeItem('tennis-id-auth');
+  else localStorage.setItem('tennis-id-auth', stored(token, DEMO === 'unreachable' ? Math.floor(NOW / 1000) - 3600 : exp));
   localStorage.setItem('tennis-last-cabinet', 'player');
 
   var court = { id: 'court-zh', name: 'Живописная', address: 'ул. Живописная, 21 стр. 5', short_address: 'Живописная, 21 стр. 5', photo_asset: null };
@@ -67,6 +92,7 @@
   function msg(id, mine, text, time) {
     return { id: id, player_id: UID, from_player: mine, text: text, topic: null, reply_to: null, photos: [], files: [], created_at: '2026-12-05T' + time + ':00+03:00', edited_at: null };
   }
+  var emailCodes = 0;
   var DATA = {
     tennis_me: { id: UID, first_name: 'Анна', last_name: 'Смирнова', email: 'anna@example.com', phone: '+79000000000', avatar_path: null, role: 'player', notify_trainings: true, notify_subscription: true, notify_support: true, remind_day_before: true, remind_two_hours: true, created_at: '2026-09-01T10:00:00Z', level: null },
     tennis_schedule: { sessions: sessions, makeup_slots: slots, paid_months: [{ month: '2026-11-01', frequency: 2 }, { month: '2026-12-01', frequency: 2 }], frequency: 2 },
@@ -160,11 +186,103 @@
       return Object.assign({}, g, { members: players.slice(1, 1 + (g.members || 3)).map(function (p) { return { id: p.id, first_name: p.first_name, last_name: p.last_name, phone: p.phone, email: p.email, joined_on: '2026-10-01', level: p.level }; }), upcoming: 12 });
     };
     dynamic.tennis_support_history = function () { return DATA.tennis_support_history.map(function (m) { return Object.assign({}, m, { from_player: !m.from_player }); }); };
+    // Изменения клуба сохраняются в демо-данных, как на сервере.
+    dynamic.tennis_admin_set_transfer_details = function (params) {
+      DATA.tennis_transfer_details = { phone: params.p_phone, banks: params.p_banks, recipient: params.p_recipient };
+      return DATA.tennis_transfer_details;
+    };
+    dynamic.tennis_set_trial_status = function (params) {
+      DATA.tennis_trial_requests.forEach(function (r) { if (r.id === params.p_id) { r.status = params.p_status; r.status_at = new RealDate(FakeDate.now()).toISOString(); } });
+      return null;
+    };
   }
+
+  // Действия игрока меняют демо-данные, как на сервере: профиль и настройки, отмена и возврат записи, оплата,
+  // сообщения в чате.
+  dynamic.tennis_update_profile = function (params) {
+    DATA.tennis_me = Object.assign({}, DATA.tennis_me, { first_name: params.p_first_name, last_name: params.p_last_name, phone: params.p_phone || null });
+    return DATA.tennis_me;
+  };
+  dynamic.tennis_update_settings = function (params) {
+    DATA.tennis_me = Object.assign({}, DATA.tennis_me, params.p_settings || {});
+    return DATA.tennis_me;
+  };
+  function setStatus(id, status) {
+    DATA.tennis_schedule.sessions.forEach(function (x) { if (x.id === id) x.status = status; });
+    return null;
+  }
+  dynamic.tennis_cancel_session = function (params) { return setStatus(params.p_session, 'cancelled_with_makeup'); };
+  dynamic.tennis_restore_session = function (params) { return setStatus(params.p_session, null); };
+  var bill = null;
+  dynamic.tennis_start_payment = function () {
+    bill = { id: 'pay-jan', pass_id: 'jan', amount: jan.price, method: 'sbp', provider: 'transfer', status: 'pending', confirmation_url: null, created_at: new RealDate(FakeDate.now()).toISOString(), paid_at: null, reported_at: null };
+    return { pass_id: 'jan', payment: bill, quote: jan };
+  };
+  dynamic.tennis_report_payment = function () {
+    if (bill) bill.reported_at = new RealDate(FakeDate.now()).toISOString();
+    return null;
+  };
+  dynamic.tennis_support_send = function (params) {
+    var m = { id: params.p_id, player_id: UID, from_player: !ADMIN, text: params.p_text, topic: params.p_topic || null, reply_to: params.p_reply_to || null,
+      photos: params.p_photos || [], files: params.p_files || [], created_at: new RealDate(FakeDate.now()).toISOString(), edited_at: null };
+    DATA.tennis_support_history.push(m);
+    return m;
+  };
+  dynamic.tennis_support_edit = function (params) {
+    var m = DATA.tennis_support_history.filter(function (x) { return x.id === params.p_id; })[0];
+    if (m) { m.text = params.p_text; m.edited_at = new RealDate(FakeDate.now()).toISOString(); }
+    return m || null;
+  };
+  dynamic.tennis_support_delete = function (params) {
+    DATA.tennis_support_history = DATA.tennis_support_history.filter(function (x) { return (params.p_ids || []).indexOf(x.id) < 0; });
+    return null;
+  };
+  if (DEMO === 'waiting') DATA.tennis_schedule = { sessions: [], makeup_slots: [], paid_months: [], frequency: 0 };
+  dynamic.tennis_account_exists = function (params) { return String(params.p_email || '').indexOf('new') < 0; };
 
   var realFetch = window.fetch;
   function reply(body, status) {
     return Promise.resolve(new Response(body === undefined ? 'null' : JSON.stringify(body), { status: status || 200, headers: { 'Content-Type': 'application/json' } }));
+  }
+  function authError(status, code, msg) { return reply({ code: status, error_code: code, msg: msg }, status); }
+  function signedIn(who) {
+    return reply({ access_token: makeToken('aal1'), token_type: 'bearer', expires_in: 86400 * 365, expires_at: exp, refresh_token: 'demo', user: who });
+  }
+  // Вход, регистрация, коды из писем и смена почты — как отвечает сервер авторизации (GoTrue).
+  function authReply(url, init) {
+    var body = {};
+    try { body = JSON.parse((init && init.body) || '{}'); } catch (e) { body = {}; }
+    var method = (init && init.method) || 'GET';
+    if (url.indexOf('/token?grant_type=password') >= 0) {
+      if (body.password === 'wrong' || String(body.email).indexOf('new') >= 0) return authError(400, 'invalid_credentials', 'Invalid login credentials');
+      return signedIn(user);
+    }
+    if (url.indexOf('/signup') >= 0) {
+      return reply({ id: '00000000-0000-4000-8000-000000000002', aud: 'authenticated', role: '', email: body.email, user_metadata: {}, app_metadata: { provider: 'email' }, identities: [{ id: 'i1', provider: 'email' }], created_at: '2026-12-05T09:41:00Z' });
+    }
+    if (url.indexOf('/verify') >= 0) {
+      if (body.token === '000000') return authError(403, 'otp_expired', 'Token has expired or is invalid');
+      if (body.type === 'email_change') {
+        emailCodes += 1;
+        if (emailCodes < 2) return reply(Object.assign({}, user, { new_email: body.email }));
+        user.email = body.email;
+        DATA.tennis_me = Object.assign({}, DATA.tennis_me, { email: body.email });
+        return signedIn(user);
+      }
+      if (body.type === 'signup') {
+        var fresh = { id: UID, aud: 'authenticated', role: 'authenticated', email: body.email, user_metadata: {}, app_metadata: { provider: 'email' }, created_at: '2026-12-05T09:41:00Z' };
+        user = fresh;
+        return signedIn(fresh);
+      }
+      return signedIn(user);
+    }
+    if (url.indexOf('/user') >= 0 && method === 'PUT') {
+      if (body.data) user.user_metadata = Object.assign({}, user.user_metadata, body.data);
+      if (body.email) { emailCodes = 0; return reply(Object.assign({}, user, { new_email: body.email })); }
+      return reply(user);
+    }
+    if (url.indexOf('/logout') >= 0) return Promise.resolve(new Response(null, { status: 204 }));
+    return reply({});
   }
   // Второй шаг входа: ключ для приложения-аутентификатора (QR-код — узор в формате сервера), проверка кода.
   function demoQr() {
@@ -176,6 +294,7 @@
     }
     return out + '</svg>\n';
   }
+  function body2(init) { try { return JSON.parse((init && init.body) || '{}'); } catch (e) { return {}; } }
   function factorReply(id, action, method) {
     if (!id && method === 'POST') {
       var secret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
@@ -183,23 +302,62 @@
     }
     if (action === 'challenge') return reply({ id: '00000000-0000-4000-8000-0000000000c1', type: 'totp', expires_at: Math.floor(NOW / 1000) + 300 });
     if (action === 'verify') {
+      if (body2(arguments[3]).code === '000000') return authError(422, 'mfa_verification_failed', 'Invalid TOTP code entered');
       user.factors = [factor];
       return reply({ access_token: makeToken('aal2'), token_type: 'bearer', expires_in: 86400 * 365, expires_at: exp, refresh_token: 'demo', user: user });
     }
     return reply({ id: id });
   }
+  // Хранилище фото и файлов из чата — в памяти страницы: загрузка, подписанная ссылка, скачивание. Картинки по
+  // подписанной ссылке получают свой локальный адрес (blob:), так что и они не уходят на сервер.
+  var stored = {};
+  var BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+  function storageReply(url, init) {
+    var m = url.match(/\/storage\/v1\/object\/(sign\/|authenticated\/|list\/)?([^?]+)/);
+    var kind = m ? m[1] || '' : '';
+    var key = m ? decodeURIComponent(m[2]) : '';
+    var method = (init && init.method) || 'GET';
+    if (!kind && method === 'POST') {
+      var body = init.body;
+      var blob = body instanceof Blob ? body : body && body.get ? body.get('') || body.get('file') : null;
+      stored[key] = blob ? URL.createObjectURL(blob) : BLANK;
+      return reply({ Key: key, Id: key });
+    }
+    if (kind === 'sign/') return reply({ signedURL: '/object/sign/' + key + '?token=demo' });
+    if (kind === 'authenticated/' || (!kind && method === 'GET')) {
+      return stored[key] ? realFetch(stored[key]) : reply({ error: 'not_found', message: 'Object not found' }, 404);
+    }
+    if (method === 'DELETE' || kind === 'list/') return reply([]);
+    return reply({});
+  }
+  var srcSetter = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+  Object.defineProperty(HTMLImageElement.prototype, 'src', {
+    configurable: true,
+    enumerable: srcSetter.enumerable,
+    get: function () { return srcSetter.get.call(this); },
+    set: function (value) {
+      var m = String(value).match(/api\.tennis-id\.ru\/storage\/v1\/object\/sign\/([^?]+)/);
+      srcSetter.set.call(this, m ? stored[decodeURIComponent(m[1])] || BLANK : value);
+    }
+  });
+
   window.fetch = function (input, init) {
     var url = typeof input === 'string' ? input : input.url;
     if (url.indexOf('api.tennis-id.ru') < 0) return realFetch.apply(this, arguments);
+    // Нет сети (режим «офлайн» браузера, `context.setOffline` в проверках): как настоящий сервер — запрос не доходит.
+    if (DEMO === 'unreachable' || navigator.onLine === false) return Promise.reject(new TypeError('Failed to fetch'));
     if (url.indexOf('/auth/v1/health') >= 0) return reply({});
-    if (url.indexOf('/auth/v1/user') >= 0) return reply(user);
+    if (url.indexOf('/storage/v1/') >= 0) return storageReply(url, init);
+    if (url.indexOf('/auth/v1/user') >= 0 && (!init || !init.method || init.method === 'GET')) return reply(user);
+    if (/\/auth\/v1\/(token\?grant_type=password|signup|verify|recover|resend|user|logout)/.test(url)) return authReply(url, init);
     var f = url.match(/\/auth\/v1\/factors(?:\/([^/?]+)(?:\/(challenge|verify))?)?/);
-    if (f) return factorReply(f[1], f[2], (init && init.method) || 'GET');
+    if (f) return factorReply(f[1], f[2], (init && init.method) || 'GET', init);
     var m = url.match(/\/rest\/v1\/rpc\/([a-z_]+)/);
     if (m) {
       var params = {};
       try { params = JSON.parse((init && init.body) || '{}'); } catch (e) { params = {}; }
       var delay = new Promise(function (r) { setTimeout(r, ADMIN ? 120 : 0); });
+      if (DEMO === 'down') return delay.then(function () { return reply({ code: 'PGRST000', message: 'Service unavailable' }, 503); });
       if (m[1] in dynamic) return delay.then(function () { return reply(dynamic[m[1]](params)); });
       if (m[1] in DATA) return delay.then(function () { return reply(DATA[m[1]]); });
       return reply(null);

@@ -2,23 +2,40 @@
  *
  * - The page itself: the network first, the kept copy when there is none (so a deploy shows at once).
  * - The built files (their names carry a hash): kept on install, served from the cache.
- * - Photos and the site's fonts: from the cache, refreshed in the background.
+ * - Photos and the site's fonts: from the cache, refreshed in the background; those a phone's screens are drawn
+ *   with are kept on install, so the cabinet opens offline as it looks, not in a system font on a black page.
  * - The club's server (another origin): never touched, never kept.
+ * - A new version takes over at once; an open page that is older than it reloads itself when it is out of sight
+ *   (main.tsx), so an app kept in the background for days does not stay on the old one.
  */
 
 const VERSION = '__VERSION__';
 const SHELL = `tennis-cabinet-${VERSION}`;
 const MEDIA = 'tennis-cabinet-media';
 const PRECACHE = [/*__PRECACHE__*/];
+const MEDIA_PRECACHE = [/*__MEDIA__*/];
 const SCOPE = new URL('./', self.location.href).href;
 const NAVIGATION_TIMEOUT_MS = 4000;
 
+/** The photos and fonts not kept yet; one that fails is left for its first use, it does not stop the install. */
+async function keepMedia() {
+  const cache = await caches.open(MEDIA);
+  await Promise.all(
+    MEDIA_PRECACHE.map(async (path) => {
+      const url = new URL(path, SCOPE).href;
+      if (await cache.match(url)) return;
+      const response = await fetch(url).catch(() => null);
+      if (response?.ok) await cache.put(url, response);
+    }),
+  );
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches
-      .open(SHELL)
-      .then((cache) => cache.addAll(PRECACHE.map((path) => new Request(new URL(path, SCOPE).href, { cache: 'reload' }))))
-      .then(() => self.skipWaiting()),
+    Promise.all([
+      caches.open(SHELL).then((cache) => cache.addAll(PRECACHE.map((path) => new Request(new URL(path, SCOPE).href, { cache: 'reload' })))),
+      keepMedia(),
+    ]).then(() => self.skipWaiting()),
   );
 });
 
@@ -90,10 +107,11 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('push', (event) => {
   let data;
   try {
-    data = event.data ? event.data.json() : {};
+    data = (event.data ? event.data.json() : null) ?? {};
   } catch {
     data = { body: event.data ? event.data.text() : '' };
   }
+  if (typeof data !== 'object') data = { body: String(data) };
   const title = data.title || 'Tennis ID';
   event.waitUntil(
     self.registration.showNotification(title, {

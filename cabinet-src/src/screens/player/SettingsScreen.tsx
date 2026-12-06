@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import { messageOf } from '../../lib/errors';
 import type { Profile } from '../../lib/models';
-import { disablePush, enablePush, pushState, refreshPush } from '../../lib/push';
+import { disablePush, enablePush, isIOS, pushState, refreshPush } from '../../lib/push';
+import { standalone } from '../../lib/refresh';
 import { profile, saveSettings } from '../../state/cabinet';
 import { Row, Toggle } from '../../ui/kit';
 import { infoBox } from '../../ui/overlays';
@@ -86,19 +87,23 @@ export function BrowserPushRow({ isClub }: { isClub: boolean }) {
     return <Row icon="bell" title="Уведомления" sub={<span class="row__note">Этот браузер не умеет показывать уведомления.</span>} />;
   }
   if (state === 'needs-install') {
-    return <Row icon="bell" title="Уведомления" sub={<span class="row__note">На iPhone уведомления приходят, когда кабинет установлен на экран «Домой».</span>} />;
+    return <Row icon="bell" title="Уведомления" sub={<span class="row__note">На iPhone и iPad уведомления приходят, когда кабинет установлен на экран «Домой».</span>} />;
   }
   if (state === 'denied') {
-    return <Row icon="bell" title="Уведомления выключены" sub={<span class="row__note">Разрешите уведомления для этого сайта в настройках браузера.</span>} />;
+    // Installed on an iPhone or an iPad, the permission is the system's, not a browser's: where to find it there.
+    const where = isIOS() && standalone() ? 'в Настройках: «Уведомления» → «Tennis ID»' : 'для этого сайта в настройках браузера';
+    return <Row icon="bell" title="Уведомления выключены" sub={<span class="row__note">Разрешите уведомления {where}.</span>} />;
   }
+  // Installed on the home screen it is an app on the phone, not a browser: the switch says so.
+  const title = standalone() ? 'Уведомления на этом устройстве' : 'Уведомления в этом браузере';
   return (
     <Row
       icon="bell"
-      title="Уведомления в этом браузере"
+      title={title}
       sub={state === 'on' ? (isClub ? 'Сообщения игроков, оплаты и отмены' : 'Сообщения клуба, оплата и отмены') : 'Выключены'}
       end={
         <Toggle
-          label="Уведомления в этом браузере"
+          label={title}
           checked={state === 'on'}
           disabled={state === 'busy'}
           onChange={async (on) => {

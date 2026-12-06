@@ -99,7 +99,7 @@
 .unpaid__title svg { width: 18px; height: 18px; }
 
 .countdown { display: grid; gap: 10px; padding: 14px 16px; border-radius: 20px; background: rgba(245, 244, 240, 0.06); }
-.countdown__head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.countdown__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 8px; }
 .countdown__head > :first-child { font-size: 15px; font-weight: 600; color: rgba(245, 244, 240, 0.6); white-space: nowrap; }
 .countdown__head > :last-child { font-size: 13px; color: rgba(245, 244, 240, 0.5); white-space: nowrap; }
 .countdown__value { display: flex; align-items: baseline; flex-wrap: nowrap; font-variant-numeric: tabular-nums; }
@@ -107,6 +107,12 @@
 .countdown__value b { font-size: 30px; line-height: 34px; font-weight: 600; color: var(--chalk); }
 .countdown__value small { margin: 0 10px 0 3px; font-size: 15px; font-weight: 600; color: rgba(245, 244, 240, 0.55); }
 .countdown__value .is-last b { font-size: 22px; opacity: 0.55; }
+/* A 320-point phone: «1 д 09 ч 18 мин 57 с» keeps to one line inside the card. */
+@media (max-width: 374px) {
+  .countdown__value b { font-size: 25px; line-height: 30px; }
+  .countdown__value .is-last b { font-size: 19px; }
+  .countdown__value small { margin: 0 7px 0 2px; font-size: 13px; }
+}
 .countdown__bar { position: relative; height: 6px; border-radius: 3px; background: rgba(245, 244, 240, 0.12); overflow: hidden; }
 .countdown__bar i { position: absolute; inset: 0; border-radius: inherit; background: var(--chalk); transform-origin: left center; transition: transform 1s linear, background-color var(--standard); }
 .countdown__foot { color: rgba(245, 244, 240, 0.55); font-size: 13px; line-height: 18px; text-wrap: pretty; }
@@ -327,9 +333,20 @@
 
 /* ---------- A conversation (ChatViewController, ChatBubble, ChatInputPanel) ---------- */
 .shell--chat .shell__main { height: 100vh; height: var(--app-h, 100dvh); min-height: 0; padding-bottom: 0; display: flex; flex-direction: column; }
+/* A conversation is as tall as the space above the keyboard (`--app-h`), and so is the page around it. Kept at the
+   screen's height (`html { height: 100% }`, the `min-height` of the body, #app and .shell) or overhung by the tab's
+   photo (720 px tall, absolutely placed), the page stood taller than that space; the installed app on an iPhone,
+   whose page shrinks with the keyboard, took it for a long page and kept scrolling the composer to the middle — a
+   black band under it, the chat's header gone off the top. The photo keeps its size and is cut at the page's end. */
+html:has(.shell--chat, .standalone-chat) { height: auto; }
+html:has(.shell--chat, .standalone-chat) :is(body, #app), .shell--chat { min-height: 0; }
+.shell--chat .shell__main, .standalone-chat { overflow: clip; }
 @media (max-width: 899px) { .shell--chat .tabbar { display: none; } }
 .standalone-chat { height: 100vh; height: var(--app-h, 100dvh); display: flex; flex-direction: column; }
-.chat { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--black); overflow: hidden; }
+/* `clip`, not `hidden`: a box with `overflow: hidden` can still be scrolled, and iOS scrolled this one by a couple
+   dozen points to show the composer over the keyboard — the header slid up under the status bar, an empty band
+   opened under the composer. */
+.chat { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--black); overflow: clip; }
 .chat__wall { position: absolute; inset: 0 0 auto; height: min(70%, 640px); background-size: cover; background-position: center top; pointer-events: none; }
 .chat__wall::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(8, 8, 8, 0.2) 0%, rgba(8, 8, 8, 0.35) 45%, var(--black) 100%); }
 
@@ -458,6 +475,8 @@
   transform: translateY(24px); pointer-events: none; visibility: hidden;
   transition: transform 0.4s var(--ease-smooth), visibility 0s 0.22s;
 }
+/* Over the keyboard, as the composer (which it shares its place with): no room for the home indicator. */
+.has-keyboard .chat__selectbar { padding-bottom: 8px; }
 .chat__selectbar > * { opacity: 0; transition: opacity 0.22s var(--ease), transform 0.16s var(--ease), background-color var(--quick); }
 .chat__foot.is-selecting .chat__selectbar { transform: none; pointer-events: auto; visibility: visible; transition: transform 0.4s var(--ease-smooth), visibility 0s; }
 .chat__foot.is-selecting .chat__selectbar > * { opacity: 1; }

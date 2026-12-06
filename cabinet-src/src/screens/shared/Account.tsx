@@ -555,21 +555,23 @@ export function InstallSection() {
   return (
     <section class="section">
       <div class="group">
-    <Row
-      icon="install"
-      title="Установить на экран «Домой»"
-      sub="Кабинет откроется как приложение"
-      chevron
-      onClick={async () => {
-        if (prompt) {
-          await prompt.prompt();
-          await prompt.userChoice.catch(() => undefined);
-          installPrompt.value = null;
-        } else {
-          void infoBox('На экран «Домой»', 'В Safari нажмите «Поделиться» внизу экрана, затем «На экран „Домой“». Кабинет откроется как приложение — с уведомлениями о сообщениях клуба.');
-        }
-      }}
-    />
+        <Row
+          icon="install"
+          title="Установить на экран «Домой»"
+          sub="Кабинет откроется как приложение"
+          chevron
+          onClick={async () => {
+            if (prompt) {
+              await prompt.prompt();
+              await prompt.userChoice.catch(() => undefined);
+              installPrompt.value = null;
+            } else {
+              // Where «Поделиться» is differs (at the bottom on an iPhone, at the top on an iPad, in «⋯» in newer
+              // Safari): the words name the button, not its place.
+              void infoBox('На экран «Домой»', 'В\u00a0Safari нажмите «Поделиться», затем «На экран „Домой“». Кабинет откроется как приложение\u00a0— с\u00a0уведомлениями о\u00a0сообщениях клуба.');
+            }
+          }}
+        />
       </div>
     </section>
   );

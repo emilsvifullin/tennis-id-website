@@ -115,7 +115,7 @@
   .admin-schedule .admin-session__seats { display: grid; gap: 7px; }
   .admin-schedule .admin-session.is-off { grid-template-columns: 136px 4px minmax(0, 1fr) 20px; }
   .admin-schedule .admin-session__go { display: block; width: 18px; height: 18px; color: var(--fg-3); opacity: 0.5; transition: transform 0.4s var(--ease-smooth), opacity var(--quick); }
-  .admin-schedule .admin-session:hover .admin-session__go { transform: translateX(3px); opacity: 1; }
+  @media (hover: hover) { .admin-schedule .admin-session:hover .admin-session__go { transform: translateX(3px); opacity: 1; } }
 }
 .seats { display: flex; gap: 4px; height: 8px; }
 .seats i { flex: 1; max-width: 22px; border-radius: 4px; background: rgba(245, 244, 240, 0.1); }
@@ -339,7 +339,7 @@ button.link:active { opacity: 0.6; }
 }
 .sidebar__search svg { width: 18px; height: 18px; }
 .sidebar__search span { flex: 1; }
-.sidebar__search:hover { background: rgba(245, 244, 240, 0.08); color: var(--fg-2); }
+@media (hover: hover) { .sidebar__search:hover { background: rgba(245, 244, 240, 0.08); color: var(--fg-2); } }
 .sidebar__search:active { transform: scale(0.98); }
 kbd {
   display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 6px;

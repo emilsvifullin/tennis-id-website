@@ -173,3 +173,13 @@ export function weekRange(start: number): string {
   const first = a.month === b.month ? `${a.day}` : `${a.day} ${monthShort(start)}`;
   return `${first} – ${b.day} ${monthShort(end)}`;
 }
+
+/** «23–29.11», «30.11–6.12»: the same week in digits, for a phone too narrow for the words. */
+export function weekRangeShort(start: number): string {
+  const end = addDays(start, 6);
+  const a = parts(start);
+  const b = parts(end);
+  const month = (m: number) => String(m + 1).padStart(2, '0');
+  const first = a.month === b.month ? `${a.day}` : `${a.day}.${month(a.month)}`;
+  return `${first}–${b.day}.${month(b.month)}`;
+}

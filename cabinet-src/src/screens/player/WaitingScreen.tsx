@@ -18,7 +18,7 @@ export function WaitingScreen() {
     if (userId.value) openPlayerChat(userId.value);
     // This browser's subscription goes to the account now signed in, renewed if it was made for an older key.
     void refreshPush(false);
-    const timer = window.setInterval(() => void load(true), 45000);
+    const timer = window.setInterval(() => document.visibilityState === 'visible' && void load(true), 45000);
     return () => {
       window.clearInterval(timer);
       closePlayerChat();

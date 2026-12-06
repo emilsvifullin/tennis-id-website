@@ -36,6 +36,9 @@
   // Пункт списка может нести вторую строку (data-sub у <option>). <select data-placeholder>: первый пункт — подсказка.
   var CHECK_SVG = '<svg class="lb__check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   var CHEV_SVG = '<svg class="lb__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  // Где курсор был при прошлом событии мыши (обновляется после обработчиков списков: всплытие до document — последнее)
+  var pointerAt = { x: -1, y: -1 };
+  document.addEventListener("pointermove", function (e) { pointerAt.x = e.clientX; pointerAt.y = e.clientY; }, { passive: true });
   function listbox(select) {
     var id = select.id;
     var label = document.querySelector('label[for="' + id + '"]');
@@ -197,7 +200,10 @@
         default: if (printable) { var t = find(k); if (t >= 0) setActive(t, true); }
       }
     });
+    // Только настоящее движение мыши: Safari шлёт pointermove и когда список прокручивается под неподвижным курсором
+    // (стрелки, Home/End) — и пункт под курсором перебивал выбранный с клавиатуры
     list.addEventListener("pointermove", function (e) {
+      if (e.clientX === pointerAt.x && e.clientY === pointerAt.y) return;
       var li = e.target.closest(".lb__opt");
       if (li && e.pointerType === "mouse") setActive(opts.indexOf(li), false);
     });
@@ -267,12 +273,15 @@
     document.addEventListener("keydown", function (e) {
       if (!menuOpen) return;
       if (e.key === "Escape") { closeMenu(true); return; }
-      // Фокус не уходит за пределы шапки с открытым меню
-      if (e.key === "Tab") {
-        var items = $all("a, button", nav).filter(function (el) { return el.offsetParent !== null && !el.closest("[hidden]"); });
+      // Фокус не уходит за пределы шапки с открытым меню. Tab ведём сами по всем ссылкам и кнопкам: Safari
+      // по умолчанию пропускает ссылки, и без этого фокус с первой ссылки меню уходил из страницы.
+      if (e.key === "Tab" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        var items = $all("a, button", nav).filter(function (el) { return el.getClientRects().length && getComputedStyle(el).visibility !== "hidden" && !el.closest("[hidden]"); });
+        if (!items.length) return;
+        e.preventDefault();
         var i = items.indexOf(document.activeElement);
-        if (e.shiftKey && i <= 0) { e.preventDefault(); items[items.length - 1].focus(); }
-        else if (!e.shiftKey && i === items.length - 1) { e.preventDefault(); items[0].focus(); }
+        var next = i < 0 ? (e.shiftKey ? items.length - 1 : 0) : (i + (e.shiftKey ? -1 : 1) + items.length) % items.length;
+        items[next].focus();
       }
     });
     // Меню есть только на узких экранах: если окно расширили — закрываем
@@ -421,6 +430,13 @@
   }
   landOnTrial();
   if (document.readyState !== "complete") window.addEventListener("load", function () { landOnTrial(); requestAnimationFrame(landOnTrial); });
+  // Safari при первом заходе (без кеша) сам ещё раз прокручивает к якорю уже после load — к заголовку раздела,
+  // а не к форме. Полторы секунды возвращаем форму на место после такой прокрутки, пока человек сам не листал.
+  if (location.hash === "#trial") {
+    var reland = function () { if (!touched) requestAnimationFrame(landOnTrial); };
+    window.addEventListener("scroll", reland, { passive: true });
+    window.addEventListener("load", function () { setTimeout(function () { window.removeEventListener("scroll", reland); }, 1500); });
+  }
 
   // Возраст 4–17 и список площадок. Значения те же, что уходят в заявку: «4»…«17» и «Название — адрес».
   for (var a = 4; a <= 17; a++) {
@@ -476,9 +492,10 @@
     if (!f.phone.value) { f.phone.value = "+7 ("; prevDigits = ""; }
     setTimeout(function () { if (document.activeElement === f.phone && f.phone.value === "+7 (") f.phone.setSelectionRange(4, 4); }, 0);
   });
+  // Без проверки на blur: ввод и так проверяет поле на каждом символе, а blur стёр бы ошибку от сервера
+  // («invalid_phone») при нажатии «Отправить» — строка ошибки исчезала, кнопка подпрыгивала, и нажатие терялось.
   f.phone.addEventListener("blur", function () {
     if (!phoneDigits(f.phone.value)) f.phone.value = "";
-    if (tried) validateField("phone");
   });
   f.phone.addEventListener("input", function (e) {
     var v = f.phone.value;
@@ -489,6 +506,9 @@
     if (e.inputType === "deleteContentBackward" && d === prevDigits && before > 0) {
       d = d.slice(0, before - 1) + d.slice(before);
       before -= 1;
+    } else if (e.inputType === "deleteContentForward" && d === prevDigits && before < d.length) {
+      // Delete перед скобкой или дефисом — стираем цифру после них
+      d = d.slice(0, before) + d.slice(before + 1);
     }
     prevDigits = d;
     var formatted = d.length ? formatPhone(d) : "+7 (";
@@ -574,7 +594,6 @@
     return firstBad;
   }
   f.name.addEventListener("input", function () { if (tried) validateField("name"); });
-  f.name.addEventListener("blur", function () { if (tried) validateField("name"); });
   f.age.addEventListener("change", function () { if (tried) validateField("age"); });
   f.consent.addEventListener("change", function () { if (tried) validateField("consent"); });
 

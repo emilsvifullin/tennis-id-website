@@ -217,10 +217,30 @@ export function observeSession(): void {
       // A sign-in is still saved, yet none came: its renewal failed. Asked once more, outside this callback (the
       // client's lock is held here), to tell a server out of reach from a sign-in that ran out.
       if (!next && hasStoredSession()) window.setTimeout(() => void retrySession(), 0);
-      else settle(next);
+      else {
+        if (!next) unreachable.value = false;
+        settle(next);
+      }
     }
   });
+  // A saved sign-in that has to be renewed first, with the server out of reach: the client keeps retrying for about
+  // half a minute before it answers, and the page would stay black all that time. After a few seconds (one at once
+  // offline) the cabinet says there is no connection, with «Повторить»; a renewal that still comes through opens the
+  // cabinet by itself (the session signal), one that fails for good shows the sign-in form.
+  if (restoring.value) {
+    window.setTimeout(
+      () => {
+        if (!restoring.value || session.value) return;
+        unreachable.value = true;
+        restoring.value = false;
+      },
+      navigator.onLine ? SLOW_RESTORE_MS : 1000,
+    );
+  }
 }
+
+/** How long a saved sign-in may take to come back before the cabinet says the server is out of reach. */
+const SLOW_RESTORE_MS = 6000;
 
 /** The first answer about the saved sign-in is in: the cabinet, or the sign-in form. */
 function settle(next: Session | null): void {

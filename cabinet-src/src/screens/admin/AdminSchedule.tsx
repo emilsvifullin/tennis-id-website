@@ -23,7 +23,7 @@ import { infoBox, openMenu, Sheet, useSheet } from '../../ui/overlays';
 import { openCalendar, Select } from '../../ui/pickers';
 import { Page } from '../../ui/shell';
 import { openSession } from './AdminSession';
-import { Check, Empty, LoadFailed, capitalized, day as dayText, groupColor, slotText, TabTitle, weekRange } from './parts';
+import { Check, Empty, LoadFailed, capitalized, day as dayText, groupColor, slotText, TabTitle, weekRange, weekRangeShort } from './parts';
 
 /**
  * The club's schedule a week at a time, as the app's `AdminScheduleView`: the week's days in a strip, the chosen
@@ -177,7 +177,8 @@ export function AdminSchedule() {
             onClick={(e) => openCalendar(e.currentTarget, selected, go, true)}
           >
             <span key={start} class="fade-in">
-              {weekRange(start)}
+              <span class="weekbar__long">{weekRange(start)}</span>
+              <span class="weekbar__short">{weekRangeShort(start)}</span>
             </span>
             <Icon name="chevronDown" />
           </button>

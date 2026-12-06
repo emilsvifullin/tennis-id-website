@@ -27,7 +27,7 @@ export function weekday(value: number, isDate = false): string {
   return WEEKDAYS[(isDate ? parts(value).weekday : value) - 1] ?? '';
 }
 
-export { weekRange } from '../../lib/moscow';
+export { weekRange, weekRangeShort } from '../../lib/moscow';
 
 /** When a chat last moved: the time today, «Вчера», then the date. */
 export function when(at: number): string {
@@ -135,7 +135,8 @@ export function SubPage({
         <a class="icon-btn subbar__back" href={href(back)} aria-label="Назад">
           <Icon name="chevronLeft" />
         </a>
-        <h1 class="subbar__title">{heading === undefined ? title : heading}</h1>
+        {/* With the name shown big on the page itself, the bar stays empty, but the page still has its heading. */}
+        <h1 class="subbar__title">{heading === undefined ? title : heading || <span class="sr-only">{title}</span>}</h1>
         <div class="subbar__actions">{actions}</div>
       </header>
       <div class="subpage">{children}</div>

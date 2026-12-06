@@ -21,8 +21,8 @@
   <!-- tennis:fonts -->
   <link rel="preconnect" href="https://api.tennis-id.ru" crossorigin vite-ignore>
   <link rel="preload" href="./img/launch-ball.webp" as="image" fetchpriority="high">
-  <link rel="preload" href="./img/launch-mark.webp" as="image">
-  <link rel="preload" href="./img/wall-welcome.webp" as="image">
+  <!-- crossorigin: a CSS mask is fetched in CORS mode, and a preload of another mode is not used (the file came twice). -->
+  <link rel="preload" href="./img/launch-mark.webp" as="image" crossorigin>
   <style>
     /* The launch splash, as the app's: the chalk ball in a soft clay glow on the black page, a band of light running
        over the ball itself; drawn before any script, then it grows a little as it fades and lets the page in. */
@@ -46,6 +46,14 @@
     /* From the home screen iOS can start the app a status bar short of the screen and stretch it a moment later:
        the ball is centred on the whole screen from the start, so it does not jump down when that happens. */
     (function () {
+      // The sign-in screen's photo comes early only when there is no saved sign-in: a signed-in start never shows it.
+      try {
+        if (!localStorage.getItem('tennis-id-auth')) {
+          var photo = document.createElement('link');
+          photo.rel = 'preload'; photo.as = 'image'; photo.href = './img/wall-welcome.webp';
+          document.head.appendChild(photo);
+        }
+      } catch (e) { /* storage closed: no early photo */ }
       var splash = document.getElementById('splash');
       if (!splash || !(matchMedia('(display-mode: standalone)').matches || navigator.standalone)) return;
       var full = matchMedia('(orientation: portrait)').matches ? screen.height : screen.width;

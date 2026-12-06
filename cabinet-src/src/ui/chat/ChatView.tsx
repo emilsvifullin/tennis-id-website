@@ -635,20 +635,33 @@ function Composer({
     if (editing || replyTo || topic) area.current?.focus();
   }, [editing, replyTo, topic]);
 
+  // The photos waiting in the composer, as of now: two picks in a row (the second before the first is drawn) share
+  // the ten places, and photos never sent let go of their previews.
+  const waiting = useRef(photos);
+  waiting.current = photos;
+  const reserved = useRef(0);
+  useEffect(() => () => waiting.current.forEach((p) => URL.revokeObjectURL(p.url)), []);
+
   const addFiles = async (list: FileList | File[]) => {
     const picked = [...list];
     const images = picked.filter((f) => /^image\/(jpeg|png|webp|heic|heif|gif)$/.test(f.type));
     const others = picked.filter((f) => !images.includes(f));
-    const room = MAX_PHOTOS - photos.length;
+    const room = Math.max(0, MAX_PHOTOS - waiting.current.length - reserved.current);
     if (images.length > room) toast(`Не больше ${MAX_PHOTOS} фото в одном сообщении`, 'alert');
     const prepared: LocalPhoto[] = [];
-    for (const image of images.slice(0, Math.max(0, room))) {
-      try {
-        prepared.push(await preparePhoto(image));
-      } catch {
-        // A format the browser cannot draw (HEIC on some systems) goes as a file instead.
-        others.push(image);
+    const taking = images.slice(0, room);
+    reserved.current += taking.length;
+    try {
+      for (const image of taking) {
+        try {
+          prepared.push(await preparePhoto(image));
+        } catch {
+          // A format the browser cannot draw (HEIC on some systems) goes as a file instead.
+          others.push(image);
+        }
       }
+    } finally {
+      reserved.current -= taking.length;
     }
     const tooBig = others.filter((f) => f.size > MAX_FILE_BYTES);
     if (tooBig.length) toast('Файлы больше 50 МБ не отправить', 'alert');
@@ -693,7 +706,10 @@ function Composer({
         e.preventDefault();
         setDragging(true);
       }}
-      onDragLeave={() => setDragging(false)}
+      // Moving over the composer's own parts is no leaving: the highlight would blink on every child.
+      onDragLeave={(e) => {
+        if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) setDragging(false);
+      }}
       onDrop={(e) => {
         if (editing) return;
         e.preventDefault();
@@ -729,7 +745,14 @@ function Composer({
           {photos.map((p) => (
             <div key={p.id} class="attachment attachment--photo">
               <img src={p.url} alt="" />
-              <button type="button" aria-label="Удалить фото" onClick={() => setPhotos(photos.filter((x) => x.id !== p.id))}>
+              <button
+                type="button"
+                aria-label="Удалить фото"
+                onClick={() => {
+                  URL.revokeObjectURL(p.url);
+                  setPhotos((list) => list.filter((x) => x.id !== p.id));
+                }}
+              >
                 <Icon name="close" />
               </button>
             </div>
@@ -741,7 +764,7 @@ function Composer({
                 <b>{f.name}</b>
                 <small>{fileSize(f.size)}</small>
               </span>
-              <button type="button" aria-label="Удалить файл" onClick={() => setFiles(files.filter((x) => x.id !== f.id))}>
+              <button type="button" aria-label="Удалить файл" onClick={() => setFiles((list) => list.filter((x) => x.id !== f.id))}>
                 <Icon name="close" />
               </button>
             </div>
@@ -776,36 +799,36 @@ function Composer({
           </button>
         )}
         <div class="composer__field">
-        <label class="sr-only" for={`composer-${thread.player}`}>
-          Сообщение
-        </label>
-        <textarea
-          id={`composer-${thread.player}`}
-          ref={area}
-          rows={1}
-          placeholder="Сообщение"
-          value={text}
-          enterkeyhint="send"
-          onInput={(e) => setText((e.currentTarget as HTMLTextAreaElement).value)}
-          onKeyDown={(e) => {
-            // Enter sends on a keyboard; on a phone it is a new line, as in the app.
-            if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover: hover) and (pointer: fine)').matches) {
-              e.preventDefault();
-              void submit();
-            }
-            if (e.key === 'Escape' && editing) onCancelEdit();
-          }}
-          onPaste={(e) => {
-            const pasted = [...(e.clipboardData?.files ?? [])];
-            if (pasted.length && !editing) {
-              e.preventDefault();
-              void addFiles(pasted);
-            }
-          }}
-        />
-        <button type="submit" class={`composer__send${canSend ? ' is-shown' : ''}`} aria-label={editing ? 'Сохранить' : 'Отправить'} disabled={!canSend}>
-          <Icon name={editing ? 'check' : 'send'} />
-        </button>
+          <label class="sr-only" for={`composer-${thread.player}`}>
+            Сообщение
+          </label>
+          <textarea
+            id={`composer-${thread.player}`}
+            ref={area}
+            rows={1}
+            placeholder="Сообщение"
+            value={text}
+            enterkeyhint="send"
+            onInput={(e) => setText((e.currentTarget as HTMLTextAreaElement).value)}
+            onKeyDown={(e) => {
+              // Enter sends on a keyboard; on a phone it is a new line, as in the app.
+              if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+                e.preventDefault();
+                void submit();
+              }
+              if (e.key === 'Escape' && editing) onCancelEdit();
+            }}
+            onPaste={(e) => {
+              const pasted = [...(e.clipboardData?.files ?? [])];
+              if (pasted.length && !editing) {
+                e.preventDefault();
+                void addFiles(pasted);
+              }
+            }}
+          />
+          <button type="submit" class={`composer__send${canSend ? ' is-shown' : ''}`} aria-label={editing ? 'Сохранить' : 'Отправить'} disabled={!canSend}>
+            <Icon name={editing ? 'check' : 'send'} />
+          </button>
         </div>
       </div>
       <input

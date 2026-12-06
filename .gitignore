@@ -4,3 +4,5 @@
 # Full-size originals of the cabinet walls: third-party photos, kept local (scripts/cabinet-walls.py falls back without them).
 /cabinet-src/walls-src/
 *.tsbuildinfo
+/cabinet-src/test-results/
+/cabinet-src/playwright-report/

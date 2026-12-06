@@ -40,7 +40,7 @@ def head(title, desc, path, base="../", robots=None, extra_head=""):
   <link rel="preload" href="{base}assets/fonts/intertight-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="{base}assets/fonts/intertight-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{base}assets/site.css">
-  <script>document.documentElement.classList.add("js")</script>
+  <script>document.documentElement.classList.add("js");try{{localStorage.getItem("tennis-id-auth")&&document.documentElement.classList.add("signed-in")}}catch(e){{}}</script>
 </head>
 <body>
   <a class="skip" href="#main">Перейти к содержимому</a>
@@ -52,7 +52,7 @@ def head(title, desc, path, base="../", robots=None, extra_head=""):
 {links}
       </nav>
       <div class="nav__right">
-        <a class="nav__login" href="{base}cabinet/">{PERSON.format(aria=' aria-hidden="true"')}Войти</a>
+        <a class="nav__login" href="{base}cabinet/">{PERSON.format(aria=' aria-hidden="true"')}<span class="if-out">Войти</span><span class="if-in">Кабинет</span></a>
         <a class="btn btn--chalk btn--sm nav__trial" href="{base}#trial">Пробное занятие</a>
         <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu" aria-label="Открыть меню"><span></span></button>
       </div>
@@ -75,7 +75,6 @@ def head(title, desc, path, base="../", robots=None, extra_head=""):
               <a href="https://t.me/tennis_matchpoint" target="_blank" rel="noopener">Telegram</a>
               <a href="mailto:tennis@tennismp.ru">tennis@tennismp.ru</a>
             </div>
-            <p>Дети с 5–6 лет и взрослые · 4 площадки в Москве</p>
           </div>
         </div>
       </div>
@@ -99,7 +98,7 @@ def foot(base="../", current=None):
         </div>
         <div class="footer__col">
           <span class="mono">Личный кабинет</span>
-          <a href="{base}cabinet/">Войти</a>
+          <a href="{base}cabinet/"><span class="if-out">Войти</span><span class="if-in">Кабинет</span></a>
           <a href="{base}#app">О кабинете</a>
           {a("support/", "Поддержка", "support")}
           {a("delete-account/", "Удаление аккаунта", "delete")}
