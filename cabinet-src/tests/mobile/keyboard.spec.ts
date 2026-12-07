@@ -139,4 +139,28 @@ test.describe('a field taken without a finger', () => {
     expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen), 'frames laid out for a keyboard').toEqual([]);
     expect(await page.evaluate(() => sessionStorage.getItem('tennis-no-soft-keyboard'))).toBeNull();
   });
+
+  /**
+   * R2-28, found on an iPhone 17 Pro Max in Safari (ios/QA/Web in the app's repository): the code field the screen
+   * focused itself holds the focus with no keyboard; the finger on it brings the keyboard up with no focus event, iOS
+   * scrolls the whole page and shrinks `innerHeight` with the keyboard, and the card stayed at the bottom, the field
+   * under Safari's bar over the keyboard. The tap now takes the field again, as on any other field.
+   */
+  test('the club’s code field focused by the page: the finger on it raises the card with the keyboard', async ({ page }) => {
+    await openCabinet(page, '', 'admin-letter');
+    const field = page.locator('#second-step-code');
+    await expect(field).toBeFocused();
+    await page.waitForFunction(() => performance.now() > 1000);
+    const card = page.locator('.auth__content');
+    const before = (await card.boundingBox())!.y;
+    await field.tap();
+    // Before iOS reports the keyboard at all: the card sets off with it, as for any field the finger takes.
+    await expect(page.locator('html')).toHaveClass(/has-keyboard/, { timeout: 300 });
+    await expect(field).toBeFocused();
+    await raiseKeyboard(page);
+    await expect.poll(async () => (await card.boundingBox())!.y).toBeLessThan(before - 100);
+    const box = (await field.boundingBox())!;
+    const visible = await page.evaluate(() => window.visualViewport!.height);
+    expect(box.y + box.height, 'the code field above the keyboard').toBeLessThanOrEqual(visible);
+  });
 });

@@ -59,6 +59,8 @@ export function followViewport(): void {
   // The last time a finger came off the page: a field taken within a moment of it was taken by the finger. Never,
   // until one does: 0 is the page's own first moment, and a field the page focuses as it opens is not tapped.
   let tappedAt = -Infinity;
+  // The field the page itself focused, no finger on it (the club's code as its screen opens): iOS shows no keyboard.
+  let pageFocused: HTMLElement | null = null;
   // Taking a field brought no keyboard up (a hardware keyboard, an iPhone shown on a Mac): no more guessing until one
   // is seen again, or the card rose for a keyboard that never came and dropped back a moment later.
   let noSoftKeyboard = (() => {
@@ -200,6 +202,7 @@ export function followViewport(): void {
   document.addEventListener('focusin', (event) => {
     const field = event.target;
     if (!(field instanceof HTMLElement) || !field.matches(fields)) return;
+    pageFocused = performance.now() - tappedAt > 600 ? field : null;
     if (root.classList.contains('has-keyboard') || performance.now() - tappedAt > 600 || noSoftKeyboard) return;
     opening = true;
     // Sign-in: iOS reports the keyboard only once it is up, and the card would wait there under it. The card stands
@@ -227,16 +230,26 @@ export function followViewport(): void {
       const touch = event.changedTouches[0];
       const still =
         !!tapAt && !!touch && Math.abs(touch.clientX - tapAt.x) < 10 && Math.abs(touch.clientY - tapAt.y) < 10;
+      // A field the page itself focused (the club's code, as its screen opens) holds the focus with no keyboard: iOS
+      // brings the keyboard up only for a finger. The finger on it would bring it up with no focus event, iOS
+      // scrolling the whole page to the field and shrinking `innerHeight` with the keyboard, so nothing here would see
+      // a keyboard and the card would stay under it. It is taken again here instead, as any other tapped field is.
+      const heldWithoutKeyboard =
+        !!field && field === document.activeElement && field === pageFocused && !root.classList.contains('has-keyboard');
       if (
         !field ||
         !still ||
         !event.cancelable ||
-        field === document.activeElement ||
+        (field === document.activeElement && !heldWithoutKeyboard) ||
         contentHeight() > window.innerHeight + 2
       )
         return;
       if ((field as HTMLInputElement).disabled || (field as HTMLInputElement).readOnly) return;
       event.preventDefault();
+      if (heldWithoutKeyboard) {
+        pageFocused = null;
+        field.blur();
+      }
       field.focus({ preventScroll: true });
     },
     { passive: false },

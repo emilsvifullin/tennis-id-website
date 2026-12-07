@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { codeProblem, confirmEmailChange, emailProblem, requestEmailChange, session, signOut, userId } from '../../lib/auth';
 import { removeFolder, removeOldAvatars, rpc, upload } from '../../lib/backend';
 import { ApiError, messageOf, toApiError } from '../../lib/errors';
-import { formatPhone, isBlankPhone, maskEmail, normalizePhone } from '../../lib/format';
+import { formatPhone, isBlankPhone, maskEmail, normalizePhone, uuid } from '../../lib/format';
 import { isIOS } from '../../lib/push';
 import { fullName } from '../../lib/models';
 import { load, profile, saveProfile, setAvatar } from '../../state/cabinet';
@@ -47,7 +47,7 @@ export function ProfileHeader() {
       let path: string | null = null;
       if (file) {
         const blob = await squareJpeg(file);
-        path = `${me.id}/avatar-${crypto.randomUUID().slice(0, 8)}.jpg`;
+        path = `${me.id}/avatar-${uuid().slice(0, 8)}.jpg`;
         await upload(path, blob, 'image/jpeg');
       }
       await setAvatar(path);

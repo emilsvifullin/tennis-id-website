@@ -46,6 +46,12 @@
   // Сессия прошла шаг по коду из письма: сервер помнит это у себя, кабинет — в localStorage.
   var letterPassed = DEMO === 'admin-mail';
   if (letterPassed) localStorage.setItem('tennis-second-step', SESSION);
+  // Экран кода всякий раз начинается с непройденного шага и без отправленного письма: отметки прошлого открытия
+  // (у демо одна и та же сессия) иначе пропустили бы его.
+  if (DEMO === 'admin-letter' || DEMO === 'admin-code') {
+    localStorage.removeItem('tennis-second-step');
+    localStorage.removeItem('tennis-second-step-letter');
+  }
   var UID = '00000000-0000-4000-8000-000000000001';
   var meta = { first_name: 'Анна', last_name: 'Смирнова' };
   var user = { id: UID, aud: 'authenticated', role: 'authenticated', email: 'anna@example.com', user_metadata: meta, app_metadata: { provider: 'email' }, created_at: '2026-09-01T10:00:00Z' };
