@@ -182,6 +182,13 @@
       tennis_transfer_details: { phone: '+7 909 943-88-88', banks: 'Т-Банк, Сбербанк', recipient: 'Tennis ID' },
       tennis_admin_roster: { members: [], guests: [] }
     });
+    // Поиск игроков — как на сервере (tennis_admin_players): имя, фамилия, почта и телефон, без учёта регистра.
+    dynamic.tennis_admin_players = function (params) {
+      var q = String((params && params.p_search) || '').toLowerCase();
+      return players.slice(1).filter(function (p) {
+        return !q || (p.first_name + ' ' + p.last_name + ' ' + p.email + ' ' + p.phone).toLowerCase().indexOf(q) >= 0;
+      });
+    };
     dynamic.tennis_admin_sessions = function (params) {
       var from = RealDate.parse(params.p_from), to = RealDate.parse(params.p_to);
       return adminSessions.filter(function (s) { var at2 = RealDate.parse(s.starts_at); return at2 >= from && at2 < to; });
