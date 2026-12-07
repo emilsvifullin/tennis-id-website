@@ -80,6 +80,44 @@ test.describe('a conversation over the keyboard', () => {
     await raiseKeyboard(page);
     await expect.poll(() => page.evaluate(() => (window as unknown as { scrolls: number }).scrolls)).toBeGreaterThan(0);
   });
+
+  /**
+   * Seen on an iPad Pro 11 in Safari: the conversation jumped up past the keyboard and dropped back onto it a third of
+   * a second later. The page rose at once by a phone's share of the screen, and an iPad's keyboard takes less.
+   */
+  test('never past the keyboard: first a measure (or a phone’s known share), then exactly what was measured', async ({ page }) => {
+    await openCabinet(page, 'chat/support');
+    const field = page.locator('.composer textarea');
+    // The page's height as the cabinet lays it out: unset, or the whole window, while no keyboard is up.
+    const app = () =>
+      page.evaluate(() => {
+        const height = document.documentElement.style.getPropertyValue('--app-h');
+        return height === '' || height === `${window.innerHeight}px` ? 'resting' : height;
+      });
+    const resting = 'resting';
+    expect(await app()).toBe(resting);
+    const upright = await page.evaluate(() => matchMedia('(orientation: portrait) and (width < 600px)').matches);
+    await field.tap();
+    if (!upright) {
+      // No keyboard measured here yet: nothing is guessed, the page waits for the keyboard's own height.
+      await page.waitForTimeout(200);
+      expect(await app(), 'a guessed height before any measure').toBe(resting);
+    }
+    const measured = await raiseKeyboard(page);
+    // The keyboard goes down.
+    await page.evaluate(() => {
+      (document.activeElement as HTMLElement).blur();
+      Object.defineProperty(window.visualViewport!, 'height', { configurable: true, get: () => window.innerHeight });
+      window.visualViewport!.dispatchEvent(new Event('resize'));
+    });
+    await expect(page.locator('html')).not.toHaveClass(/has-keyboard/);
+    await expect.poll(app).toBe(resting);
+    await page.waitForTimeout(800);
+    // Again: before the keyboard says anything, the page already stands exactly above it.
+    await field.tap();
+    await expect.poll(app, { timeout: 300 }).toBe(`${measured}px`);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('tennis-keyboard') ?? '{}')[String(innerWidth)])).toBe(330);
+  });
 });
 
 test.describe('a field taken without a finger', () => {
@@ -168,5 +206,27 @@ test.describe('a field taken without a finger', () => {
         return box.y + box.height;
       }, { message: 'the code field above the keyboard' })
       .toBeLessThanOrEqual(visible);
+  });
+});
+
+test.describe('from field to field with the keyboard up', () => {
+  test.skip(({ isMobile }) => !isMobile, 'phones and tablets');
+
+  test('the finger on the password, after the address: left to iOS, so the keyboard stays up', async ({ page }) => {
+    await openCabinet(page, '', 'signin');
+    const email = page.getByPlaceholder('Электронная почта');
+    const password = page.getByPlaceholder('Пароль', { exact: true });
+    await page.waitForFunction(() => performance.now() > 1000);
+    await email.tap();
+    await expect(email).toBeFocused();
+    await raiseKeyboard(page);
+    // Listened to after the cabinet's own handler: whether the cabinet took this tap for itself. Taken, it moved the
+    // focus from a script, and iOS put the keyboard away and did not bring it back (a real iPad and iPhone in Safari).
+    await page.evaluate(() => {
+      window.addEventListener('touchend', (event) => ((window as unknown as { taken?: boolean }).taken = event.defaultPrevented));
+    });
+    await password.tap();
+    await expect(password).toBeFocused();
+    expect(await page.evaluate(() => (window as unknown as { taken?: boolean }).taken)).toBe(false);
   });
 });

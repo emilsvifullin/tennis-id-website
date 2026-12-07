@@ -11,6 +11,29 @@ import { standalone } from './refresh';
 const root = document.documentElement;
 const fields = 'input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, [contenteditable="true"]';
 const NO_SOFT_KEYBOARD = 'tennis-no-soft-keyboard';
+// The keyboard's height as measured on this device, for each width of the page (a phone upright, on its side, an
+// iPad): the next time a field is taken, the page rises at once by exactly that much.
+const KEYBOARD_KEY = 'tennis-keyboard';
+
+function keptKeyboard(): number | null {
+  try {
+    const height = (JSON.parse(localStorage.getItem(KEYBOARD_KEY) ?? '{}') as Record<string, unknown>)[String(window.innerWidth)];
+    return typeof height === 'number' && height > 140 && height < window.innerHeight - 100 ? height : null;
+  } catch {
+    return null;
+  }
+}
+
+function keepKeyboard(height: number): void {
+  try {
+    const all = JSON.parse(localStorage.getItem(KEYBOARD_KEY) ?? '{}') as Record<string, number>;
+    if (Math.abs((all[String(window.innerWidth)] ?? 0) - height) <= 2) return;
+    all[String(window.innerWidth)] = height;
+    localStorage.setItem(KEYBOARD_KEY, JSON.stringify(all));
+  } catch {
+    /* private mode without storage: measured again next time */
+  }
+}
 /**
  * How tall the page's content stands. Not the root's `scrollHeight`: that is never less than the layout viewport,
  * which in the installed app on an iPhone stays as tall as at launch while the keyboard is up, and a conversation
@@ -50,7 +73,6 @@ export function followViewport(): void {
   let guess = 0;
   let guessUntil = 0;
   let guessCheck = 0;
-  let keyboardHeight = 0;
   // Sign-in takes only one guess: the keyboard going down. iOS reports that resize after the keyboard has gone, and
   // the card would set off late; the moment the field is let go is the moment it starts.
   let guessAuth = false;
@@ -97,6 +119,7 @@ export function followViewport(): void {
     } else sync();
   };
   const moving = window.matchMedia('(width < 900px) and (prefers-reduced-motion: no-preference)');
+  const uprightPhone = window.matchMedia('(orientation: portrait) and (width < 600px)');
   let frame = 0;
   const sync = () => {
     if (frame) return;
@@ -122,7 +145,7 @@ export function followViewport(): void {
     const from = content ? offsetIn(auth!, content) : 0;
     root.style.setProperty('--app-h', `${height}px`);
     root.style.setProperty('--viewport-top', `${authZoomed ? 0 : vv.offsetTop}px`);
-    if (keyboard && !auth && !guessing) keyboardHeight = height;
+    if (keyboard && !auth && !guessing) keepKeyboard(restingHeight - height);
     if (!guessing && !authZoomed) {
       const held = !!(document.activeElement as HTMLElement | null)?.matches(fields);
       // Only a keyboard brought up by a finger on a field counts as one: the passwords' sheet that Safari opens by
@@ -197,19 +220,32 @@ export function followViewport(): void {
       } else sync();
     }, 0);
   });
-  // A field taken on a phone, the keyboard not up yet: it comes up as tall as it was the last time (the first time,
-  // about as tall as a phone's keyboard with its bar of suggestions).
+  // A field taken on a phone, the keyboard not up yet: it comes up as tall as it was measured here before. The first
+  // time, an upright phone's keyboard with its bar of suggestions is about 44% of the screen; an iPad's or a phone's on
+  // its side is another share, and a wrong guess made the conversation jump up past the keyboard and drop back onto
+  // it: there the page waits for the keyboard's own measure, and moves once.
   // Only a field the finger took: the passwords' panel that iOS brings up by itself is not a keyboard.
   document.addEventListener('focusin', (event) => {
     const field = event.target;
     if (!(field instanceof HTMLElement) || !field.matches(fields)) return;
     pageFocused = performance.now() - tappedAt > 600 ? field : null;
     if (root.classList.contains('has-keyboard') || performance.now() - tappedAt > 600 || noSoftKeyboard) return;
-    opening = true;
     // Sign-in: iOS reports the keyboard only once it is up, and the card would wait there under it. The card stands
     // from the top whatever the keyboard's height, so it sets off with the keyboard, on a rough height.
-    if (field.closest('.auth__viewport')) expect(Math.round(window.innerHeight * 0.56), true);
-    else expect(keyboardHeight || Math.round(window.innerHeight * 0.56));
+    if (field.closest('.auth__viewport')) {
+      opening = true;
+      expect(Math.round(window.innerHeight * 0.56), true);
+      return;
+    }
+    const kept = keptKeyboard();
+    const height = kept
+      ? window.innerHeight - kept
+      : uprightPhone.matches
+        ? Math.round(window.innerHeight * 0.56)
+        : 0;
+    if (!height) return;
+    opening = true;
+    expect(height);
   });
   // On a page that fits the screen (signing in, a conversation) the form itself rises over the keyboard: iOS is not
   // left to shove the whole page up, photo and all, and then have it put back. The field is focused by the tap
@@ -246,6 +282,10 @@ export function followViewport(): void {
       )
         return;
       if ((field as HTMLInputElement).disabled || (field as HTMLInputElement).readOnly) return;
+      // From one field to another with the keyboard up (the address, then the password): the page already stands
+      // above the keyboard, and iOS moves the focus itself. Taken here instead, the keyboard went down on an iPhone and
+      // an iPad and stayed down, the password field held with nothing to type on (seen in Safari on both).
+      if (root.classList.contains('has-keyboard') && (document.activeElement as HTMLElement | null)?.matches(fields)) return;
       event.preventDefault();
       if (heldWithoutKeyboard) {
         pageFocused = null;
