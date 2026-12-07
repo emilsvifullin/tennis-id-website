@@ -435,7 +435,7 @@ function CodeForm() {
   }, []);
 
   if (!pending) return null;
-  const wait = Math.max(0, RESEND_AFTER_S - Math.floor((now - pending.sentAt) / 1000));
+  const wait = Math.min(RESEND_AFTER_S, Math.max(0, RESEND_AFTER_S - Math.floor((now - pending.sentAt) / 1000)));
 
   const send = (value: string) => {
     const problem = codeProblem(value);
@@ -794,7 +794,8 @@ function SecondStepForm({ onPassed, onBack }: { onPassed?: () => void; onBack?: 
   }
 
   const letter = step.kind === 'letter' ? step : null;
-  const wait = letter ? Math.max(0, RESEND_AFTER_S - Math.floor((now - letter.sentAt) / 1000)) : 0;
+  // The screen's clock may be read a moment before the letter's time: never more than the whole minute.
+  const wait = letter ? Math.min(RESEND_AFTER_S, Math.max(0, RESEND_AFTER_S - Math.floor((now - letter.sentAt) / 1000))) : 0;
 
   return (
     <form

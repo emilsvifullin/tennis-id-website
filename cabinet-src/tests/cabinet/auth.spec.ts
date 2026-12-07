@@ -113,6 +113,17 @@ test('second step: a wrong code is cleared for the next one, a right one opens t
 });
 
 test('second step by letter: the address, a wrong code, a spent one, a new letter, then the panel', async ({ page }) => {
+  // Every countdown the page shows: the screen's clock was read before the letter went, and it said 1:01.
+  await page.addInitScript(() => {
+    const shown: string[] = [];
+    (window as unknown as { countdowns: string[] }).countdowns = shown;
+    new MutationObserver(() => {
+      for (const b of document.querySelectorAll('button')) {
+        const text = b.textContent ?? '';
+        if (/повторно через/.test(text) && shown.at(-1) !== text) shown.push(text);
+      }
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+  });
   await openCabinet(page, '', 'admin-letter');
   await expect(page.getByRole('heading', { name: 'Код подтверждения' })).toBeVisible();
   await expect(page.locator('.auth__lead')).toContainText('anna@example.com');
@@ -121,6 +132,9 @@ test('second step by letter: the address, a wrong code, a spent one, a new lette
   // A letter has just gone: the next one only after a minute.
   const resend = page.getByRole('button', { name: /Отправить повторно через 0:5\d/ });
   await expect(resend).toBeDisabled();
+  const countdowns = await page.evaluate(() => (window as unknown as { countdowns: string[] }).countdowns);
+  expect(countdowns.length, 'the countdown was seen').toBeGreaterThan(0);
+  expect(countdowns.filter((t) => !/через (1:00|0:[0-5]\d)$/.test(t)), 'never more than a minute').toEqual([]);
   await code.pressSequentially('000000');
   await expect(page.getByRole('alert')).toContainText('Неверный код.');
   await code.fill('');
