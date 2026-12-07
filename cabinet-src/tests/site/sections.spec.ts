@@ -66,11 +66,24 @@ test('coaches: with a mouse all four are on screen at every width; on touch they
     const strip = page.locator('.coaches');
     await strip.scrollIntoViewIfNeeded();
     expect(await strip.evaluate((el) => getComputedStyle(el).overflowX)).toBe('auto');
+    // A keyboard reaches it too (an iPad with one): while it is wider than the screen it takes the focus and the
+    // arrows move it.
+    if (await strip.evaluate((el) => el.scrollWidth > el.clientWidth + 1)) {
+      await expect(strip).toHaveAttribute('tabindex', '0');
+      await expect(strip).toHaveAccessibleName('Тренеры, листается');
+      await strip.focus();
+      await page.keyboard.press('ArrowRight');
+      await expect.poll(() => strip.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+    } else {
+      await expect(strip).not.toHaveAttribute('tabindex');
+    }
     await strip.evaluate((el) => el.scrollTo({ left: el.scrollWidth, behavior: 'instant' }));
     await expect(coaches.nth(3)).toBeInViewport({ ratio: 0.9 });
     await expect(coaches.nth(3)).toHaveClass(/is-in/);
     return;
   }
+  // All four on screen: nothing to scroll, no extra stop for Tab.
+  await expect(page.locator('.coaches')).not.toHaveAttribute('tabindex');
   for (const w of [1440, 1080, 1024, 961, 800, 500]) {
     await page.setViewportSize({ width: w, height: 900 });
     for (let i = 0; i < 4; i++) {

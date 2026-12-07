@@ -139,7 +139,8 @@ function Conversation({ player, back }: { player: string; back?: string }) {
       counterpart={name}
       back={back}
       avatar={
-        <a href={href(`players/${player}`)} aria-label={`Карточка игрока: ${name}`}>
+        <a href={href(`players/${player}`)}>
+          <span class="sr-only">Карточка игрока: {name}</span>
           <Avatar name={name} path={known?.avatar_path} size={36} />
         </a>
       }

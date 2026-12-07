@@ -203,7 +203,7 @@ export function TransferDetailsPage() {
       back="settings"
       actions={
         <button type="button" class={`capsule${canSave ? ' capsule--clay' : ''}`} disabled={!canSave} onClick={() => void save()}>
-          {saving ? '…' : 'Сохранить'}
+          {saving ? 'Сохранение…' : 'Сохранить'}
         </button>
       }
     >

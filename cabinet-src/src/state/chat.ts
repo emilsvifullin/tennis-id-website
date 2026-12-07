@@ -1,7 +1,7 @@
 import { computed, signal } from '@preact/signals';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { CHAT_POLL_MS } from '../config';
-import { backend, rpc, upload } from '../lib/backend';
+import { backend, removeFiles, rpc, upload } from '../lib/backend';
 import { messageOf } from '../lib/errors';
 import type { Message, MessageRow, RemoteFile, RemotePhoto, ReplyRef, SupportState, Topic } from '../lib/models';
 import { ms } from '../lib/moscow';
@@ -367,9 +367,19 @@ export class ChatThread {
     const remote = ids.filter((id) => !local.includes(id));
     if (!remote.length) return null;
     const before = this.messages.value;
+    // Deleted for everyone, this side's own messages lose their photos and files on the server (the same rule as
+    // tennis_support_delete): those are removed from the storage too, under this thread's folder only.
+    const files = forEveryone
+      ? before
+          .filter((m) => remote.includes(m.id) && m.from_player === !this.isClub)
+          .flatMap((m) => [...m.photos.map((p) => p.path), ...m.files.map((f) => f.path)])
+          .filter((path) => path.startsWith(`${this.player}/`))
+      : [];
     this.forget(remote);
     try {
       await rpc('tennis_support_delete', { p_ids: remote, p_for_everyone: forEveryone, p_player: this.playerParam });
+      // A file left behind costs space, not privacy (nobody can reach it from the chat): no error for this.
+      await removeFiles(files).catch(() => undefined);
       return null;
     } catch (error) {
       this.messages.value = before;

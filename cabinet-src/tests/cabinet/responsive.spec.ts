@@ -2,7 +2,7 @@ import { expect, openCabinet, test } from './fixtures';
 
 /**
  * Widths from the narrowest phone to a large monitor: no screen runs off sideways, the week bar keeps its arrows on
- * screen. One engine is enough for layout widths; the device projects cover the engines at their own sizes.
+ * screen, in every desktop engine; the device projects cover phones and tablets at their own sizes.
  */
 const WIDTHS = [320, 360, 375, 414, 600, 768, 899, 900, 1024, 1280, 1440, 1920, 2560];
 const SCREENS: [string, string | undefined][] = [
@@ -20,7 +20,9 @@ const SCREENS: [string, string | undefined][] = [
 
 for (const width of WIDTHS) {
   test(`${width}px: nothing runs off sideways`, async ({ page, browserName, isMobile }) => {
-    test.skip(browserName !== 'chromium' || isMobile, 'layout widths once, in desktop Chromium');
+    // Every desktop engine: each lays out on its own. Phones and tablets have their one width (tests/mobile).
+    test.skip(isMobile, 'a desktop window across widths');
+    void browserName;
     test.setTimeout(90_000);
     await page.setViewportSize({ width, height: 800 });
     for (const [route, demo] of SCREENS) {

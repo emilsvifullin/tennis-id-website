@@ -172,11 +172,11 @@ export function AdminSchedule() {
           <button
             type="button"
             class="capsule weekbar__range"
-            aria-label={`Неделя ${weekRange(start)}, выбрать дату`}
             aria-haspopup="dialog"
             onClick={(e) => openCalendar(e.currentTarget, selected, go, true)}
           >
-            <span key={start} class="fade-in">
+            <span class="sr-only">{`Неделя ${weekRange(start)}, выбрать дату`}</span>
+            <span key={start} class="fade-in" aria-hidden="true">
               <span class="weekbar__long">{weekRange(start)}</span>
               <span class="weekbar__short">{weekRangeShort(start)}</span>
             </span>
@@ -234,11 +234,11 @@ function WeekStrip({ start, selected, week, onWeek }: { start: number; selected:
               role="tab"
               aria-selected={chosen}
               class={`week__day${chosen ? ' is-chosen' : ''}${date === now ? ' is-today' : ''}`}
-              aria-label={`${capitalized(dayText(date))}${busy ? ', есть тренировки' : ''}`}
               onClick={() => go(date)}
             >
-              <span class="week__weekday">{['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'][p.weekday - 1]}</span>
-              <span class="week__date">{p.day}</span>
+              <span class="sr-only">{`${capitalized(dayText(date))}${busy ? ', есть тренировки' : ''}`}</span>
+              <span class="week__weekday" aria-hidden="true">{['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'][p.weekday - 1]}</span>
+              <span class="week__date" aria-hidden="true">{p.day}</span>
               <i class={busy ? 'is-busy' : calledOff ? 'is-off' : undefined} />
             </button>
           );

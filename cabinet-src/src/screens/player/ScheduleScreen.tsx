@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { count, DAYS } from '../../lib/format';
+import { count, DAYS, plural } from '../../lib/format';
 import { useNow } from '../../lib/hooks';
 import type { Court } from '../../lib/models';
 import { addDays, dayMonth, dayMonthDigits, daysBetween, monthName, monthStart, parts, startOfDay, time, trainingDate, weekdayShort, weekRange, weekRangeShort } from '../../lib/moscow';
@@ -83,7 +83,6 @@ export function ScheduleScreen() {
             <button
               type="button"
               class="capsule weekbar__range"
-              aria-label={`Неделя ${weekRange(start)}, выбрать дату`}
               aria-haspopup="dialog"
               onClick={(e) =>
                 openCalendar(e.currentTarget, day, (d) => {
@@ -93,7 +92,8 @@ export function ScheduleScreen() {
                 }, true)
               }
             >
-              <span key={start} class="fade-in">
+              <span class="sr-only">{`Неделя ${weekRange(start)}, выбрать дату`}</span>
+              <span key={start} class="fade-in" aria-hidden="true">
                 <span class="weekbar__long">{weekRange(start)}</span>
                 <span class="weekbar__short">{weekRangeShort(start)}</span>
               </span>
@@ -220,12 +220,14 @@ function PlayerWeek({
               aria-selected={chosen}
               tabIndex={chosen ? 0 : -1}
               class={`week__day${chosen ? ' is-chosen' : ''}${date === today ? ' is-today' : ''}${t ? ' has-training' : ''}${calledOff ? ' is-off' : ''}${date < today && !chosen ? ' is-past' : ''}${t && pendingKey.value === t.sourceId ? ' is-busy' : ''}`}
-              aria-label={`${capitalize(weekdayLong(date))}, ${dayMonth(date)}${t ? `, тренировка в ${time(t.startsAt)}` : ', тренировок нет'}${mark ? `, ${mark}` : ''}`}
               onClick={() => onPick(date, t ? trainingKey(t) : undefined)}
             >
-              <span class="week__weekday">{['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'][i]}</span>
-              <span class="week__date">{parts(date).day}</span>
-              {t ? <span class="week__time">{time(t.startsAt)}</span> : <span class="week__time" aria-hidden="true" />}
+              {/* The name is the whole day in words; «Пн 7 19:00» on screen is its short form (and a voice command
+                  such as «7» still finds it in the name). */}
+              <span class="sr-only">{`${capitalize(weekdayLong(date))}, ${dayMonth(date)}${t ? `, тренировка в ${time(t.startsAt)}` : ', тренировок нет'}${mark ? `, ${mark}` : ''}`}</span>
+              <span class="week__weekday" aria-hidden="true">{['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'][i]}</span>
+              <span class="week__date" aria-hidden="true">{parts(date).day}</span>
+              <span class="week__time" aria-hidden="true">{t ? time(t.startsAt) : null}</span>
               <i class={t ? (warns ? 'is-busy is-warn' : t === next ? 'is-busy is-next' : 'is-busy') : undefined} />
             </button>
           );
@@ -351,7 +353,7 @@ function SessionPanel({
           disabled={busy}
           onClick={() => openTraining(training, status === null && options === 0)}
         >
-          {options > 0 ? `Выбрать время · ${options === 1 ? '1 вариант' : `${options} варианта`}` : status === null ? 'Отменить запись' : 'Подробнее'}
+          {options > 0 ? `Выбрать время · ${options} ${plural(options, ['вариант', 'варианта', 'вариантов'])}` : status === null ? 'Отменить запись' : 'Подробнее'}
         </button>
       ) : null}
     </section>

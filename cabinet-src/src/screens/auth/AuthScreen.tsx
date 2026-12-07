@@ -529,7 +529,7 @@ function NameForm() {
 
   return (
     <form class="auth__form" onSubmit={onSubmit} noValidate>
-      <h1 class="auth__title">Как Вас зовут?</h1>
+      <h1 class="auth__title">Как вас зовут?</h1>
       <div class="fields">
         <div class="field">
           <label class="sr-only" for="name-first">

@@ -18,9 +18,12 @@ export function toggleCommand(): void {
   commandOpen.value = !commandOpen.value;
 }
 
-/** Listens for ⌘K / Ctrl+K while the admin cabinet is open. */
+/**
+ * Listens for ⌘K / Ctrl+K while the admin cabinet is open: from the first frame it shows (a layout effect, not one
+ * after the paint, so a press as the panel appears is not lost).
+ */
 export function useCommandKey(): void {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && !event.altKey && event.code === 'KeyK') {
         event.preventDefault();

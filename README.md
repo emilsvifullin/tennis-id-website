@@ -20,7 +20,7 @@
 - **Площадки** — четыре адреса, Крылатская есть только в ТЗ.
 - **Тренеры** — стаж и регалии со старого сайта (возможно, устарели), фото маленькие (220×297) — лучше переснять.
 - **Фото** — главный экран (оранжевое размытие), грунт (бегущая теннисистка) и фон записи (игрок на грунте сверху, снимок designforai.studio, подпись обрезана) взяты из референсов владельца: права на них нужно проверить или заменить собственной съёмкой. «Сплит» — снимок из фотогалереи старого сайта, похожий на стоковый. Портрет в блоке «Ваша игра» — тренер Сергей Дулин (нужно его согласие).
-- **Оператор данных** в политике — пометки «[название клуба]» и «[ИНН]».
+- **Оператор данных** в политике — ООО «Матч-Поинт», ИНН 7734687502 (реквизиты прописаны в тексте политики приложения).
 - **Почта поддержки кабинета** tennisid@yandex.ru — на страницах «Поддержка» и «Удаление аккаунта»; в подвале и меню главной — почта клуба tennis@tennismp.ru. В политике конфиденциальности адрес берётся из политики приложения.
 
 ## Где что менять
@@ -31,12 +31,12 @@
 
   ```bash
   python3 scripts/build-pages.py
-  python3 scripts/build-privacy.py "../Tennis ID App/ios/TennisID/Resources/PrivacyPolicy.md" "ИП Иванов Иван Иванович" "000000000000"
+  python3 scripts/build-privacy.py "../Tennis ID App/ios/TennisID/Resources/PrivacyPolicy.md"
   python3 scripts/typograph.py
   python3 scripts/bump-assets.py
   ```
 
-  Без второго и третьего аргументов вместо оператора стоят заметные пометки «[название клуба]» и «[ИНН]». Раздел о заявках с сайта лежит в `privacy/site-requests.md`.
+  Оператор и его реквизиты записаны прямо в тексте политики, поэтому достаточно одного аргумента — пути к `PrivacyPolicy.md`; скрипт заодно собирает `consent/index.html` из `consent/consent.md`.
 - **Фото** — `scripts/process-photos.py <папка с исходниками> [папка с референсами: clay.webp, trial.webp]`: кадрирование, цветокоррекция, AVIF + WebP в `assets/photos/`. Картинки кабинета — `node scripts/cabinet-screens.mjs` после `(cd cabinet-src && npm ci && npm run build)`: открывает собранный `cabinet/` в Chrome на демо-данных из `scripts/cabinet-demo.js` (сеть и сессия подменяются в странице, на сервер не уходит ни одного запроса) и пишет экраны iPhone 17 Pro Max — кабинет, открытый с экрана «Домой», со строкой состояния 9:41 и полоской «Домой» (`assets/img/02-schedule`, `03-membership`, `04-chat`; рамку iPhone с Dynamic Island рисует сам сайт), кабинет на экране MacBook (`assets/img/cabinet-desktop`, MacBook рисует сам сайт) и карточки с прозрачными краями (`assets/ui/days`, `today`, `membership`). Значки сайта — `python3 scripts/site-icons.py "../Tennis ID App"`: `favicon.png`, `icon.png`, `apple-touch-icon.png` из знака Tennis ID.
 - **Кабинет на демо-данных** — `CABINET_DEMO=1 npx vite` в `cabinet-src/`: в страницу вставляется `scripts/cabinet-demo.js`, ни один запрос не уходит на сервер; `/cabinet/?demo=admin` — панель клуба с группами, неделей тренировок, игроками и чатами. Фото фона кабинета — `python3 scripts/cabinet-walls.py`: пишет `cabinet-src/public/img/wall-*.webp` и мягкие широкие `-wide.webp` для больших экранов.
 - **Неразрывные пробелы** — `scripts/typograph.py` после любых правок текстов в HTML.

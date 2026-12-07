@@ -207,6 +207,10 @@
     DATA.tennis_me = Object.assign({}, DATA.tennis_me, params.p_settings || {});
     return DATA.tennis_me;
   };
+  dynamic.tennis_set_avatar = function (params) {
+    DATA.tennis_me = Object.assign({}, DATA.tennis_me, { avatar_path: params.p_path || null });
+    return DATA.tennis_me;
+  };
   function setStatus(id, status) {
     DATA.tennis_schedule.sessions.forEach(function (x) { if (x.id === id) x.status = status; });
     return null;
@@ -327,7 +331,28 @@
     if (kind === 'authenticated/' || (!kind && method === 'GET')) {
       return stored[key] ? realFetch(stored[key]) : reply({ error: 'not_found', message: 'Object not found' }, 404);
     }
-    if (method === 'DELETE' || kind === 'list/') return reply([]);
+    // Список папки и удаление — как у сервера: файлы верхнего уровня с id, вложенные папки с id: null.
+    if (kind === 'list/') {
+      var q = {};
+      try { q = JSON.parse((init && init.body) || '{}'); } catch (e) { q = {}; }
+      var base = key + '/' + (q.prefix ? q.prefix.replace(/\/$/, '') + '/' : '');
+      var seen = {}, out = [];
+      Object.keys(stored).forEach(function (k) {
+        if (k.indexOf(base) !== 0) return;
+        var rest = k.slice(base.length), slash = rest.indexOf('/');
+        var name = slash < 0 ? rest : rest.slice(0, slash);
+        if (seen[name] || (q.search && name.indexOf(q.search) < 0)) return;
+        seen[name] = true;
+        out.push({ name: name, id: slash < 0 ? k : null });
+      });
+      var from = q.offset || 0;
+      return reply(out.slice(from, from + (q.limit || 100)));
+    }
+    if (method === 'DELETE') {
+      var gone = [];
+      try { gone = JSON.parse((init && init.body) || '{}').prefixes || []; } catch (e) { gone = []; }
+      return reply(gone.filter(function (p) { var had = (key + '/' + p) in stored; delete stored[key + '/' + p]; return had; }).map(function (p) { return { name: p }; }));
+    }
     return reply({});
   }
   var srcSetter = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');

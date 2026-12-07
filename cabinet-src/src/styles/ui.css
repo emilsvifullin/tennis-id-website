@@ -26,13 +26,13 @@
   backdrop-filter: blur(20px) saturate(150%); -webkit-backdrop-filter: blur(20px) saturate(150%);
 }
 @media (hover: hover) { .btn--glass:hover:not(:disabled) { background: rgba(255, 255, 255, 0.13); } }
-.btn--danger { color: var(--danger); }
+.btn--danger { color: var(--danger-text); }
 /* The last step of something that cannot be undone quietly: a red button, not a glass one. */
 .btn--danger-solid { background: var(--danger); color: #fff; box-shadow: none; }
 @media (hover: hover) { .btn--glass.btn--danger-solid:hover:not(:disabled) { background: #ff7b6c; } }
 .btn--plain { background: transparent; color: var(--fg-2); min-height: 44px; padding: 0 12px; font-weight: 500; }
 @media (hover: hover) { .btn--plain:hover:not(:disabled) { color: var(--fg); } }
-.btn--plain.btn--danger { color: var(--danger); }
+.btn--plain.btn--danger { color: var(--danger-text); }
 /* The last step of something that cannot be undone quietly: a red button, not a glass one. */
 .btn--danger-solid { background: var(--danger); color: #fff; box-shadow: none; }
 @media (hover: hover) { .btn--glass.btn--danger-solid:hover:not(:disabled) { background: #ff7b6c; } }
@@ -95,7 +95,7 @@ button.row:active:not(:disabled), a.row:active { background: rgba(245, 244, 240,
 .row__icon { width: 30px; height: 30px; display: grid; place-items: center; flex: none; color: var(--fg); }
 .row__icon svg { width: 22px; height: 22px; }
 .row__chevron { width: 16px; height: 16px; color: var(--fg-4); flex: none; }
-.row--danger { color: var(--danger); justify-content: center; }
+.row--danger { color: var(--danger-text); justify-content: center; }
 
 .badge {
   display: inline-grid; place-items: center;
@@ -331,7 +331,7 @@ select.input-solo { appearance: none; -webkit-appearance: none; background-image
 @media (hover: hover) { .menu-pop > button:hover, .menu-pop > a:hover { background: rgba(255, 255, 255, 0.08); } }
 .menu-pop > button:focus-visible, .menu-pop > button:active { background: rgba(255, 255, 255, 0.08); outline: none; }
 .menu-pop > button svg { width: 18px; height: 18px; flex: none; opacity: 0.9; }
-.menu-pop .is-danger { color: var(--danger); }
+.menu-pop .is-danger { color: var(--danger-text); }
 .menu-pop hr { margin: 6px 8px; border: 0; height: 1px; background: var(--line-2); }
 
 /* Small controls keep their look but take a finger's 44 points. */
@@ -442,4 +442,4 @@ button.link::after { content: ""; position: absolute; inset: -6px -8px; }
 .me-menu__item:focus-visible { background: rgba(245, 244, 240, 0.08); outline: none; }
 @media (hover: hover) { .me-menu__item:hover { background: rgba(245, 244, 240, 0.08); } }
 .me-menu__item:active { transform: scale(0.98); }
-.me-menu__item.is-danger, .me-menu__item.is-danger svg { color: var(--danger); }
+.me-menu__item.is-danger, .me-menu__item.is-danger svg { color: var(--danger-text); }

@@ -120,6 +120,26 @@ test.describe('menu (up to 1000 px)', () => {
     await expect(page.locator('html')).not.toHaveClass(/menu-open/);
     expect(await page.evaluate(() => document.getElementById('main')!.inert)).toBe(false);
   });
+
+  test('turned sideways: past 1000 px the menu closes, under it the menu stays and fits', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'a computer resizes its window: the test above');
+    await openSite(page, '/');
+    const { width: w, height: h } = page.viewportSize()!;
+    await menuBtn(page).click();
+    await expect(menu(page)).toBeVisible();
+    await page.setViewportSize({ width: h, height: w });
+    if (h > 1000) {
+      await expect(page.locator('html')).not.toHaveClass(/menu-open/);
+      expect(await page.evaluate(() => document.getElementById('main')!.inert)).toBe(false);
+    } else {
+      await expect(menu(page)).toBeVisible();
+      // The links stay reachable on the short landscape screen: the menu scrolls if it is taller than the screen.
+      const fits = await menu(page).evaluate((el) => el.scrollHeight <= el.clientHeight + 1 || ['auto', 'scroll'].includes(getComputedStyle(el).overflowY));
+      expect(fits).toBe(true);
+      await menuBtn(page).click();
+      await expect(menu(page)).toBeHidden();
+    }
+  });
 });
 
 test('wide screens: the header links scroll to their sections', async ({ page }) => {
@@ -134,16 +154,17 @@ test('wide screens: the header links scroll to their sections', async ({ page })
 
 test('the skip link is the first Tab stop and moves focus to the content', async ({ page, browserName, isMobile }) => {
   test.skip(isMobile, 'no hardware keyboard on phones');
-  test.skip(browserName === 'webkit', 'Safari skips links on Tab unless «Press Tab to highlight each item» is on');
+  // Safari moves to links on Option-Tab (Tab alone skips them unless «Press Tab to highlight each item» is on).
+  const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
   for (const path of ['/', '/support/']) {
     await openSite(page, path);
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(tab);
     const skip = page.locator('a.skip');
     await expect(skip).toBeFocused();
     await expect.poll(async () => (await skip.boundingBox())!.y).toBeGreaterThanOrEqual(0); // slides in
     await page.keyboard.press('Enter');
     expect(page.url()).toMatch(/#main$/);
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(tab);
     expect(await page.evaluate(() => !!document.activeElement?.closest('#main'))).toBe(true);
   }
 });

@@ -45,7 +45,7 @@ export function GroupsPage() {
   const load = catalog.value;
 
   const closeGroup = async (group: Group) => {
-    if (!(await confirmBox('Удалить группу?', `«${group.title}»`, 'Удалить'))) return;
+    if (!(await confirmBox('Удалить группу?', `Будущие тренировки «${group.title}» отменятся; игроки, оплатившие их, выберут замену или отработку. Это нельзя отменить.`, 'Удалить'))) return;
     const result = await closeGroups([group.id]);
     if (result && result.called_off > 0) void infoBox(`Отменено оплаченных тренировок: ${result.called_off}`, 'Игроки выберут замену или отработку.');
   };
@@ -349,7 +349,7 @@ export function GroupPage({ id }: { id: string }) {
           type="button"
           class="row row--danger"
           onClick={async () => {
-            if (!(await confirmBox('Удалить группу?', `«${title}»`, 'Удалить'))) return;
+            if (!(await confirmBox('Удалить группу?', `Будущие тренировки «${title}» отменятся; игроки, оплатившие их, выберут замену или отработку. Это нельзя отменить.`, 'Удалить'))) return;
             navigate('settings/groups', { replace: true });
             const result = await closeGroups([id]);
             if (result && result.called_off > 0) void infoBox(`Отменено оплаченных тренировок: ${result.called_off}`, 'Игроки выберут замену или отработку.');

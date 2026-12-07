@@ -93,7 +93,6 @@ export function AppShell({
               type="button"
               class="sidebar__me"
               aria-haspopup="dialog"
-              aria-label={`${me.name}, меню профиля`}
               onClick={(e) => openPopover(e.currentTarget, (close) => <MeMenu settings={settingsId} close={close} />, 'start', 'Профиль')}
             >
               <Avatar name={me.name} path={me.avatar} size={36} />
@@ -101,6 +100,7 @@ export function AppShell({
                 <b>{me.name}</b>
                 <small>{role ?? me.email ?? 'Игрок'}</small>
               </span>
+              <span class="sr-only">, меню профиля</span>
               <Icon name="updown" class="sidebar__me-icon" />
             </button>
           </div>

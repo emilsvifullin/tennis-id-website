@@ -13,6 +13,8 @@
   --burnt: #b94d22;
   --teal: #12363d;
   --danger: #ff453a;
+  /* Red words on the raised greys (#272727) need a touch more light to read at 4.5:1; fills keep --danger. */
+  --danger-text: #ff5a4f;
   --danger-soft: #ff7a6e;
   --warning: #ffc15e;
   --success: #6fd39a;

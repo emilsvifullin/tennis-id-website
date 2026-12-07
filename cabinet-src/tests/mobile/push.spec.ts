@@ -118,13 +118,16 @@ test.describe('Web Push in the settings', () => {
   test('off → on: asks, subscribes with the club key and saves it on the server; on → off undoes both', async ({ page }) => {
     await mockPush(page, { existing: null });
     await openCabinet(page, 'settings');
+    // The built cabinet registers its worker once the page has loaded (main.tsx); the switch only asks and
+    // subscribes. Waited for, so what the switch does is told apart from what the page load does.
+    await expect.poll(async () => (await log(page)).calls).toEqual(['register']);
     await expect(row(page)).not.toBeChecked();
     await expect(row(page)).toBeEnabled();
     await row(page).click();
     await expect(row(page)).toBeChecked();
     await expect(page.getByText('Сообщения клуба, оплата и отмены')).toBeVisible();
     let seen = await log(page);
-    expect(seen.calls).toEqual(['requestPermission', 'subscribe']);
+    expect(seen.calls).toEqual(['register', 'requestPermission', 'subscribe']);
     expect(seen.rpc.map((r) => r.fn)).toEqual(['tennis_register_web_push']);
     expect(seen.rpc[0].body).toMatchObject({ p_p256dh: 'p256', p_auth: 'auth' });
     await row(page).click();

@@ -400,7 +400,7 @@ export async function deleteTrial(id: string): Promise<boolean> {
 export async function deletePlayer(id: string, reason: string): Promise<void> {
   await removeFolder(id).catch((error: unknown) => {
     const failure = toApiError(error);
-    throw failure.code === 'network' ? failure : new ApiError('storage', 'Не удалось удалить фото и файлы игрока, аккаунт не тронут. Попробуйте ещё раз.');
+    throw failure.code === 'network' ? failure : new ApiError('storage', 'Не удалось удалить фото и файлы игрока, аккаунт не удалён. Попробуйте ещё раз.');
   });
   await rpc('tennis_admin_delete_player', { p_id: id, p_reason: reason.trim() || null });
   const drop = <T>(load: Signal<Load<T[]>>, keep: (item: T) => boolean) => {

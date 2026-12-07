@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { expect, openCabinet, test } from './fixtures';
 
 /** The club's panel on demo data: a session's sheet, the search, trial requests, the transfer details, a group. */
@@ -31,6 +32,22 @@ test('the search finds a player by name and opens the card; the shortcut toggles
   await page.keyboard.press('ControlOrMeta+k');
   await expect(palette).toBeHidden();
   await expect.poll(() => page.evaluate(() => document.documentElement.style.overflow)).toBe('');
+});
+
+test('⌘K works from the first frame the club panel shows', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the shortcut is for a keyboard');
+  // The press lands the moment the panel enters the page (a mutation observer runs right after the render, before
+  // the browser paints): a listener attached only after the paint would miss it.
+  await page.addInitScript(() => {
+    new MutationObserver((_, observer) => {
+      if (!document.querySelector('.admin-session')) return;
+      observer.disconnect();
+      const mac = /Mac/.test(navigator.platform);
+      document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyK', key: 'k', metaKey: mac, ctrlKey: !mac, bubbles: true }));
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await openCabinet(page, 'schedule', 'admin');
+  await expect(page.getByRole('dialog')).toBeVisible();
 });
 
 test('a trial request: the status changes and stays', async ({ page }) => {
@@ -74,4 +91,25 @@ test('a conversation with a player: a reply goes out', async ({ page, isMobile }
   if (isMobile) await page.getByRole('button', { name: 'Отправить' }).click();
   else await box.press('Enter');
   await expect(page.locator('[data-msg]').last()).toContainText('Да, корт открыт с 9:00');
+});
+
+test('the administrator deleting their account takes their profile photos from the storage first', async ({ page }) => {
+  await openCabinet(page, 'settings', 'admin');
+  const stored = () =>
+    page.evaluate(async () => {
+      const response = await fetch('https://api.tennis-id.ru/storage/v1/object/list/tennis-support', {
+        method: 'POST',
+        body: JSON.stringify({ prefix: '00000000-0000-4000-8000-000000000001', limit: 100, offset: 0 }),
+      });
+      return ((await response.json()) as { name: string }[]).map((entry) => entry.name);
+    });
+  await page.locator('.me input[type=file]').setInputFiles(resolve(import.meta.dirname, 'files/photo.png'));
+  await expect.poll(stored).toHaveLength(1);
+  // The same page to the end (the storage lives in it), so an empty list below means removed, not reloaded.
+  await page.evaluate(() => ((window as { stay?: boolean }).stay = true));
+  await page.getByRole('button', { name: 'Удалить аккаунт' }).click();
+  await page.getByRole('alertdialog', { name: 'Удалить аккаунт?' }).getByRole('button', { name: 'Удалить' }).click();
+  await expect(page.locator('.toast')).toContainText('Аккаунт удалён');
+  expect(await page.evaluate(() => (window as { stay?: boolean }).stay)).toBe(true);
+  expect(await stored()).toEqual([]);
 });

@@ -467,8 +467,8 @@ const trialLevel = (raw: string | null) =>
     ? ((
         {
           beginner: "С нуля",
-          some: "Играл немного",
-          confident: "Играет уверенно",
+          some: "Есть опыт",
+          confident: "Уверенный игрок",
         } as Record<string, string>
       )[raw] ?? null)
     : null;

@@ -310,9 +310,29 @@
         '<span class="venue__n mono">0' + (i + 1) + "</span>" +
         "<h3>" + escapeHtml(b.short || b.title) + "</h3>" +
         "<p>" + escapeHtml(typo(b.address)) + (b.note ? "<br>" + escapeHtml(typo(b.note)) : "") + "</p>" +
-        '<a href="' + url + '" target="_blank" rel="noopener" aria-label="' + escapeHtml("Площадка " + b.title + ": открыть в Яндекс Картах, в новой вкладке") + '">Яндекс' + NBSP + "Карты" + extSvg + "</a>" +
+        '<a href="' + url + '" target="_blank" rel="noopener" aria-label="' + escapeHtml("Яндекс Карты: площадка " + b.title + ", откроется в новой вкладке") + '">Яндекс' + NBSP + "Карты" + extSvg + "</a>" +
         "</article>";
     }).join("");
+  }
+
+  // ---------- Тренеры: лента на касании ----------
+  // На телефоне и планшете тренеры листаются пальцем. С клавиатуры (iPad с клавиатурой) ленту тоже надо прокрутить:
+  // пока она шире экрана, она получает фокус и стрелки её листают; на компьютере, где все четверо видны, — нет.
+  var coaches = $(".coaches");
+  if (coaches) {
+    var coachesFocus = function () {
+      if (coaches.scrollWidth > coaches.clientWidth + 1) {
+        coaches.setAttribute("tabindex", "0");
+        coaches.setAttribute("role", "region");
+        coaches.setAttribute("aria-label", "Тренеры, листается");
+      } else {
+        coaches.removeAttribute("tabindex");
+        coaches.removeAttribute("role");
+        coaches.removeAttribute("aria-label");
+      }
+    };
+    coachesFocus();
+    window.addEventListener("resize", coachesFocus);
   }
 
   // ---------- Появление при прокрутке ----------

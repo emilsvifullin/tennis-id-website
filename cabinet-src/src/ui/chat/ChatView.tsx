@@ -454,7 +454,7 @@ function Bubble({
           {m.edited_at && <span>изменено</span>}
           <span class="tabular">{time(m.at)}</span>
           {m.mine && (
-            <span class="bubble__ticks" aria-label={m.delivery === 'sending' ? 'Отправляется' : m.delivery === 'failed' ? 'Не отправлено' : read ? 'Прочитано' : 'Доставлено'}>
+            <span class="bubble__ticks" role="img" aria-label={m.delivery === 'sending' ? 'Отправляется' : m.delivery === 'failed' ? 'Не отправлено' : read ? 'Прочитано' : 'Доставлено'}>
               <Icon name={m.delivery === 'sending' ? 'clock' : m.delivery === 'failed' ? 'alert' : read ? 'checks' : 'check'} />
             </span>
           )}

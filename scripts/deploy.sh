@@ -41,27 +41,12 @@ echo "Сборка кабинета"
 
 echo "Сборка сайта"
 site="$out/site"
-mkdir "$site"
 if [[ $dirty == 1 ]]; then
   echo "Дерево не чистое: выкладываются файлы рабочей копии, а не коммит $(git rev-parse --short HEAD)."
-  # Tracked and new files, minus .gitignore'd ones and tracked files deleted in the working tree.
-  git ls-files -z --cached --others --exclude-standard |
-    while IFS= read -r -d '' f; do if [[ -f $f || -L $f ]]; then printf '%s\0' "$f"; fi; done |
-    tar --null -T - -cf - | tar -xf - -C "$site"
+  scripts/assemble-site.sh "$site" worktree
 else
-  git archive --format=tar HEAD | tar -xf - -C "$site"
+  scripts/assemble-site.sh "$site" head
 fi
-rm -rf "$site/cabinet-src" "$site/scripts" "$site/cabinet"
-find "$site" -mindepth 1 -name '.*' -prune -exec rm -rf {} +
-find "$site" -type f -name '*.md' -delete
-cp -R cabinet "$site/cabinet"
-find "$site/cabinet" -name '.*' -prune -exec rm -rf {} +
-test -f "$site/index.html"
-test -f "$site/404.html"
-test -f "$site/cabinet/index.html"
-test -f "$site/cabinet/sw.js"
-node scripts/minify-assets.mjs "$site"
-chmod -R u=rwX,go=rX "$site"
 
 echo "Выкладка на $host"
 # -c: compare by content, mtimes are not kept. Old cabinet chunks stay (P) so open tabs can still load them.

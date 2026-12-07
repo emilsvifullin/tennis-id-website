@@ -148,6 +148,31 @@ export async function download(path: string): Promise<Blob> {
 }
 
 /**
+ * The account's profile photos other than `keep` (`<account>/avatar-*.jpg`): a new photo or «Удалить фотографию»
+ * leaves no earlier one in the club's storage. Each change sweeps them all, so one left by a failed attempt goes the
+ * next time, and deleting the account takes the whole folder anyway.
+ */
+export async function removeOldAvatars(account: string, keep: string | null): Promise<void> {
+  const bucket = client.storage.from(SUPPORT_BUCKET);
+  const { data, error } = await bucket.list(account, { limit: 1000, search: 'avatar-' });
+  if (error) throw toApiError(error);
+  const old = (data ?? []).filter((entry) => entry.id !== null && entry.name.startsWith('avatar-')).map((entry) => `${account}/${entry.name}`).filter((path) => path !== keep);
+  if (!old.length) return;
+  const removed = await bucket.remove(old);
+  if (removed.error) throw toApiError(removed.error);
+}
+
+/**
+ * Files of chat messages deleted for everyone: the message keeps no reference to them, so they would stay in the
+ * club's storage for nobody. Called after the server has cleared the messages.
+ */
+export async function removeFiles(paths: string[]): Promise<void> {
+  if (!paths.length) return;
+  const removed = await client.storage.from(SUPPORT_BUCKET).remove(paths);
+  if (removed.error) throw toApiError(removed.error);
+}
+
+/**
  * Every file under a player's folder (`<player>/<message>/<file>`, avatars at the top): deleting the account takes
  * them away first. The player removes their own; the club, a player's whose account it deletes. Throws when the
  * storage refuses, so the account is not deleted with its files left behind.

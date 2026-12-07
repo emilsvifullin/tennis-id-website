@@ -66,7 +66,7 @@ test('registration: the code from the letter, a wrong code, then the name and th
   await code.fill('');
   await code.pressSequentially('123456');
 
-  await expect(page.getByRole('heading', { name: 'Как Вас зовут?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Как вас зовут?' })).toBeVisible();
   await expect(page.locator('#name-first')).toBeFocused();
   await page.getByRole('button', { name: 'Продолжить' }).click();
   await expect(page.getByRole('alert')).toBeVisible();

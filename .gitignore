@@ -1,6 +1,5 @@
 # Built by scripts/deploy.sh from cabinet-src/.
 /cabinet/
-/_site/
 # Full-size originals of the cabinet walls: third-party photos, kept local (scripts/cabinet-walls.py falls back without them).
 /cabinet-src/walls-src/
 *.tsbuildinfo

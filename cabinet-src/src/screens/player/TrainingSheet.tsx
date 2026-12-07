@@ -80,8 +80,12 @@ function TrainingSheet({ training, startsCancelling, onClose }: { training: Trai
   const [picked, setPicked] = useState<number | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // A tap that came with the card or the question must not answer it.
-  const readyAt = useRef(Date.now() + (startsCancelling ? 400 : 0));
+  // The second tap of a double tap on «Отменить запись» must not answer the question that the first one asked: a
+  // confirmation counts from 250 ms after the tap that brought it (a double tap's second tap comes sooner; a person
+  // who reads the new button and means it, later), and not while the sheet is still sliding in under the finger
+  // (see `guarded`). Nothing waits on a clock beyond that: with reduced motion the sheet is there at once, and so is
+  // the button.
+  const readyAt = useRef(Date.now() + (startsCancelling ? 250 : 0));
 
   const busy = pendingKey.value === training.sourceId;
   const pending = status === null ? offer : null;
@@ -398,8 +402,11 @@ function Footer(props: {
 }) {
   const { status, busy, options, picked, declining, pending, available, contactInFooter, canRestore, readyAt } = props;
   const sheet = useSheet();
-  const guarded = (action: () => void) => () => {
+  const guarded = (action: () => void) => (event: MouseEvent) => {
     if (Date.now() < readyAt.current) return;
+    // A button still moving with the sheet's entrance is not where the person aimed.
+    const sheetEl = (event.currentTarget as HTMLElement | null)?.closest('.sheet');
+    if (sheetEl?.getAnimations?.().some((a) => a.playState === 'running' && (a as CSSAnimation).animationName !== undefined && /sheet-up|pop-in/.test((a as CSSAnimation).animationName))) return;
     action();
   };
   let main = null;

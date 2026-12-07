@@ -10,6 +10,9 @@ import { expect, openInstalled, setVisibility, test } from './fixtures';
 
 const BUILT = resolve(import.meta.dirname, '../../../cabinet');
 
+// The worker is what is tested here (playwright.config.ts keeps it out of the other tests).
+test.use({ serviceWorkers: 'allow' });
+
 test.describe('service worker', () => {
   test.skip(({ browserName }) => browserName === 'firefox', 'Playwright Firefox runs no service workers in these checks');
   // Desktop WebKit in Playwright on macOS: with the demo data put into the page, the whole browser process goes down a

@@ -97,7 +97,7 @@ export async function openCheckout(quietly = false): Promise<void> {
   const usable = (q: Quote | null) => (q && q.months.length ? q : null);
   const found = { month: usable(month), twoMonths: usable(twoMonths), season: usable(season) };
   if (!found.month && !found.season) {
-    if (!quietly) void infoBox('Tennis ID', 'Сейчас нечего оплачивать: расписание следующего месяца ещё не готово.');
+    if (!quietly) void infoBox('Оплачивать пока нечего', 'Расписание следующего месяца ещё не готово.');
     return;
   }
   quotes.value = found;
@@ -223,10 +223,10 @@ function Checkout({ offers }: { offers: Quotes }) {
         openedBill.value = { payment: start.payment, title };
         navigate('pay/bill', { replace: true });
       }
-      if (start.quote.price !== selected.price) void infoBox('Tennis ID', `Расчёт обновился: к оплате ${rubles(start.quote.price)}.`);
+      if (start.quote.price !== selected.price) void infoBox('Сумма изменилась', `К оплате ${rubles(start.quote.price)}.`);
     } catch (error) {
       tab?.close();
-      void infoBox('Tennis ID', messageOf(error) || 'Не получилось создать счёт. Попробуйте ещё раз.');
+      void infoBox('Не удалось создать счёт', messageOf(error) || 'Попробуйте ещё раз.');
     } finally {
       setBusy(false);
     }
@@ -536,10 +536,10 @@ function Transfer({ payment, title }: { payment: Payment; title: string }) {
     setReporting(true);
     try {
       await reportPayment(payment.id);
-      playerChat.value?.sendText(`Перевёл ${amount} по СБП — ${title.toLowerCase()}. Проверьте, пожалуйста.`, { kind: 'payment', detail: title });
+      playerChat.value?.sendText(`Перевод по СБП: ${amount}, ${title.toLowerCase()}. Проверьте, пожалуйста.`, { kind: 'payment', detail: title });
       setReported(true);
     } catch (error) {
-      void infoBox('Tennis ID', messageOf(error));
+      void infoBox('Не удалось отметить перевод', messageOf(error));
     } finally {
       setReporting(false);
     }

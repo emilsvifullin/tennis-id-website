@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { codeProblem, confirmEmailChange, emailProblem, requestEmailChange, session, signOut, userId } from '../../lib/auth';
-import { removeFolder, rpc, upload } from '../../lib/backend';
+import { removeFolder, removeOldAvatars, rpc, upload } from '../../lib/backend';
 import { ApiError, messageOf, toApiError } from '../../lib/errors';
 import { formatPhone, isBlankPhone, maskEmail, normalizePhone } from '../../lib/format';
 import { isIOS } from '../../lib/push';
@@ -44,14 +44,16 @@ export function ProfileHeader() {
   const change = async (file: File | null) => {
     setBusy(true);
     try {
+      let path: string | null = null;
       if (file) {
         const blob = await squareJpeg(file);
-        const path = `${me.id}/avatar-${crypto.randomUUID().slice(0, 8)}.jpg`;
+        path = `${me.id}/avatar-${crypto.randomUUID().slice(0, 8)}.jpg`;
         await upload(path, blob, 'image/jpeg');
-        await setAvatar(path);
-      } else {
-        await setAvatar(null);
       }
+      await setAvatar(path);
+      // The photo the profile no longer shows leaves the storage. The profile is already saved: if this fails, the
+      // next change or the account's deletion takes it (see removeOldAvatars).
+      await removeOldAvatars(me.id, path).catch(() => undefined);
     } catch (error) {
       void infoBox(file ? 'Не удалось сохранить фото' : 'Не удалось удалить фото', error instanceof DOMException || (error as Error)?.message === 'canvas' ? 'Не удалось открыть фото. Попробуйте выбрать его ещё раз.' : messageOf(error));
     } finally {
@@ -75,7 +77,8 @@ export function ProfileHeader() {
 
   return (
     <div class="me">
-      <button type="button" class="me__photo" onClick={() => void pick()} aria-label="Изменить фотографию" disabled={busy}>
+      <button type="button" class="me__photo" onClick={() => void pick()} disabled={busy}>
+        <span class="sr-only">Изменить фотографию</span>
         <Avatar name={name} path={me.avatar_path} size={96} />
         <span class="me__badge" aria-hidden="true">
           {busy ? <Spinner /> : <Icon name="camera" />}
@@ -499,12 +502,14 @@ export function PrivacySection({ club }: { club?: boolean }) {
     setBusy(true);
     try {
       const id = userId.value;
-      // The player's photos and files go first: nothing of theirs stays in the club's storage. If they cannot be
-      // removed, the account is not deleted either (as when the club deletes one, state/admin.ts).
-      if (id && !club) {
+      // The account's photos and files go first: nothing of theirs stays in the club's storage. A player's folder
+      // holds their profile photos and the chat's files; an administrator's, their profile photos (what they send in a
+      // chat is kept in the player's folder). If they cannot be removed, the account is not deleted either (as when
+      // the club deletes one, state/admin.ts).
+      if (id) {
         await removeFolder(id).catch((error: unknown) => {
           const failure = toApiError(error);
-          throw failure.code === 'network' ? failure : new ApiError('storage', 'Не удалось удалить фото и файлы из переписки, аккаунт не тронут. Попробуйте ещё раз.');
+          throw failure.code === 'network' ? failure : new ApiError('storage', club ? 'Не удалось удалить фото профиля, аккаунт не удалён. Попробуйте ещё раз.' : 'Не удалось удалить фото и файлы из переписки, аккаунт не удалён. Попробуйте ещё раз.');
         });
       }
       await rpc('tennis_delete_account');

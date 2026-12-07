@@ -1,0 +1,44 @@
+# The site block of tennis-id.ru (server/timeweb/Caddyfile in the app's repository), on a local port, for
+# scripts/stage.sh: the same headers, caching and 404 page. Plain http on localhost (a secure context for the
+# browser): no certificate. Keep in step with the server's file.
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+http://localhost:{$STAGING_PORT:4300}, http://127.0.0.1:{$STAGING_PORT:4300} {
+	root * {$STAGING_ROOT}
+	encode zstd gzip
+	file_server {
+		hide .*
+	}
+
+	route {
+		header Cache-Control "public, max-age=600"
+		@fresh path / */ *.html /cabinet/sw.js *.webmanifest
+		header @fresh Cache-Control "no-cache"
+		@hashed {
+			path /cabinet/assets/*
+			file
+		}
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+	}
+
+	header {
+		-server
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		Content-Security-Policy "frame-ancestors 'none'"
+		Permissions-Policy "geolocation=(), microphone=()"
+	}
+
+	handle_errors 404 {
+		root * {$STAGING_ROOT}
+		header Cache-Control "no-store"
+		rewrite * /404.html
+		file_server
+	}
+}
