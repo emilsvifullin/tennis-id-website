@@ -158,9 +158,15 @@ test.describe('a field taken without a finger', () => {
     await expect(page.locator('html')).toHaveClass(/has-keyboard/, { timeout: 300 });
     await expect(field).toBeFocused();
     await raiseKeyboard(page);
-    await expect.poll(async () => (await card.boundingBox())!.y).toBeLessThan(before - 100);
-    const box = (await field.boundingBox())!;
+    // Up from where it stood (on a short screen it already stood near the top), the field above the keyboard.
+    await expect.poll(async () => (await card.boundingBox())!.y).toBeLessThan(before);
+    // Where the card comes to rest: it is carried up by a transform, as the keyboard itself moves.
     const visible = await page.evaluate(() => window.visualViewport!.height);
-    expect(box.y + box.height, 'the code field above the keyboard').toBeLessThanOrEqual(visible);
+    await expect
+      .poll(async () => {
+        const box = (await field.boundingBox())!;
+        return box.y + box.height;
+      }, { message: 'the code field above the keyboard' })
+      .toBeLessThanOrEqual(visible);
   });
 });

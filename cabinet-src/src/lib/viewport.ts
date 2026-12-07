@@ -146,6 +146,7 @@ export function followViewport(): void {
     // Password AutoFill moves the wallpaper too, and can restart the viewport resize on every frame.
     if (auth) {
       if (content) slide(auth, content, from);
+      else revealField(auth);
       return;
     }
     if (keyboard) panned = true;
@@ -285,9 +286,26 @@ function slide(layer: HTMLElement, element: HTMLElement, from: number): void {
   });
 
   motion.finished.then(
-    () => root.classList.remove('is-auth-moving'),
+    () => {
+      root.classList.remove('is-auth-moving');
+      revealField(layer);
+    },
     () => undefined,
   );
+}
+
+/**
+ * With the keyboard up, the field being typed in is brought into the sign-in layer's view: a card taller than the
+ * space above the keyboard (a narrow phone, large text, the club's code under a two-line title) kept it under the
+ * keyboard. Only the layer scrolls, never the page; while the card travels the layer does not scroll at all.
+ */
+function revealField(layer: HTMLElement): void {
+  if (!root.classList.contains('has-keyboard') || root.classList.contains('is-auth-moving')) return;
+  const field = document.activeElement as HTMLElement | null;
+  if (!field?.matches(fields) || !layer.contains(field)) return;
+  const edge = layer.getBoundingClientRect().top + layer.clientHeight - 16;
+  const below = field.getBoundingClientRect().bottom - edge;
+  if (below > 0) layer.scrollTop += below;
 }
 
 /**
