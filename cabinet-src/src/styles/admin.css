@@ -55,7 +55,7 @@
   min-height: 44px; margin: 0 0 16px; padding: 0 8px 0 14px;
   border-radius: 999px; background: rgba(255, 255, 255, 0.07);
   box-shadow: inset 0 0 0 1px var(--glass-line);
-  backdrop-filter: blur(20px) saturate(150%); -webkit-backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);
 }
 .search:focus-within { box-shadow: inset 0 0 0 1px rgba(244, 117, 50, 0.6); }
 .search > svg { width: 19px; height: 19px; flex: none; color: rgba(245, 244, 240, 0.55); }
@@ -73,7 +73,7 @@
   padding: calc(env(safe-area-inset-top, 0px) + 10px) var(--gutter) 10px;
   transition: background-color var(--quick), box-shadow var(--quick);
 }
-.subbar.is-scrolled { background: rgba(8, 8, 8, 0.72); box-shadow: 0 1px 0 var(--line); backdrop-filter: blur(24px) saturate(160%); -webkit-backdrop-filter: blur(24px) saturate(160%); }
+.subbar.is-scrolled { background: rgba(8, 8, 8, 0.72); box-shadow: 0 1px 0 var(--line); -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%); }
 .subbar__back { justify-self: start; }
 .subbar__back svg { width: 22px; height: 22px; stroke-width: 2; }
 .subbar__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 17px; line-height: 22px; font-weight: 600; }
@@ -348,13 +348,13 @@ kbd {
 }
 .palette {
   position: fixed; inset: 0; z-index: 120; display: grid; justify-items: center; align-items: start; padding: 14vh 20px 20px;
-  background: rgba(6, 6, 6, 0.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  background: rgba(6, 6, 6, 0.55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
   animation: palette-fade 0.2s var(--ease) both;
 }
 .palette.is-leaving { animation: palette-fade 0.16s var(--ease) reverse both; }
 .palette__panel {
   width: min(640px, 100%); max-height: min(560px, 72vh); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; outline: none;
-  border-radius: 22px; background: rgba(24, 24, 23, 0.86); backdrop-filter: blur(40px) saturate(170%); -webkit-backdrop-filter: blur(40px) saturate(170%);
+  border-radius: 22px; background: rgba(24, 24, 23, 0.86); -webkit-backdrop-filter: blur(40px) saturate(170%); backdrop-filter: blur(40px) saturate(170%);
   box-shadow: 0 40px 120px -30px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(245, 244, 240, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   transform-origin: 50% 0; animation: palette-in 0.34s var(--ease-smooth) both;
 }
@@ -398,7 +398,7 @@ kbd {
     column-gap: 22px; row-gap: 4px; padding: 12px 24px 12px 12px; margin-top: 4px; text-align: left;
     border-radius: 30px; background: linear-gradient(120deg, rgba(245, 244, 240, 0.07), rgba(245, 244, 240, 0.02) 60%), rgba(21, 21, 21, 0.86);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 0 0 1px rgba(245, 244, 240, 0.06);
-    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
   }
   .contact > .avatar { grid-row: 1 / span 2; }
   .contact__name { grid-column: 2; align-self: end; margin: 0; font-size: 28px; line-height: 34px; }

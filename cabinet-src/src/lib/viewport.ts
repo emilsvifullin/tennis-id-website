@@ -56,8 +56,9 @@ export function followViewport(): void {
   let guessAuth = false;
   // A keyboard was guessed for a field just taken and has not been measured yet.
   let opening = false;
-  // The last time a finger came off the page: a field taken within a moment of it was taken by the finger.
-  let tappedAt = 0;
+  // The last time a finger came off the page: a field taken within a moment of it was taken by the finger. Never,
+  // until one does: 0 is the page's own first moment, and a field the page focuses as it opens is not tapped.
+  let tappedAt = -Infinity;
   // Taking a field brought no keyboard up (a hardware keyboard, an iPhone shown on a Mac): no more guessing until one
   // is seen again, or the card rose for a keyboard that never came and dropped back a moment later.
   let noSoftKeyboard = (() => {

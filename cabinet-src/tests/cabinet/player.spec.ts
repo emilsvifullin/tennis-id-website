@@ -36,11 +36,19 @@ async function settled(page: import('@playwright/test').Page) {
 
 test('a double tap on «Отменить запись» does not also confirm it; a deliberate tap does, the first time', async ({ page }) => {
   await openCabinet(page, 'schedule');
-  // Both taps of a double tap, 60 ms apart: the second lands on the sheet's button while it slides in.
+  // The taps go in from the page's own script, so the button must be there first: under load the schedule was not
+  // drawn yet, the first tap found nothing and no sheet opened (1 run in 60, 7 Dec 2026).
+  await expect(page.getByRole('button', { name: 'Отменить запись' })).toBeVisible();
+  // Both taps of a double tap, 60 ms apart: the second lands on the sheet's button while it slides in. A busy machine
+  // can take longer than that to draw the sheet: the second tap then comes on the first frame the button is there,
+  // which is still the start of its slide.
   const second = await page.evaluate(async () => {
+    const start = performance.now();
     [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Отменить запись')?.click();
-    await new Promise((r) => setTimeout(r, 60));
-    const confirm = [...document.querySelectorAll<HTMLButtonElement>('.sheet button')].find((b) => b.textContent?.includes('Подтвердить отмену'));
+    const find = () => [...document.querySelectorAll<HTMLButtonElement>('.sheet button')].find((b) => b.textContent?.includes('Подтвердить отмену'));
+    while (!find() && performance.now() - start < 3000) await new Promise((r) => requestAnimationFrame(r));
+    await new Promise((r) => setTimeout(r, Math.max(0, 60 - (performance.now() - start))));
+    const confirm = find();
     confirm?.click();
     return !!confirm;
   });

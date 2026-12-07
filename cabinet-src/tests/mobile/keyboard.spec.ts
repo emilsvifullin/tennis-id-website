@@ -81,3 +81,62 @@ test.describe('a conversation over the keyboard', () => {
     await expect.poll(() => page.evaluate(() => (window as unknown as { scrolls: number }).scrolls)).toBeGreaterThan(0);
   });
 });
+
+test.describe('a field taken without a finger', () => {
+  test.skip(({ isMobile }) => !isMobile, 'phones and tablets');
+
+  /**
+   * The cabinet guesses the keyboard for a field a finger has just taken, before iOS reports it, so the form rises
+   * with the keyboard. A field focused by the page itself — the club's second-step code at launch, a code screen
+   * after a reload — brings no keyboard up on iOS. The moment of the last tap started at 0, the page's own first
+   * moment, so any field taken in the first 600 ms after load counted as tapped: the form jumped up over a keyboard
+   * that never came and dropped back 0.7 s later, and the page noted «no soft keyboard here» and stopped rising with
+   * the real one for the rest of the session (7 Dec 2026, R2-23; found as a click that missed the chat's send button
+   * in the middle of that jump).
+   */
+  test('right after the page opens, it does not rise for a keyboard', async ({ page }) => {
+    await page.addInitScript(() => {
+      const seen: string[] = [];
+      (window as unknown as { seen: string[] }).seen = seen;
+      new MutationObserver((_, observer) => {
+        const field = document.querySelector<HTMLTextAreaElement>('.composer textarea');
+        if (!field) return;
+        observer.disconnect();
+        field.focus();
+        const start = performance.now();
+        const watch = () => {
+          const html = document.documentElement;
+          const height = html.style.getPropertyValue('--app-h');
+          if (html.classList.contains('has-keyboard') || (height && height !== `${window.innerHeight}px`)) seen.push(height);
+          if (performance.now() - start < 1000) requestAnimationFrame(watch);
+        };
+        watch();
+        (window as unknown as { focusedAt: number }).focusedAt = start;
+      }).observe(document, { childList: true, subtree: true });
+    });
+    await openCabinet(page, 'chat/support');
+    await expect(page.locator('.composer textarea')).toBeFocused();
+    expect(await page.evaluate(() => (window as unknown as { focusedAt: number }).focusedAt), 'focused within the first 600 ms').toBeLessThan(600);
+    await page.waitForTimeout(1100);
+    expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen), 'frames laid out for a keyboard').toEqual([]);
+    expect(await page.evaluate(() => sessionStorage.getItem('tennis-no-soft-keyboard'))).toBeNull();
+  });
+
+  test('the club’s second step opened at launch: its code field is focused, the card stays where it is', async ({ page }) => {
+    await page.addInitScript(() => {
+      const seen: string[] = [];
+      (window as unknown as { seen: string[] }).seen = seen;
+      const watch = () => {
+        const html = document.documentElement;
+        if (html.classList.contains('has-keyboard')) seen.push(html.style.getPropertyValue('--app-h'));
+        if (performance.now() < 2000) requestAnimationFrame(watch);
+      };
+      requestAnimationFrame(watch);
+    });
+    await openCabinet(page, '', 'admin-code');
+    await expect(page.locator('#second-step-code')).toBeFocused();
+    await page.waitForFunction(() => performance.now() > 2000);
+    expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen), 'frames laid out for a keyboard').toEqual([]);
+    expect(await page.evaluate(() => sessionStorage.getItem('tennis-no-soft-keyboard'))).toBeNull();
+  });
+});

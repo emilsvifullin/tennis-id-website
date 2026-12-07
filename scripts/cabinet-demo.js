@@ -397,16 +397,14 @@
 
   // Как снимается страница (?shot= в адресе кабинета):
   //   phone   — кабинет, открытый с экрана «Домой» на iPhone: сверху строка состояния (9:41, сеть, Wi-Fi,
-  //             заряд), снизу полоска «Домой», отступы — как у iPhone 17 Pro Max (62 и 34 pt); рамку и Dynamic
-  //             Island рисует сам сайт;
+  //             заряд), снизу полоска «Домой»; рамку и Dynamic Island рисует сам сайт;
   //   desktop — кабинет в окне браузера на компьютере, рамку рисует сам сайт;
   //   cutout  — как phone, но без фона и строки состояния: из страницы вырезаются карточки с прозрачными краями.
   var shot = new URLSearchParams(location.search).get('shot') || 'none';
   var css = '';
   var bar = '';
   if (shot === 'phone') {
-    css = ':root{--safe-top:62px!important;--safe-bottom:34px!important}' +
-      '.statusbar{position:fixed;z-index:9999;top:0;left:0;right:0;height:54px;display:flex;align-items:center;justify-content:space-between;padding:4px 34px 0 52px;color:#fff;pointer-events:none;font:600 17px/1 -apple-system,"SF Pro Text",var(--sans);letter-spacing:-.01em}' +
+    css = '.statusbar{position:fixed;z-index:9999;top:0;left:0;right:0;height:54px;display:flex;align-items:center;justify-content:space-between;padding:4px 34px 0 52px;color:#fff;pointer-events:none;font:600 17px/1 -apple-system,"SF Pro Text",var(--sans);letter-spacing:-.01em}' +
       '.statusbar i{display:flex;align-items:center;gap:7px}' +
       '.homebar{position:fixed;z-index:9999;left:50%;bottom:8px;width:146px;height:5px;margin-left:-73px;border-radius:3px;background:#fff;pointer-events:none}';
     bar = '<div class="statusbar"><span>9:41</span><i>' +
@@ -415,11 +413,8 @@
       '<svg width="28" height="13" viewBox="0 0 28 13"><rect x=".5" y=".5" width="24" height="12" rx="3.8" fill="none" stroke="#fff" stroke-opacity=".4"/><rect x="2" y="2" width="21" height="9" rx="2.5" fill="#fff"/><path d="M26 4.5v4c.8-.3 1.4-1.1 1.4-2s-.6-1.7-1.4-2Z" fill="#fff" fill-opacity=".45"/></svg>' +
       '</i></div><div class="homebar"></div>';
   } else if (shot === 'cutout') {
-    css = ':root{--safe-top:0px!important;--safe-bottom:0px!important}' +
-      'html,body,#app,.shell,.shell__main{background:transparent!important}.wall,.tabbar{display:none!important}' +
+    css = 'html,body,#app,.shell,.shell__main{background:transparent!important}.wall,.tabbar{display:none!important}' +
       '.session,.membership{background:#151515!important}';  // карточки на сайте лежат поверх фото: без просвета
-  } else {
-    css = ':root{--safe-top:0px!important;--safe-bottom:0px!important}';
   }
   document.addEventListener('DOMContentLoaded', function () {
     var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);

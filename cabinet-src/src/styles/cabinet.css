@@ -12,7 +12,7 @@
   border-radius: 999px;
   background: rgba(30, 28, 26, 0.6);
   box-shadow: inset 0 0 0 1px var(--glass-line);
-  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
   color: rgba(245, 244, 240, 0.85); font-size: 13px; font-weight: 500;
   animation: fade-in var(--standard) var(--ease) both;
 }
@@ -372,14 +372,14 @@ html:has(.shell--chat, .standalone-chat) :is(body, #app), .shell--chat { min-hei
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.1);
   box-shadow: inset 0 0 0 1px var(--glass-line), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(20px) saturate(150%); -webkit-backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);
   font-size: 17px; font-weight: 600; letter-spacing: 0;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .chat__avatar {
   display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
   background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px var(--glass-line);
-  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
 }
 .chat__avatar .avatar, .chat__avatar .club-avatar { width: 36px !important; height: 36px !important; font-size: 14px; }
 .chat__head { animation: head-in 0.32s var(--ease-smooth) both; animation-name: none; }
@@ -389,7 +389,7 @@ html:has(.shell--chat, .standalone-chat) :is(body, #app), .shell--chat { min-hei
 .chat__head--select > .btn { justify-self: start; }
 .chat__select-count > span { display: inline-block; animation: count-in 0.26s var(--ease-smooth) both; }
 @keyframes count-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.chat__head--select .btn { min-height: 44px; padding: 0 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px var(--glass-line); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); color: var(--chalk); font-weight: 600; }
+.chat__head--select .btn { min-height: 44px; padding: 0 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px var(--glass-line); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); color: var(--chalk); font-weight: 600; }
 .chat__head--select .btn--danger { color: var(--danger-text); }
 .chat__select-count { justify-self: center; font-weight: 600; font-size: 17px; }
 
@@ -412,7 +412,7 @@ html:has(.shell--chat, .standalone-chat) :is(body, #app), .shell--chat { min-hei
   /* Dark glass: over the chat's black it looks as a light veil did (#1d1d1d against #202020), and it still reads
      where it sticks over one's own clay bubble (6.5:1; white glass gave 2.3:1). */
   background: rgba(40, 40, 40, 0.6); box-shadow: inset 0 0 0 1px var(--glass-line);
-  backdrop-filter: blur(20px) saturate(150%); -webkit-backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);
   color: var(--chalk); font-size: 13px; font-weight: 600;
 }
 .chat__empty { margin: auto; display: grid; justify-items: center; gap: 12px; color: rgba(245, 244, 240, 0.6); text-align: center; font-size: 15px; animation: fade-in var(--standard) var(--ease) both; }
@@ -426,7 +426,7 @@ html:has(.shell--chat, .standalone-chat) :is(body, #app), .shell--chat { min-hei
   border: 0; border-radius: 50%;
   background: rgba(40, 38, 36, 0.8); color: var(--chalk);
   box-shadow: inset 0 0 0 1px var(--glass-line), 0 8px 24px rgba(0, 0, 0, 0.4);
-  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
   animation: pop-in 0.2s var(--ease-out) both;
 }
 .chat__down svg { width: 20px; height: 20px; }
@@ -486,7 +486,7 @@ html:has(.shell--chat, .standalone-chat) :is(body, #app), .shell--chat { min-hei
 .chat__selectbar-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: min(100%, 420px); height: 44px;
   border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.1); color: var(--fg); font-size: 16px; font-weight: 600;
-  box-shadow: inset 0 0 0 1px var(--glass-line); backdrop-filter: blur(20px) saturate(150%); -webkit-backdrop-filter: blur(20px) saturate(150%);
+  box-shadow: inset 0 0 0 1px var(--glass-line); -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);
   transition: opacity var(--quick), transform 0.16s var(--ease), background-color var(--quick);
 }
 .chat__selectbar-btn svg { width: 19px; height: 19px; }
@@ -584,7 +584,7 @@ html:has(.shell--chat, .standalone-chat) :is(body, #app), .shell--chat { min-hei
   border-radius: 20px;
   background: rgba(255, 255, 255, 0.08);
   box-shadow: inset 0 0 0 1px var(--glass-line), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(20px) saturate(150%); -webkit-backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);
   transition: box-shadow var(--quick);
 }
 .composer__field:focus-within { box-shadow: inset 0 0 0 1px rgba(244, 117, 50, 0.55); }
@@ -613,7 +613,7 @@ html:has(.shell--chat, .standalone-chat) :is(body, #app), .shell--chat { min-hei
 .composer__context {
   display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 14px; border-radius: 18px;
   background: rgba(30, 29, 28, 0.82); box-shadow: inset 0 0 0 1px var(--glass-line);
-  backdrop-filter: blur(20px) saturate(150%); -webkit-backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);
   animation: context-in 0.34s var(--ease-smooth) both;
 }
 @keyframes context-in { from { opacity: 0; transform: translateY(12px) scale(0.98); } to { opacity: 1; transform: none; } }
@@ -778,7 +778,7 @@ html:has(.shell--chat, .standalone-chat) :is(body, #app), .shell--chat { min-hei
   position: relative; overflow: hidden; isolation: isolate; display: flex; flex-direction: column; gap: 18px; padding: 22px 20px 12px; border-radius: 28px;
   background: linear-gradient(160deg, rgba(245, 244, 240, 0.07), rgba(245, 244, 240, 0.015) 55%), rgba(21, 21, 21, 0.86);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 0 0 1px rgba(245, 244, 240, 0.07), 0 30px 80px -40px rgba(0, 0, 0, 0.9);
-  backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px);
 }
 .paypage__summary::before {
   content: ""; position: absolute; z-index: -1; top: -50%; right: -30%; width: 90%; aspect-ratio: 1; border-radius: 50%; pointer-events: none;

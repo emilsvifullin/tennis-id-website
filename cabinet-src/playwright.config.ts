@@ -50,5 +50,8 @@ export default defineConfig({
     { name: 'iphone-se', use: { ...devices['iPhone SE'] } },
     { name: 'ipad', use: { ...devices['iPad Pro 11'] } },
     { name: 'android', use: { ...devices['Pixel 7'] } },
+    // The Google Chrome installed on the Mac, not Playwright's own Chromium build: the browser people actually have.
+    // A machine without Chrome names the other projects with --project instead.
+    { name: 'chrome', use: { ...devices['Desktop Chrome'], channel: 'chrome', viewport: { width: 1440, height: 900 } } },
   ],
 });

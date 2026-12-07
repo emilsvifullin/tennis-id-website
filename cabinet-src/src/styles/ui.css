@@ -23,7 +23,7 @@
   background: rgba(255, 255, 255, 0.08);
   color: var(--fg);
   box-shadow: inset 0 0 0 1px var(--glass-line), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(20px) saturate(150%); -webkit-backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);
 }
 @media (hover: hover) { .btn--glass:hover:not(:disabled) { background: rgba(255, 255, 255, 0.13); } }
 .btn--danger { color: var(--danger-text); }
@@ -45,13 +45,13 @@
   border: 0; border-radius: 50%;
   background: rgba(255, 255, 255, 0.08); color: var(--fg);
   box-shadow: inset 0 0 0 1px var(--glass-line);
-  backdrop-filter: blur(20px) saturate(150%); -webkit-backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);
   transition: background-color var(--quick), transform 0.16s var(--ease);
 }
 .icon-btn svg { width: 20px; height: 20px; }
 .icon-btn:active:not(:disabled) { transform: scale(0.94); }
 @media (hover: hover) { .icon-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.14); } }
-.icon-btn--bare { background: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.icon-btn--bare { background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .icon-btn--sm { width: 36px; height: 36px; }
 .icon-btn--sm svg { width: 18px; height: 18px; }
 
@@ -202,12 +202,12 @@ select.input-solo { appearance: none; -webkit-appearance: none; background-image
 .state .btn { margin-top: 8px; }
 /* Centred by `translate`, not `transform`: its entrance animates `transform` and would undo the centring (the pill
    stood from the middle to the right and broke in two lines on a phone). */
-.offline { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 10px); z-index: 90; translate: -50% 0; width: max-content; max-width: calc(100% - 32px); display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: rgba(30, 28, 26, 0.85); box-shadow: inset 0 0 0 1px var(--glass-line); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); font-size: 14px; color: var(--fg-2); animation: rise-in var(--standard) var(--ease-out) both; }
+.offline { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 10px); z-index: 90; translate: -50% 0; width: max-content; max-width: calc(100% - 32px); display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: rgba(30, 28, 26, 0.85); box-shadow: inset 0 0 0 1px var(--glass-line); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); font-size: 14px; color: var(--fg-2); animation: rise-in var(--standard) var(--ease-out) both; }
 .offline svg { width: 16px; height: 16px; }
 
 /* ---------- Toast ---------- */
 .toasts { position: fixed; z-index: 120; left: 0; right: 0; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 24px); display: grid; justify-items: center; gap: 8px; pointer-events: none; padding: 0 16px; }
-.toast { max-width: 440px; display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-radius: 18px; background: rgba(36, 34, 32, 0.94); box-shadow: inset 0 0 0 1px var(--glass-line), 0 12px 40px rgba(0, 0, 0, 0.45); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); font-size: 15px; line-height: 1.35; pointer-events: auto; animation: rise-in 0.3s var(--ease-out) both; }
+.toast { max-width: 440px; display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-radius: 18px; background: rgba(36, 34, 32, 0.94); box-shadow: inset 0 0 0 1px var(--glass-line), 0 12px 40px rgba(0, 0, 0, 0.45); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); font-size: 15px; line-height: 1.35; pointer-events: auto; animation: rise-in 0.3s var(--ease-out) both; }
 .toast.is-leaving { animation: fade-out 0.2s var(--ease) both; pointer-events: none; }
 .toast svg { width: 20px; height: 20px; flex: none; color: var(--clay-text); }
 @media (min-width: 900px) { .toasts { bottom: 28px; left: 260px; } }
@@ -245,7 +245,7 @@ select.input-solo { appearance: none; -webkit-appearance: none; background-image
   .sheet__grab { display: none; }
   .sheet__foot { padding-bottom: 20px; }
 }
-.dialog { width: min(340px, calc(100% - 48px)); margin: auto; padding: 22px 20px 14px; border-radius: 24px; background: rgba(36, 34, 32, 0.97); box-shadow: inset 0 0 0 1px var(--glass-line), 0 30px 80px rgba(0, 0, 0, 0.6); text-align: center; animation: pop-in 0.26s var(--ease-out) both; backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); }
+.dialog { width: min(340px, calc(100% - 48px)); margin: auto; padding: 22px 20px 14px; border-radius: 24px; background: rgba(36, 34, 32, 0.97); box-shadow: inset 0 0 0 1px var(--glass-line), 0 30px 80px rgba(0, 0, 0, 0.6); text-align: center; animation: pop-in 0.26s var(--ease-out) both; -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px); }
 .overlay--center { align-items: center; z-index: 115; animation: fade-in 0.22s var(--ease) both; }
 .overlay--menu { z-index: 112; }
 .dialog h2 { font-size: 19px; margin-bottom: 6px; }
@@ -259,7 +259,7 @@ select.input-solo { appearance: none; -webkit-appearance: none; background-image
   position: fixed; z-index: 110; min-width: 230px; max-width: calc(100vw - 24px); max-height: min(420px, calc(100dvh - 24px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
   padding: 6px; border-radius: 18px; background: rgba(40, 38, 36, 0.96);
   box-shadow: inset 0 0 0 1px var(--glass-line), 0 18px 50px rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px);
+  -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px);
   animation: menu-in 0.26s var(--ease-smooth) both; transform-origin: top right;
   /* A long press opens a menu under the finger: its words are not text to select. */
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
@@ -360,7 +360,7 @@ button.link::after { content: ""; position: absolute; inset: -6px -8px; }
   border: 0; border-radius: 999px;
   background: rgba(255, 255, 255, 0.08); color: var(--fg);
   box-shadow: inset 0 0 0 1px var(--glass-line), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(20px) saturate(150%); -webkit-backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);
   font: 600 15px/1 var(--sans); font-variant-numeric: tabular-nums; white-space: nowrap;
   transition: background-color var(--quick), transform 0.16s var(--ease), opacity var(--quick);
 }

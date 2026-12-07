@@ -13,8 +13,18 @@ const BUILT = resolve(import.meta.dirname, '../../../cabinet');
 // The worker is what is tested here (playwright.config.ts keeps it out of the other tests).
 test.use({ serviceWorkers: 'allow' });
 
+/**
+ * Playwright turns Firefox «offline» by its Work Offline mode: a reload then fails at once (NS_ERROR_OFFLINE) and the
+ * worker is never asked, which says nothing about the cabinet. Everything up to the cut is checked in Firefox too (the
+ * worker takes the page, the files are kept); the offline open itself is checked in Chromium and WebKit.
+ */
+function firefoxStopsBeforeOffline(browserName: string): boolean {
+  if (browserName !== 'firefox') return false;
+  test.info().annotations.push({ type: 'partly skipped', description: 'the offline reload: Playwright Firefox emulates no network as Work Offline' });
+  return true;
+}
+
 test.describe('service worker', () => {
-  test.skip(({ browserName }) => browserName === 'firefox', 'Playwright Firefox runs no service workers in these checks');
   // Desktop WebKit in Playwright on macOS: with the demo data put into the page, the whole browser process goes down a
   // few seconds after the worker starts (the iPhone and iPad profiles of the same WebKit don't). The cabinet as it is
   // on the site, without the demo, is fine there: the test after this block checks it. These demo checks run as the
@@ -41,10 +51,11 @@ test.describe('service worker', () => {
     }
   });
 
-  test('opens offline as it looks, with the last schedule and a centred «Нет связи»', async ({ page, context, prod, outside }) => {
+  test('opens offline as it looks, with the last schedule and a centred «Нет связи»', async ({ page, context, prod, outside, browserName }) => {
     void outside;
     await openInstalled(page, prod.url('?devdemo#/schedule'));
     await expect(page.locator('.session').first()).toBeVisible();
+    if (firefoxStopsBeforeOffline(browserName)) return;
     await context.setOffline(true);
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Расписание', level: 1 })).toBeVisible({ timeout: 15_000 });
@@ -72,9 +83,10 @@ test.describe('service worker', () => {
     await expect(page.locator('.glass-note')).toBeHidden({ timeout: 10_000 });
   });
 
-  test('a deep screen opens offline too', async ({ page, context, prod, outside }) => {
+  test('a deep screen opens offline too', async ({ page, context, prod, outside, browserName }) => {
     void outside;
     await openInstalled(page, prod.url('?devdemo#/schedule'));
+    if (firefoxStopsBeforeOffline(browserName)) return;
     await context.setOffline(true);
     await page.goto(prod.url('#/settings'));
     await expect(page.getByRole('heading', { name: 'Анна Смирнова' })).toBeVisible({ timeout: 15_000 });
@@ -177,18 +189,18 @@ test.describe('manifest', () => {
 });
 
 test.describe('service worker without the demo', () => {
-  test.skip(({ browserName }) => browserName === 'firefox', 'Playwright Firefox runs no service workers in these checks');
   test.describe.configure({ timeout: 90_000 });
 
   // The cabinet as it is on the site, signed out: no demo data, and still no request leaves for the club's server.
   // This is what desktop Safari is checked on (see the skip above).
-  test('takes the page, keeps the shell, and opens the sign-in offline', async ({ page, context, prod, outside }) => {
+  test('takes the page, keeps the shell, and opens the sign-in offline', async ({ page, context, prod, outside, browserName }) => {
     void outside;
     await page.goto(prod.url());
     await expect(page.getByRole('heading', { name: 'Вход', level: 1 })).toBeVisible({ timeout: 20_000 });
     await page.waitForFunction(() => !!navigator.serviceWorker.controller, undefined, { timeout: 20_000 });
     const shell = await page.evaluate(async () => (await caches.keys()).find((key) => /^tennis-cabinet-[0-9a-f]{12}$/.test(key)) ?? null);
     expect(shell).not.toBeNull();
+    if (firefoxStopsBeforeOffline(browserName)) return;
     await context.setOffline(true);
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Вход', level: 1 })).toBeVisible({ timeout: 15_000 });
