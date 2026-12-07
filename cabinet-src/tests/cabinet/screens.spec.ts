@@ -79,7 +79,7 @@ for (const route of ADMIN) {
   });
 }
 
-for (const demo of ['signin', 'admin-code', 'admin-setup']) {
+for (const demo of ['signin', 'admin-code', 'admin-letter']) {
   test(`sign-in: ${demo}`, async ({ page }) => {
     const errors = watchErrors(page);
     await openCabinet(page, '', demo);
@@ -87,3 +87,10 @@ for (const demo of ['signin', 'admin-code', 'admin-setup']) {
     expect(errors).toEqual([]);
   });
 }
+
+test('club settings: turning the authenticator app on', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openCabinet(page, 'settings/authenticator', 'admin-mail');
+  await checkScreen(page);
+  expect(errors).toEqual([]);
+});

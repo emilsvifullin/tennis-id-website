@@ -14,6 +14,7 @@ import { AllPlayers, FrequencyRequestPage, FrequencyRequests, PendingPayments, P
 import { AdminSchedule } from './AdminSchedule';
 import { SessionHost } from './AdminSession';
 import { AdminNotifications, AdminSettingsRoot, PaymentsHistory, TransferDetailsPage } from './AdminSettings';
+import { AuthenticatorPage } from './Authenticator';
 import '../../styles/admin.css';
 
 /**
@@ -70,6 +71,7 @@ export function AdminArea() {
       else if (sub === 'payments') content = <PaymentsHistory />;
       else if (sub === 'transfer') content = <TransferDetailsPage />;
       else if (sub === 'notifications') content = <AdminNotifications />;
+      else if (sub === 'authenticator') content = <AuthenticatorPage />;
       else content = <AdminSettingsRoot />;
       break;
     default:

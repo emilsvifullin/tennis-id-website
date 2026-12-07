@@ -35,10 +35,17 @@
   FakeDate.UTC = RealDate.UTC; FakeDate.parse = RealDate.parse;
   window.Date = FakeDate;
 
-  // ?demo=admin — панель клуба; ?demo=admin-code — перед ней экран «Код подтверждения» (любые 6 цифр подходят);
-  // ?demo=admin-setup — экран подключения приложения-аутентификатора.
+  // Панель клуба открывается после второго шага входа (код 000000 — неверный, 111111 — устаревший, другие подходят):
+  // ?demo=admin — панель клуба, вход с кодом из приложения-аутентификатора;
+  // ?demo=admin-mail — панель клуба, вход с кодом из письма (приложение не включено; #/settings/authenticator — его
+  //   подключение);
+  // ?demo=admin-code — перед панелью экран кода из приложения; ?demo=admin-letter — экран кода из письма.
   var DEMO = new URLSearchParams(location.search).get('demo') || window.TENNIS_DEMO || null;
-  var ADMIN = DEMO === 'admin' || DEMO === 'admin-code' || DEMO === 'admin-setup';
+  var ADMIN = DEMO === 'admin' || DEMO === 'admin-code' || DEMO === 'admin-mail' || DEMO === 'admin-letter';
+  var SESSION = '00000000-0000-4000-8000-0000000000a1';
+  // Сессия прошла шаг по коду из письма: сервер помнит это у себя, кабинет — в localStorage.
+  var letterPassed = DEMO === 'admin-mail';
+  if (letterPassed) localStorage.setItem('tennis-second-step', SESSION);
   var UID = '00000000-0000-4000-8000-000000000001';
   var meta = { first_name: 'Анна', last_name: 'Смирнова' };
   var user = { id: UID, aud: 'authenticated', role: 'authenticated', email: 'anna@example.com', user_metadata: meta, app_metadata: { provider: 'email' }, created_at: '2026-09-01T10:00:00Z' };
@@ -46,11 +53,13 @@
   if (DEMO === 'admin' || DEMO === 'admin-code') user.factors = [factor];
   function b64(o) { return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_'); }
   var exp = Math.floor(NOW / 1000) + 86400 * 365;
-  // Панель клуба открывается только после второго шага входа: у токена администратора aal2, у остальных aal1.
-  function makeToken(aal) {
-    return b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub: UID, exp: exp, role: 'authenticated', email: user.email, user_metadata: meta, aal: aal, amr: [{ method: 'password', timestamp: Math.floor(NOW / 1000) }] }) + '.c2ln';
+  // Код из приложения делает токен aal2; код из письма токен не меняет (aal1), сервер помнит сессию.
+  var aal = DEMO === 'admin' ? 'aal2' : 'aal1';
+  function makeToken(level) {
+    aal = level;
+    return b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub: UID, exp: exp, role: 'authenticated', email: user.email, user_metadata: meta, aal: level, session_id: SESSION, amr: [{ method: 'password', timestamp: Math.floor(NOW / 1000) }] }) + '.c2ln';
   }
-  var token = makeToken(DEMO === 'admin' ? 'aal2' : 'aal1');
+  var token = makeToken(aal);
   function stored(t, until) { return JSON.stringify({ access_token: t, token_type: 'bearer', expires_in: 86400 * 365, expires_at: until, refresh_token: 'demo', user: user }); }
   // ?demo=signin — экран входа без сессии; вход, регистрация, код из письма и восстановление пароля работают:
   // пароль «wrong» — неверный, адрес с «new» — неизвестный, код 000000 — неверный, любой другой код подходит.
@@ -257,6 +266,10 @@
     var body = {};
     try { body = JSON.parse((init && init.body) || '{}'); } catch (e) { body = {}; }
     var method = (init && init.method) || 'GET';
+    if (url.indexOf('/token?grant_type=refresh_token') >= 0) {
+      return reply({ access_token: makeToken(aal === 'aal2' && user.factors && user.factors.length ? 'aal2' : 'aal1'), token_type: 'bearer', expires_in: 86400 * 365, expires_at: exp, refresh_token: 'demo', user: user });
+    }
+    if (url.indexOf('/reauthenticate') >= 0) return reply({});
     if (url.indexOf('/token?grant_type=password') >= 0) {
       if (body.password === 'wrong' || String(body.email).indexOf('new') >= 0) return authError(400, 'invalid_credentials', 'Invalid login credentials');
       return signedIn(user);
@@ -310,8 +323,22 @@
       user.factors = [factor];
       return reply({ access_token: makeToken('aal2'), token_type: 'bearer', expires_in: 86400 * 365, expires_at: exp, refresh_token: 'demo', user: user });
     }
+    if (id && method === 'DELETE') user.factors = [];
     return reply({ id: id });
   }
+  // Второй шаг по коду из письма — как отвечают tennis_second_step, tennis_pass_second_step, tennis_keep_second_step.
+  dynamic.tennis_second_step = function () {
+    var app = !!(user.factors && user.factors.length);
+    return { method: app ? 'app' : 'email', passed: app ? aal === 'aal2' : aal === 'aal2' || letterPassed };
+  };
+  dynamic.tennis_pass_second_step = function (params) {
+    if (user.factors && user.factors.length) return 'app';
+    if (params.p_code === '000000') return 'wrong_code';
+    if (params.p_code === '111111') return 'expired';
+    letterPassed = true;
+    return 'passed';
+  };
+  dynamic.tennis_keep_second_step = function () { letterPassed = true; return null; };
   // Хранилище фото и файлов из чата — в памяти страницы: загрузка, подписанная ссылка, скачивание. Картинки по
   // подписанной ссылке получают свой локальный адрес (blob:), так что и они не уходят на сервер.
   var stored = {};
@@ -374,7 +401,7 @@
     if (url.indexOf('/auth/v1/health') >= 0) return reply({});
     if (url.indexOf('/storage/v1/') >= 0) return storageReply(url, init);
     if (url.indexOf('/auth/v1/user') >= 0 && (!init || !init.method || init.method === 'GET')) return reply(user);
-    if (/\/auth\/v1\/(token\?grant_type=password|signup|verify|recover|resend|user|logout)/.test(url)) return authReply(url, init);
+    if (/\/auth\/v1\/(token\?grant_type=(password|refresh_token)|signup|verify|recover|resend|user|logout|reauthenticate)/.test(url)) return authReply(url, init);
     var f = url.match(/\/auth\/v1\/factors(?:\/([^/?]+)(?:\/(challenge|verify))?)?/);
     if (f) return factorReply(f[1], f[2], (init && init.method) || 'GET', init);
     var m = url.match(/\/rest\/v1\/rpc\/([a-z_]+)/);

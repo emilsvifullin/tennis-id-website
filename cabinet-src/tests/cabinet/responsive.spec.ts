@@ -15,7 +15,8 @@ const SCREENS: [string, string | undefined][] = [
   ['players/564bf2e0-9a03-4e80-ad22-000000000001', 'admin'],
   ['settings/transfer', 'admin'],
   ['', 'signin'],
-  ['', 'admin-setup'],
+  ['', 'admin-letter'],
+  ['settings/authenticator', 'admin-mail'],
 ];
 
 for (const width of WIDTHS) {

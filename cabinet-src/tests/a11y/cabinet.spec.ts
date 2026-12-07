@@ -25,7 +25,9 @@ const SCREENS: [string, string | undefined][] = [
   ['settings/notifications', 'admin'],
   ['', 'signin'],
   ['', 'admin-code'],
-  ['', 'admin-setup'],
+  ['', 'admin-letter'],
+  ['settings', 'admin-mail'],
+  ['settings/authenticator', 'admin-mail'],
 ];
 
 for (const [route, demo] of SCREENS) {

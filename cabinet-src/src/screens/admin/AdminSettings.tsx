@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'preact/hooks';
-import { secondStepPassed } from '../../lib/auth';
 import { messageOf } from '../../lib/errors';
 import { formatPhone, isBlankPhone, normalizePhone } from '../../lib/format';
 import { fullName, type TransferDetails } from '../../lib/models';
@@ -13,6 +12,7 @@ import { toast } from '../../ui/overlays';
 import { Page } from '../../ui/shell';
 import { InstallSection, PrivacySection, ProfileFields, ProfileHeader, SignOutSection } from '../shared/Account';
 import { BrowserPushRow } from '../player/SettingsScreen';
+import { SecondStepSection } from './Authenticator';
 import { Empty, LinkRow, LoadFailed, PaymentLine, PersonSkeleton, SectionTitle, SubPage } from './parts';
 
 /** The club's settings, as the app's: who is signed in, then what the club sets up and looks back on. */
@@ -40,18 +40,6 @@ export function AdminSettingsRoot() {
       <PrivacySection club />
       <SignOutSection />
     </Page>
-  );
-}
-
-/** The second step of sign-in, on for the club's administrator: said here, not turned off from here. */
-function SecondStepSection() {
-  if (!secondStepPassed.value) return null;
-  return (
-    <section class="section">
-      <div class="group">
-        <Row icon="shield" title="Двухфакторный вход включён" />
-      </div>
-    </section>
   );
 }
 

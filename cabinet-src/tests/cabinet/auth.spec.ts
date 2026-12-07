@@ -112,20 +112,61 @@ test('second step: a wrong code is cleared for the next one, a right one opens t
   await expect(page.getByRole('link', { name: /Игроки/ }).first()).toBeAttached();
 });
 
-test('second step setup: the QR code, the key in blocks and copying it', async ({ page, context, browserName }) => {
+test('second step by letter: the address, a wrong code, a spent one, a new letter, then the panel', async ({ page }) => {
+  await openCabinet(page, '', 'admin-letter');
+  await expect(page.getByRole('heading', { name: 'Код подтверждения' })).toBeVisible();
+  await expect(page.locator('.auth__lead')).toContainText('anna@example.com');
+  const code = page.locator('#second-step-code');
+  await expect(code).toBeFocused();
+  // A letter has just gone: the next one only after a minute.
+  const resend = page.getByRole('button', { name: /Отправить повторно через 0:5\d/ });
+  await expect(resend).toBeDisabled();
+  await code.pressSequentially('000000');
+  await expect(page.getByRole('alert')).toContainText('Неверный код.');
+  await code.fill('');
+  await code.pressSequentially('111111');
+  await expect(page.getByRole('alert')).toContainText('Срок действия кода истёк');
+  // A spent code: only a new letter helps, at once.
+  await expect(page.getByRole('button', { name: 'Подтвердить' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Отправить код повторно' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Новый код отправлен.' })).toBeVisible();
+  await expect(code).toHaveValue('');
+  await code.pressSequentially('123456');
+  await expect(page.getByRole('heading', { name: 'Расписание', level: 1 })).toBeVisible();
+  // The step passed stays for this session across a reload.
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Расписание', level: 1 })).toBeVisible();
+  await expect(page.locator('#second-step-code')).toHaveCount(0);
+});
+
+test('club settings: the authenticator app on, with its QR code and key, then off again', async ({ page, context, browserName }) => {
   if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await openCabinet(page, '', 'admin-setup');
-  await expect(page.getByRole('heading', { name: 'Защитите вход в панель клуба' })).toBeVisible();
+  await openCabinet(page, 'settings', 'admin-mail');
+  const toggle = page.getByRole('switch', { name: 'Код из приложения-аутентификатора' });
+  await expect(toggle).toBeEnabled();
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  await expect(page.getByRole('heading', { name: 'Код из приложения' })).toBeVisible();
   await expect(page.getByRole('img', { name: 'QR-код ключа' })).toBeVisible();
   await expect(page.locator('.totp__key')).toHaveText('JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP');
   await page.getByRole('button', { name: 'Скопировать ключ' }).click();
   await expect(page.locator('.toast')).toContainText('Ключ скопирован');
-  // The form is in reach at the bottom on every screen.
-  const confirm = page.getByRole('button', { name: 'Подтвердить' });
+  const confirm = page.getByRole('button', { name: 'Включить' });
   await confirm.scrollIntoViewIfNeeded();
   await expect(confirm).toBeInViewport();
-  await page.locator('#second-step-code').pressSequentially('123456');
-  await expect(page.getByRole('heading', { name: 'Расписание', level: 1 })).toBeVisible();
+  const code = page.locator('#authenticator-code');
+  await code.pressSequentially('000000');
+  await expect(page.locator('.admin-foot--warn')).toContainText('Неверный код');
+  await expect(code).toHaveValue('');
+  await code.pressSequentially('123456');
+  await expect(page.locator('.toast').filter({ hasText: 'Код из приложения включён' })).toBeVisible();
+  await expect(toggle).toBeChecked();
+  // Off again: asked first; the panel stays open, the next sign-in asks for a letter's code.
+  await toggle.click();
+  await page.getByRole('button', { name: 'Выключить' }).click();
+  await expect(page.locator('.toast').filter({ hasText: 'Код из приложения выключен' })).toBeVisible();
+  await expect(toggle).not.toBeChecked();
+  await expect(page.getByRole('heading', { name: 'Код подтверждения' })).toHaveCount(0);
 });
 
 test('a saved sign-in that cannot be renewed says there is no connection within seconds', async ({ page }) => {

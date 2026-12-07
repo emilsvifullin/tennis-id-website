@@ -48,6 +48,8 @@ export const COPY = {
   passwordsDiffer: notice('Пароли не совпадают.', 'repeatPassword'),
   samePassword: notice('Новый пароль должен отличаться от предыдущего.', 'password'),
   tooManyAttempts: notice('Слишком много попыток. Попробуйте позже.', 'general'),
+  tooManyCodes: notice('Слишком много попыток. Запросите новый код.', 'code'),
+  appCodeFirst: notice('Войдите с кодом из приложения-аутентификатора, затем отключите его.', 'general'),
   noConnection: notice('Проверьте подключение к интернету.', 'general'),
   serverError: notice('Что-то пошло не так. Попробуйте позже.', 'general'),
   timedOut: notice('Не удалось выполнить запрос. Попробуйте ещё раз.', 'general'),
@@ -212,7 +214,7 @@ export function observeSession(): void {
         globalNotice.value = needsNewPassword.value ? COPY.recoveryExpired.text : COPY.sessionExpired.text;
       }
       setRecovery(false);
-      secondStepUnavailable.value = false;
+      forgetSecondStep();
     } else if (event === 'INITIAL_SESSION') {
       // A sign-in is still saved, yet none came: its renewal failed. Asked once more, outside this callback (the
       // client's lock is held here), to tell a server out of reach from a sign-in that ran out.
@@ -471,24 +473,57 @@ export async function confirmEmailChange(address: string, code: string, sentAt: 
 
 // MARK: The second step of the club's administrators
 
-/** The assurance level the session's token carries: `aal2` once the code from the authenticator app is entered. */
-function levelOf(token: string | undefined): string | null {
+/**
+ * The club's panel opens after a second step: by default a code in a letter to the account's address, sent once the
+ * password is in; or, when the administrator has turned it on in the settings, a code from an authenticator app
+ * (TOTP), the stronger one. The server keeps the word (`tennis.is_admin`): the app's code makes the session `aal2`;
+ * the letter's code is recorded by the server for this session, whose token does not change, so the cabinet keeps
+ * which session passed it, and asks the server again when it is not sure.
+ */
+
+/** A claim of the session's token, as the server reads it. */
+function claimOf(token: string | undefined, name: 'aal' | 'session_id'): string | null {
   const payload = token?.split('.')[1];
   if (!payload) return null;
   try {
     const bytes = Uint8Array.from(atob(payload.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
-    const claims = JSON.parse(new TextDecoder().decode(bytes)) as { aal?: unknown };
-    return typeof claims.aal === 'string' ? claims.aal : null;
+    const value = (JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>)[name];
+    return typeof value === 'string' ? value : null;
   } catch {
     return null;
   }
 }
 
+const PASSED_KEY = 'tennis-second-step';
+const LETTER_KEY = 'tennis-second-step-letter';
+
+/** The session that passed the step by the letter's code, kept across reloads (the server has the final word). */
+const passedByLetter = signal<string | null>(storage.get(PASSED_KEY));
+const sessionId = computed(() => claimOf(session.value?.access_token, 'session_id'));
+/** This session passed the authenticator app's code. */
+const passedByApp = computed(() => claimOf(session.value?.access_token, 'aal') === 'aal2');
+
+/** Signed out: nothing of the step stays in the browser. */
+function forgetSecondStep(): void {
+  rememberPassed(null);
+  storage.remove(LETTER_KEY);
+  usesAuthenticator.value = null;
+  secondStepUnavailable.value = false;
+}
+
+function rememberPassed(id: string | null): void {
+  passedByLetter.value = id;
+  if (id) storage.set(PASSED_KEY, id);
+  else storage.remove(PASSED_KEY);
+}
+
 /** This session has passed the second step. */
-export const secondStepPassed = computed(() => levelOf(session.value?.access_token) === 'aal2');
+export const secondStepPassed = computed(() => passedByApp.value || (!!sessionId.value && passedByLetter.value === sessionId.value));
+/** The account has the authenticator app on: what the settings show, once the server has said. */
+export const usesAuthenticator = signal<boolean | null>(null);
 /**
- * The server does not take codes from an authenticator app (TOTP is off in Auth): the club's panel opens without the
- * second step, and the server's own rules decide what it may do. Cleared as soon as one of the club's calls is refused.
+ * The server does not know the second step (an older server): the club's panel opens without it, and the server's
+ * own rules decide what it may do. Cleared as soon as one of the club's calls is refused.
  */
 export const secondStepUnavailable = signal(false);
 
@@ -499,15 +534,18 @@ export function needsSecondStep(admin: boolean): boolean {
 
 /**
  * One of the club's calls refused while the session has not passed the second step (it may have dropped, as after
- * the address changes): the code screen comes back instead of an error. The answer says whether the step was then
- * passed, so the call can be made again; null when the session has passed it and the refusal is the server's word.
+ * the address changes, or when the app was turned on from another device): the code screen comes back instead of an
+ * error. The answer says whether the step was then passed, so the call can be made again; null when the session has
+ * passed it by the app's code and the refusal is the server's word.
  */
 export function awaitSecondStep(): Promise<boolean> | null {
-  if (!session.value || secondStepPassed.value) return null;
+  if (!session.value || passedByApp.value) return null;
+  // A session passed by the letter's code: the server is asked when the code screen opens (prepareSecondStep).
+  rememberPassed(null);
   secondStepUnavailable.value = false;
   return new Promise((resolve) => {
     let settled = false;
-    // The first run finds the step not passed yet (checked above): the effect is assigned before it can settle.
+    // The first run finds the step not passed yet (cleared above): the effect is assigned before it can settle.
     const stop = effect(() => {
       const passed = secondStepPassed.value;
       if (settled || (!passed && session.value && !secondStepUnavailable.value)) return;
@@ -520,58 +558,210 @@ export function awaitSecondStep(): Promise<boolean> | null {
 
 export type SecondStep =
   | { kind: 'code'; factorId: string }
+  | { kind: 'letter'; email: string; sentAt: number }
   | { kind: 'setup'; factorId: string; secret: string; uri: string; qr: string };
 
 const AUTHENTICATOR_NAME = 'Tennis ID';
 
+interface Letter {
+  session: string;
+  sentAt: number;
+}
+
+/** The last letter sent for this session: a reload does not send another, which would void the code on its way. */
+function lastLetter(): Letter | null {
+  try {
+    const kept = JSON.parse(storage.get(LETTER_KEY) ?? 'null') as Letter | null;
+    return kept && kept.session === sessionId.value && Date.now() - kept.sentAt < CODE_LIFETIME_MS ? kept : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Sends the letter with the code (Auth's own «reauthentication» letter). Its time, or null when it could not go. */
+async function sendLetter(): Promise<number | null> {
+  const { error } = await backend.client.auth.reauthenticate();
+  // A letter less than a minute old is on its way: the server sends no other; the code in it is the one to type.
+  if (error && error.code !== 'over_email_send_rate_limit') throw error;
+  const sentAt = error ? (lastLetter()?.sentAt ?? Date.now()) : Date.now();
+  if (sessionId.value) storage.set(LETTER_KEY, JSON.stringify({ session: sessionId.value, sentAt } satisfies Letter));
+  return sentAt;
+}
+
+interface StepState {
+  method: 'email' | 'app';
+  passed: boolean;
+}
+
+/** What the server says about this session's step; null when the server does not know the step (an older one). */
+async function stepState(): Promise<StepState | null> {
+  const { data, error } = await backend.client.rpc('tennis_second_step');
+  if (error) {
+    if (error.code === 'PGRST202') return null;
+    throw error;
+  }
+  const state = data as StepState;
+  usesAuthenticator.value = state.method === 'app';
+  return state;
+}
+
 /**
- * What the second step asks for: the code, when the account has its authenticator; otherwise a new key to add to
- * one. A key left unconfirmed by an earlier visit is removed first: the server refuses a second one by the same name.
- * Null when the server does not do the second step, or when asking failed (the form's notice says why).
+ * What the second step asks for: the app's code, when the account has it on; otherwise the letter's code (the letter
+ * goes now, unless one went for this session less than 15 minutes ago). Null when the step is already passed, when the
+ * server does not do it, or when asking failed (the form's notice says why).
  */
 export async function prepareSecondStep(): Promise<SecondStep | null> {
   let step: SecondStep | null = null;
-  await perform('other', async () => {
+  await perform('sendCode', async () => {
     clearNotice();
-    const mfa = backend.client.auth.mfa;
-    const { data, error } = await mfa.listFactors();
-    if (error) throw error;
-    const verified = data.totp[0];
-    if (verified) {
-      step = { kind: 'code', factorId: verified.id };
-      return;
-    }
-    for (const factor of data.all) {
-      if (factor.factor_type !== 'totp' || factor.status !== 'unverified') continue;
-      const { error: removeError } = await mfa.unenroll({ factorId: factor.id });
-      if (removeError) throw removeError;
-    }
-    const enrolled = await mfa.enroll({ factorType: 'totp', friendlyName: AUTHENTICATOR_NAME, issuer: AUTHENTICATOR_NAME });
-    if (enrolled.error?.code === 'mfa_totp_enroll_not_enabled') {
+    const state = await stepState();
+    if (!state) {
       secondStepUnavailable.value = true;
       return;
     }
-    if (enrolled.error) throw enrolled.error;
-    const { id, totp } = enrolled.data;
-    step = { kind: 'setup', factorId: id, secret: totp.secret, uri: totp.uri, qr: totp.qr_code };
+    if (state.passed) {
+      if (!passedByApp.value) rememberPassed(sessionId.value);
+      return;
+    }
+    if (state.method === 'app') {
+      const { data, error } = await backend.client.auth.mfa.listFactors();
+      if (error) throw error;
+      const verified = data.totp[0];
+      if (verified) {
+        step = { kind: 'code', factorId: verified.id };
+        return;
+      }
+    }
+    const email = session.value?.user.email ?? '';
+    const sentAt = lastLetter()?.sentAt ?? (await sendLetter());
+    if (sentAt !== null) step = { kind: 'letter', email, sentAt };
   });
   return step;
 }
 
-/** The six digits from the authenticator app: true when the session has passed the second step. */
-export async function passSecondStep(factorId: string, code: string): Promise<boolean> {
-  let passed = false;
+/** A new letter for one that never came; its time, or null (the notice says why). */
+export async function resendSecondStepLetter(): Promise<number | null> {
+  let sentAt: number | null = null;
+  await perform('sendCode', async () => {
+    clearNotice();
+    storage.remove(LETTER_KEY);
+    sentAt = await sendLetter();
+    accountNotice.value = COPY.codeResent;
+  });
+  return sentAt;
+}
+
+/** The answer of a code: passed; or what to do next. */
+export type StepAnswer = 'passed' | 'wrong' | 'again' | 'app' | null;
+
+/** The six digits, from the letter or from the app: whether the session passed the second step. */
+export async function passSecondStep(step: SecondStep, code: string): Promise<StepAnswer> {
+  let answer: StepAnswer = null;
   await perform('verifyCode', async () => {
     clearNotice();
-    const { error } = await backend.client.auth.mfa.challengeAndVerify({ factorId, code });
+    if (step.kind === 'letter') {
+      const { data, error } = await backend.client.rpc('tennis_pass_second_step', { p_code: code });
+      if (error) throw error;
+      switch (data as string) {
+        case 'passed':
+          storage.remove(LETTER_KEY);
+          rememberPassed(sessionId.value);
+          answer = 'passed';
+          return;
+        case 'wrong_code':
+          accountNotice.value = COPY.wrongCode;
+          answer = 'wrong';
+          return;
+        case 'too_many':
+          storage.remove(LETTER_KEY);
+          accountNotice.value = COPY.tooManyCodes;
+          answer = 'again';
+          return;
+        case 'app':
+          answer = 'app';
+          return;
+        default:
+          storage.remove(LETTER_KEY);
+          accountNotice.value = COPY.expiredCode;
+          answer = 'again';
+          return;
+      }
+    }
+    const { error } = await backend.client.auth.mfa.challengeAndVerify({ factorId: step.factorId, code });
     if (error?.code === 'mfa_totp_verify_not_enabled') {
       secondStepUnavailable.value = true;
       return;
     }
+    if (error?.code === 'mfa_verification_failed') {
+      accountNotice.value = COPY.wrongAppCode;
+      answer = 'wrong';
+      return;
+    }
     if (error) throw error;
-    passed = true;
+    answer = 'passed';
   });
-  return passed;
+  return answer;
+}
+
+// MARK: Turning the authenticator app on and off (the club's settings)
+
+/** Whether the account has the app on, asked of the server (for the settings). */
+export async function loadSecondStepMethod(): Promise<void> {
+  try {
+    await stepState();
+  } catch {
+    /* the settings keep showing what they had */
+  }
+}
+
+/**
+ * A new key for the authenticator app. A key left unconfirmed by an earlier try is removed first: the server refuses a
+ * second one by the same name. Throws in the app's words.
+ */
+export async function startAuthenticator(): Promise<Extract<SecondStep, { kind: 'setup' }>> {
+  const mfa = backend.client.auth.mfa;
+  const { data, error } = await mfa.listFactors();
+  if (error) throw new Error(noticeFor(error, 'other').text);
+  for (const factor of data.all) {
+    if (factor.factor_type !== 'totp' || factor.status !== 'unverified') continue;
+    const { error: removeError } = await mfa.unenroll({ factorId: factor.id });
+    if (removeError) throw new Error(noticeFor(removeError, 'other').text);
+  }
+  const enrolled = await mfa.enroll({ factorType: 'totp', friendlyName: AUTHENTICATOR_NAME, issuer: AUTHENTICATOR_NAME });
+  if (enrolled.error) throw new Error(noticeFor(enrolled.error, 'other').text);
+  const { id, totp } = enrolled.data;
+  return { kind: 'setup', factorId: id, secret: totp.secret, uri: totp.uri, qr: totp.qr_code };
+}
+
+/** The first code of the new key: the app is on from now, and this session has passed it. */
+export async function confirmAuthenticator(factorId: string, code: string): Promise<boolean> {
+  const answer = await passSecondStep({ kind: 'code', factorId }, code);
+  if (answer === 'passed') {
+    usesAuthenticator.value = true;
+    return true;
+  }
+  return false;
+}
+
+/**
+ * The app turned off: from a session that passed its code, which stays past the second step; the next sign-in asks
+ * for a letter's code. Throws in the app's words.
+ */
+export async function stopAuthenticator(): Promise<void> {
+  const auth = backend.client.auth;
+  const { error: keepError } = await backend.client.rpc('tennis_keep_second_step');
+  if (keepError) throw new Error(keepError.code === '42501' ? COPY.appCodeFirst.text : COPY.serverError.text);
+  const { data, error } = await auth.mfa.listFactors();
+  if (error) throw new Error(noticeFor(error, 'other').text);
+  for (const factor of data.all) {
+    if (factor.factor_type !== 'totp') continue;
+    const { error: removeError } = await auth.mfa.unenroll({ factorId: factor.id });
+    if (removeError) throw new Error(noticeFor(removeError, 'other').text);
+  }
+  rememberPassed(sessionId.value);
+  usesAuthenticator.value = false;
+  // A token without the factor (aal1): the session stays past the step by the server's record.
+  await auth.refreshSession();
 }
 
 export async function signOut(): Promise<void> {
@@ -590,7 +780,7 @@ export async function signOut(): Promise<void> {
       setRecovery(false);
       pendingCode.value = null;
       unreachable.value = false;
-      secondStepUnavailable.value = false;
+      forgetSecondStep();
       setKeptUser(null);
       session.value = null;
       resetRoute();

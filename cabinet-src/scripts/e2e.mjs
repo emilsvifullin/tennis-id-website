@@ -13,9 +13,11 @@
  * database is touched: every row this script makes is remembered in the state file (E2E_STATE, a temporary file by
  * default) and only those rows are removed. Passwords live in that file only and are never printed.
  *
- * The club's calls need the second step of sign-in: `seed` sets up an authenticator for the test admin (its key is kept
- * in the state file, like the passwords) and every sign-in of the admin enters the code. While the server does not
- * take such codes yet, the admin signs in with the password alone.
+ * The club's calls need the second step of sign-in. By default it is a code in a letter to the account's address: the
+ * test admin's address does not exist, so instead of sending a letter the script writes the code where Auth keeps it
+ * (`auth.users.reauthentication_token`, over SSH, as Auth would for a letter) and enters it — the server's check of the
+ * code and of the session is the real one. `run` then turns the authenticator app on for the test admin (its key is
+ * kept in the state file, like the passwords) and checks that only the app's code counts, and off again.
  */
 import { createClient } from '@supabase/supabase-js';
 import { execFileSync } from 'node:child_process';
@@ -77,7 +79,10 @@ function totp(secret, at = Date.now()) {
   return String((hash.readUInt32BE(offset) & 0x7fffffff) % 1e6).padStart(6, '0');
 }
 
-/** Signs in with the password and, for an account with an authenticator, the code: the session the cabinet has. */
+/**
+ * Signs in with the password and, for the admin, the second step: the authenticator's code when it is on, otherwise
+ * the letter's code. The session the cabinet has.
+ */
 async function signIn(account, secondStep = true) {
   const client = createClient(URL, PUBLISHABLE, { auth: { persistSession: false, autoRefreshToken: false } });
   const { error } = await client.auth.signInWithPassword({ email: account.email, password: account.password });
@@ -85,13 +90,29 @@ async function signIn(account, secondStep = true) {
   if (secondStep && account.totp) {
     const { error: stepError } = await client.auth.mfa.challengeAndVerify({ factorId: account.totp.factor, code: totp(account.totp.secret) });
     if (stepError) throw new Error(`second step ${account.email}: ${stepError.message}`);
+  } else if (secondStep && account.role === 'admin') {
+    const answer = await enterLetterCode(client, account);
+    if (answer !== 'passed') throw new Error(`second step by letter ${account.email}: ${answer}`);
   }
   return client;
 }
 
+/** A letter's code, as Auth keeps it after `reauthenticate` (hex sha224 of the address and the code), for the account. */
+function mailCode(account, code, minutesAgo = 0) {
+  if (!/^[0-9]{6}$/.test(code) || !/^[0-9a-f-]{36}$/.test(account.id)) throw new Error('bad code or id');
+  sql(`update auth.users set reauthentication_token = encode(sha224(convert_to(email || '${code}', 'UTF8')), 'hex'),
+       reauthentication_sent_at = now() - interval '${Number(minutesAgo)} minutes' where id = '${account.id}'`);
+}
+
+/** The letter's code entered by the session: the server's answer (`passed`, `wrong_code`, …). */
+async function enterLetterCode(client, account, code = String(randomBytes(3).readUIntBE(0, 3) % 1e6).padStart(6, '0'), typed = code) {
+  mailCode(account, code);
+  return call(client, 'tennis_pass_second_step', { p_code: typed });
+}
+
 /** The admin's authenticator, as the cabinet sets it up; nothing when the server does not take codes yet. */
 async function enrollSecondStep(account) {
-  const client = await signIn(account, false);
+  const client = await signIn(account);
   const { data, error } = await client.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Tennis ID', issuer: 'Tennis ID' });
   if (error?.code === 'mfa_totp_enroll_not_enabled') return;
   if (error) throw new Error(`enroll: ${error.message}`);
@@ -148,8 +169,6 @@ async function seed() {
     saveState(state);
   }
   sql(`select tennis.set_role('${state.accounts.admin.email}', 'admin')`);
-  await enrollSecondStep(state.accounts.admin);
-  saveState(state);
 
   const admin = await signIn(state.accounts.admin);
   const player = await signIn(state.accounts.player);
@@ -185,19 +204,51 @@ async function seed() {
 async function run() {
   const state = await seed();
   console.log('Seeded test accounts, a court, two groups and their sessions.');
-  const admin = await signIn(state.accounts.admin);
+  let admin = await signIn(state.accounts.admin);
   const player = await signIn(state.accounts.player);
   const playerId = state.accounts.player.id;
 
   try {
-    await step('the club panel needs the second step of sign-in', async () => {
-      if (!state.accounts.admin.totp) return console.log('    (the server does not take authenticator codes yet)');
-      const halfway = await signIn(state.accounts.admin, false);
+    const account = state.accounts.admin;
+    const refused = async (client, what) => {
+      const { error } = await client.rpc('tennis_admin_players', { p_search: null });
+      assert(error && error.message.includes('not_allowed'), `${what}: expected not_allowed, got ${error ? error.message : 'success'}`);
+    };
+    let byLetter;
+    await step('the club panel needs the second step: by default, a code in a letter', async () => {
+      const halfway = await signIn(account, false);
       const me = await call(halfway, 'tennis_me');
       assert(me.role === 'admin', `tennis_me before the second step: role ${me.role}`);
-      const { error } = await halfway.rpc('tennis_admin_players', { p_search: null });
-      if (!error) return console.log('    (the server does not require the second step yet)');
-      assert(error.message.includes('not_allowed'), `expected not_allowed, got ${error.message}`);
+      await refused(halfway, 'password alone');
+      const before = await call(halfway, 'tennis_second_step');
+      assert(before.method === 'email' && before.passed === false, `step before: ${JSON.stringify(before)}`);
+      assert((await enterLetterCode(halfway, account, '123456', '654321')) === 'wrong_code', 'a wrong code passed');
+      assert((await enterLetterCode(halfway, account, '123457')) === 'passed', 'the right code did not pass');
+      assert((await call(halfway, 'tennis_pass_second_step', { p_code: '123457' })) === 'expired', 'the same code passed twice');
+      const after = await call(halfway, 'tennis_second_step');
+      assert(after.method === 'email' && after.passed === true, `step after: ${JSON.stringify(after)}`);
+      await call(halfway, 'tennis_admin_players', { p_search: null });
+      // Another session of the same account has not passed it.
+      await refused(await signIn(account, false), 'another session');
+      // A letter older than 15 minutes.
+      const late = await signIn(account, false);
+      mailCode(account, '222333', 16);
+      assert((await call(late, 'tennis_pass_second_step', { p_code: '222333' })) === 'expired', 'an old letter passed');
+      byLetter = halfway;
+    });
+
+    await step('with the authenticator app on, only its code counts', async () => {
+      await enrollSecondStep(account);
+      saveState(state);
+      await refused(byLetter, 'a session passed by letter, the app now on');
+      const halfway = await signIn(account, false);
+      assert((await enterLetterCode(halfway, account)) === 'app', 'a letter code with the app on');
+      await refused(halfway, 'a letter code with the app on');
+      const withApp = await signIn(account);
+      const step2 = await call(withApp, 'tennis_second_step');
+      assert(step2.method === 'app' && step2.passed === true, `step with the app: ${JSON.stringify(step2)}`);
+      await call(withApp, 'tennis_admin_players', { p_search: null });
+      admin = withApp;
     });
 
     await step('player sees the schedule of both groups', async () => {
@@ -332,6 +383,29 @@ async function run() {
     await step('a stranger cannot call club functions', async () => {
       const { error } = await player.rpc('tennis_admin_players', { p_search: null });
       assert(error, 'player could list players');
+    });
+
+    await step('the authenticator app turned off: this session stays in, the next sign-in takes a letter', async () => {
+      const { error: keptPlayer } = await player.rpc('tennis_keep_second_step');
+      assert(keptPlayer, 'a player kept a second step');
+      await call(admin, 'tennis_keep_second_step');
+      const { data, error } = await admin.auth.mfa.listFactors();
+      if (error) throw new Error(`factors: ${error.message}`);
+      for (const factor of data.all) {
+        const { error: offError } = await admin.auth.mfa.unenroll({ factorId: factor.id });
+        if (offError) throw new Error(`unenroll: ${offError.message}`);
+      }
+      delete state.accounts.admin.totp;
+      saveState(state);
+      const { error: refreshError } = await admin.auth.refreshSession();
+      if (refreshError) throw new Error(`refresh: ${refreshError.message}`);
+      const step3 = await call(admin, 'tennis_second_step');
+      assert(step3.method === 'email' && step3.passed === true, `step after the app is off: ${JSON.stringify(step3)}`);
+      await call(admin, 'tennis_admin_players', { p_search: null });
+      const next = await signIn(state.accounts.admin, false);
+      const { error: nextError } = await next.rpc('tennis_admin_players', { p_search: null });
+      assert(nextError && nextError.message.includes('not_allowed'), 'the next sign-in got in without a code');
+      assert((await enterLetterCode(next, state.accounts.admin)) === 'passed', 'the letter after the app is off');
     });
 
     console.log(`\n${passed} checks passed.`);

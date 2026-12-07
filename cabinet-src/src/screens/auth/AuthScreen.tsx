@@ -16,7 +16,9 @@ import {
   prepareSecondStep,
   requestRecovery,
   resendCode,
+  resendSecondStepLetter,
   savePlayerName,
+  secondStepPassed,
   session,
   settleNotice,
   signOut,
@@ -28,16 +30,14 @@ import {
   type SecondStep,
 } from '../../lib/auth';
 import { formatPhone, isBlankPhone, normalizePhone } from '../../lib/format';
-import { isIOS } from '../../lib/push';
 import { Icon } from '../../ui/icons';
-import { Button, CodeInput, copyText, Spinner } from '../../ui/kit';
-import { toast } from '../../ui/overlays';
+import { Button, CodeInput, Spinner } from '../../ui/kit';
 import { wallUrl } from '../../ui/shell';
 
 /**
  * Signing in and everything before the cabinet opens: the wordmark and the sign-in form at once (no welcome page to
  * tap through), registration and recovery a tap away, the code from the letter, the name of a new account, a new
- * password; and for the club's administrator the second step, the code from the authenticator app.
+ * password; and for the club's administrator the second step: a code from a letter, or from the authenticator app when it is turned on.
  */
 
 type Mode = 'signIn' | 'registration' | 'recovery';
@@ -601,7 +601,7 @@ function NameForm() {
 function NewPasswordForm() {
   const [password, setPassword] = useState('');
   const [repeat, setRepeat] = useState('');
-  // The club's administrator: the server takes the new password once the code from the authenticator app is in.
+  // The club's administrator with the authenticator app on: the server takes the new password once its code is in.
   const [secondStep, setSecondStep] = useState(false);
   const notice = accountNotice.value;
   useEffect(() => {
@@ -674,7 +674,7 @@ function NewPasswordForm() {
 
 // MARK: The second step of the club's administrators
 
-/** The club's panel asks for the code from the authenticator app first, or for one to be set up. */
+/** The club's panel asks for the second step's code first: from a letter, or from the authenticator app. */
 export function SecondStepScreen() {
   useEffect(() => {
     document.title = 'Вход — Tennis ID';
@@ -689,76 +689,74 @@ export function SecondStepScreen() {
   );
 }
 
-/** «JBSW Y3DP EHPK 3PXP»: the key in blocks of four, easier to read and to type. */
-const inBlocks = (secret: string) => secret.replace(/(.{4})(?=.)/g, '$1 ');
-
-/**
- * The QR code of a new key as the server draws it (an SVG of squares, three units each), turned into one path of the
- * dark squares: drawn by the page itself, nothing is loaded from anywhere. Null if the drawing is not the expected one.
- */
-function qrShape(svg: string): { size: number; path: string } | null {
-  const size = Number(/<svg[^>]*?\swidth="(\d+)"/.exec(svg)?.[1]);
-  const rows = new Map<number, number[][]>();
-  for (const [, x, y, w, h] of svg.matchAll(/<rect x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)" style="fill:black/g)) {
-    const row = rows.get(Number(y)) ?? [];
-    row.push([Number(x), Number(w), Number(h)]);
-    rows.set(Number(y), row);
-  }
-  let path = '';
-  for (const [y, squares] of rows) {
-    squares.sort((a, b) => a[0] - b[0]);
-    // Neighbours in a row become one bar: a few hundred shapes instead of a couple of thousand.
-    for (let i = 0; i < squares.length; ) {
-      const [x, , h] = squares[i];
-      let end = x + squares[i][1];
-      while (++i < squares.length && squares[i][0] === end) end += squares[i][1];
-      path += `M${x} ${y}h${end - x}v${h}h${x - end}z`;
-    }
-  }
-  return size > 0 && path ? { size, path } : null;
-}
-
 function SecondStepForm({ onPassed, onBack }: { onPassed?: () => void; onBack?: () => void }) {
-  // Undefined while the server is asked what the account has; null when it could not say.
+  // Undefined while the server is asked what the account has; null when it could not say, or the step is passed.
   const [step, setStep] = useState<SecondStep | null | undefined>(undefined);
   const [code, setCode] = useState('');
+  const [now, setNow] = useState(Date.now());
+  // The letter's code no longer counts (old, or too many wrong tries): only a new letter helps.
+  const [spent, setSpent] = useState(false);
   const notice = accountNotice.value;
   const ref = useRef<HTMLInputElement>(null);
 
+  const prepare = async () => {
+    setStep(undefined);
+    setSpent(false);
+    const next = await prepareSecondStep();
+    if (!next && secondStepPassed.value) onPassed?.();
+    return next;
+  };
+
   useEffect(() => {
     let live = true;
-    void prepareSecondStep().then((next) => live && setStep(next));
+    void prepare().then((next) => live && setStep(next));
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => {
       live = false;
+      window.clearInterval(timer);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const kind = step?.kind;
   useEffect(() => {
-    // The code is all there is to type; with a new key the screen is read first, so a phone keeps its keyboard down.
-    if (kind === 'code') ref.current?.focus();
-    else if (kind === 'setup') focusOnDesktop(ref.current);
+    // The code is all there is to type.
+    if (kind === 'code' || kind === 'letter') ref.current?.focus();
   }, [kind]);
 
-  const retry = async () => {
-    setStep(undefined);
-    setStep(await prepareSecondStep());
-  };
+  const retry = async () => setStep(await prepare());
 
   const send = async (value: string) => {
-    if (!step || busy.value) return;
+    if (!step || step.kind === 'setup' || busy.value) return;
     const problem = codeProblem(value);
     if (problem) {
       accountNotice.value = problem;
       return;
     }
-    if (await passSecondStep(step.factorId, value)) {
+    const answer = await passSecondStep(step, value);
+    if (answer === 'passed') {
       onPassed?.();
-    } else if (accountNotice.value === COPY.wrongAppCode) {
+    } else if (answer === 'wrong' && step.kind === 'code') {
       // A code from the app lasts half a minute: the next try is a new code, typed from the start.
       setCode('');
       ref.current?.focus();
+    } else if (answer === 'again') {
+      setSpent(true);
+    } else if (answer === 'app') {
+      // The app was turned on meanwhile (from another device): its code is asked instead.
+      await retry();
     }
+  };
+
+  const resend = async () => {
+    if (!step || step.kind !== 'letter') return;
+    const sentAt = await resendSecondStepLetter();
+    if (sentAt === null) return;
+    setStep({ ...step, sentAt });
+    setSpent(false);
+    setCode('');
+    setNow(Date.now());
+    ref.current?.focus();
   };
 
   const leave = (
@@ -779,7 +777,7 @@ function SecondStepForm({ onPassed, onBack }: { onPassed?: () => void; onBack?: 
     );
   }
 
-  if (step === null) {
+  if (step === null || step.kind === 'setup') {
     return (
       <div class="auth__form">
         {onBack && <BackButton onClick={onBack} />}
@@ -795,9 +793,8 @@ function SecondStepForm({ onPassed, onBack }: { onPassed?: () => void; onBack?: 
     );
   }
 
-  const setup = step.kind === 'setup' ? step : null;
-  const qr = setup ? qrShape(setup.qr) : null;
-  const ios = isIOS();
+  const letter = step.kind === 'letter' ? step : null;
+  const wait = letter ? Math.max(0, RESEND_AFTER_S - Math.floor((now - letter.sentAt) / 1000)) : 0;
 
   return (
     <form
@@ -809,48 +806,13 @@ function SecondStepForm({ onPassed, onBack }: { onPassed?: () => void; onBack?: 
       noValidate
     >
       {onBack && <BackButton onClick={onBack} />}
-      {setup ? (
-        <>
-          <h1 class="auth__title">Защитите вход в панель клуба</h1>
-          <p class="auth__lead">Панель клуба открывается после второго шага: кода из приложения-аутентификатора на телефоне.</p>
-          <div class="totp">
-            <p class="totp__step">
-              {ios
-                ? 'Добавьте ключ в\u00a0«Пароли» или в\u00a0другое приложение-аутентификатор.'
-                : 'Отсканируйте QR-код камерой iPhone или в\u00a0приложении-аутентификаторе.'}
-            </p>
-            {ios && (
-              <a class="btn btn--chalk btn--block" href={setup.uri}>
-                <span>Добавить в Пароли</span>
-              </a>
-            )}
-            {qr && (
-              <svg class="totp__qr" viewBox={`0 0 ${qr.size} ${qr.size}`} role="img" aria-label="QR-код ключа" shape-rendering="crispEdges">
-                <rect width={qr.size} height={qr.size} fill="#fff" />
-                <path d={qr.path} fill="#000" />
-              </svg>
-            )}
-            <p class="totp__step">Или введите ключ вручную:</p>
-            <p class="totp__key" translate={false}>
-              {inBlocks(setup.secret)}
-            </p>
-            <button
-              type="button"
-              class="link totp__copy"
-              onClick={async () => {
-                if (await copyText(setup.secret)) toast('Ключ скопирован');
-              }}
-            >
-              Скопировать ключ
-            </button>
-            <p class="totp__step">Затем введите 6 цифр, которые покажет приложение.</p>
-          </div>
-        </>
+      <h1 class="auth__title">Код подтверждения</h1>
+      {letter ? (
+        <p class="auth__lead">
+          Мы отправили код на <b>{letter.email}</b>
+        </p>
       ) : (
-        <>
-          <h1 class="auth__title">Код подтверждения</h1>
-          <p class="auth__lead">Введите 6 цифр из приложения-аутентификатора</p>
-        </>
+        <p class="auth__lead">Введите 6 цифр из приложения-аутентификатора</p>
       )}
       <div class="fields">
         <div class="field">
@@ -863,15 +825,22 @@ function SecondStepForm({ onPassed, onBack }: { onPassed?: () => void; onBack?: 
               setCode(value);
               settleNotice('code');
             }}
-            onComplete={(value) => void send(value)}
+            onComplete={(value) => {
+              if (!spent) void send(value);
+            }}
           />
         </div>
       </div>
       <Notice notice={notice} field={['code', 'general']} />
       <div class="auth__actions">
-        <Button type="submit" block busy={busy.value}>
+        <Button type="submit" block busy={busy.value} disabled={spent}>
           Подтвердить
         </Button>
+        {letter && (
+          <button type="button" class="auth__resend" disabled={(wait > 0 && !spent) || busy.value} onClick={() => void resend()}>
+            {wait > 0 && !spent ? `Отправить повторно через ${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, '0')}` : 'Отправить код повторно'}
+          </button>
+        )}
         {leave}
       </div>
     </form>
