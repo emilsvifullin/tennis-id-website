@@ -82,6 +82,28 @@ test.describe('a conversation over the keyboard', () => {
   });
 
   /**
+   * Seen in the iOS Simulator (an iPhone SE, iOS 26.5): Safari keeps the fixed tab bar over the keyboard, and it lay
+   * over a request's «Отклонить» and «Сделано» while the reply was typed. With the keyboard up the tab bar goes.
+   */
+  test('the tab bar goes while the keyboard is up, and comes back after', async ({ page }) => {
+    await openCabinet(page, 'players/frequency/fq-1', 'admin');
+    const field = page.getByRole('textbox', { name: /Необязательно/ });
+    const bar = page.locator('.tabbar');
+    await expect(field).toBeVisible();
+    await expect(bar).toBeVisible();
+    await field.focus();
+    await raiseKeyboard(page);
+    await expect(bar).toBeHidden();
+    await expect(page.getByRole('link', { name: /^Игроки/ })).toHaveCount(0);
+    await page.evaluate(() => {
+      Object.defineProperty(window.visualViewport!, 'height', { configurable: true, get: () => window.innerHeight });
+      window.visualViewport!.dispatchEvent(new Event('resize'));
+    });
+    await expect(page.locator('html')).not.toHaveClass(/has-keyboard/);
+    await expect(bar).toBeVisible();
+  });
+
+  /**
    * Seen on an iPad Pro 11 in Safari: the conversation jumped up past the keyboard and dropped back onto it a third of
    * a second later. The page rose at once by a phone's share of the screen, and an iPad's keyboard takes less.
    */
