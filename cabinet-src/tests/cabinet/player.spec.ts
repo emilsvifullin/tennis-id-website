@@ -88,8 +88,25 @@ test('the week bar: the next and previous week, «Сегодня», the calendar
   await range.click();
   const calendar = page.getByRole('dialog');
   await expect(calendar).toBeVisible();
+  // Each day of the month says its whole date and is a button of the month's group: a grid without rows and cells
+  // was empty to Safari's VoiceOver on a real iPhone.
+  await expect(calendar.getByRole('group', { name: /^Декабрь 2026$/ })).toBeVisible();
+  await expect(calendar.getByRole('button', { name: '5\u00a0декабря, суббота, сегодня' })).toBeVisible();
+  await expect(calendar.getByRole('button', { name: '22\u00a0декабря, вторник' })).toBeVisible();
+  await expect(calendar.getByRole('grid')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(calendar).toBeHidden();
+});
+
+test('a day tapped the moment the schedule shows is chosen, not taken for the end of a swipe', async ({ page }) => {
+  // The page's clock held at its first tenth of a second: the tap lands within the time a swipe's end keeps taps away
+  // from the days, as a quick tap does on a page just opened.
+  await page.addInitScript(() => (performance.now = () => 100));
+  await openCabinet(page, 'schedule');
+  const wednesday = page.getByRole('tab', { name: /^Среда, 9\sдекабря/ });
+  await expect(wednesday).toBeVisible();
+  await wednesday.click();
+  await expect(wednesday).toHaveAttribute('aria-selected', 'true');
 });
 
 test('renewing the membership: the bill by transfer and «Перевод отправлен»', async ({ page }) => {

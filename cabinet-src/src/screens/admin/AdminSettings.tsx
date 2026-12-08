@@ -73,7 +73,7 @@ export function PaymentsHistory() {
   return (
     <SubPage title="История оплат" back="settings">
       {load.state === 'loading' ? (
-        <div class="group">
+        <div class="group" aria-busy="true">
           {[0, 1, 2, 3].map((i) => (
             <PersonSkeleton key={i} index={i} />
           ))}

@@ -70,7 +70,7 @@
 @keyframes pulse { 50% { opacity: 0.55; } }
 
 .session {
-  margin-top: 12px; padding: 18px; display: grid; gap: 14px; touch-action: pan-y;
+  margin-top: 12px; padding: 18px; display: grid; gap: 14px; touch-action: pan-y pinch-zoom;
   border-radius: 28px; background: rgba(21, 21, 21, 0.92); box-shadow: inset 0 0 0 1px rgba(245, 244, 240, 0.08);
 }
 .session.is-busy { opacity: 0.7; transition: opacity var(--quick); }
@@ -342,6 +342,9 @@ html:has(.shell--chat, .standalone-chat) { height: auto; }
 html:has(.shell--chat, .standalone-chat) :is(body, #app), .shell--chat { min-height: 0; }
 .shell--chat .shell__main, .standalone-chat { overflow: clip; }
 @media (max-width: 899px) { .shell--chat .tabbar { display: none; } }
+/* The side column too: as tall as the screen it held the page up under a keyboard (an iPad on its side), and iOS
+   panned it slowly to the composer, 100 pt in two and a half seconds. */
+@media (min-width: 900px) { .shell--chat .sidebar { height: var(--app-h, 100dvh); overflow: clip; } }
 .standalone-chat { height: 100vh; height: var(--app-h, 100dvh); display: flex; flex-direction: column; }
 /* `clip`, not `hidden`: a box with `overflow: hidden` can still be scrolled, and iOS scrolled this one by a couple
    dozen points to show the composer over the keyboard — the header slid up under the status bar, an empty band
@@ -438,7 +441,7 @@ html:has(.shell--chat, .standalone-chat) :is(body, #app), .shell--chat { min-hei
 .msg--joined { padding-top: 2px; }
 .chat__date + .msg { padding-top: 0; }
 .msg--mine { flex-direction: row-reverse; }
-.msg { transition: padding-left 0.32s var(--ease-smooth); touch-action: pan-y; }
+.msg { transition: padding-left 0.32s var(--ease-smooth); touch-action: pan-y pinch-zoom; }
 .msg.is-selecting { cursor: pointer; padding-left: 36px; }
 .msg__check { position: absolute; left: 2px; bottom: 8px; animation: check-in 0.32s var(--ease-smooth) both; }
 .msg__check.is-on { animation: check-pop 0.28s var(--spring) both; }
@@ -516,6 +519,7 @@ html:has(.shell--chat, .standalone-chat) :is(body, #app), .shell--chat { min-hei
 .msg.is-selected .bubble { filter: brightness(1.18); }
 .bubble.is-failed { opacity: 0.6; }
 .bubble__text { display: inline; font-size: 17px; line-height: 22px; white-space: pre-wrap; }
+.bubble__link { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; overflow-wrap: anywhere; }
 .bubble__meta { position: relative; z-index: 1; float: right; display: inline-flex; align-items: center; gap: 3px; margin: 9px 0 -3px 8px; font-size: 12px; line-height: 1; font-variant-numeric: tabular-nums; color: rgba(245, 244, 240, 0.55); white-space: nowrap; }
 .msg--mine .bubble__meta { color: rgba(8, 8, 8, 0.75); }
 .bubble__ticks { display: inline-flex; }
@@ -537,10 +541,19 @@ html:has(.shell--chat, .standalone-chat) :is(body, #app), .shell--chat { min-hei
 .photos--1 .photos__item { aspect-ratio: auto; }
 .photos--3 .photos__item:first-child { aspect-ratio: 2; }
 .photos__item img { width: 100%; height: 100%; object-fit: cover; }
-.photos__sk { display: block; width: 100%; height: 100%; border-radius: 0; }
-.photos__missing { display: grid; place-items: center; width: 100%; height: 100%; color: var(--fg-4); }
-.photos__missing svg { width: 28px; height: 28px; }
 .photos__more { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(8, 8, 8, 0.5); color: #fff; font-size: 22px; font-weight: 600; }
+/* A photo while it comes: the box at its own size with a soft shimmer and a small spinner on a dark disc, the photo
+   fading in over it. One being sent stays blurred under the spinner until it is delivered. */
+.photo { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; background: #2a2927; }
+.photo img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.28s var(--ease), filter 0.35s var(--ease), transform 0.35s var(--ease); }
+.photo.is-loaded img { opacity: 1; }
+.photo.is-sending img { filter: blur(10px) brightness(0.75); transform: scale(1.08); }
+/* Held back a moment, as the skeletons: a photo already in the cache comes without a flash of the spinner. */
+.photo__wait { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; pointer-events: none; animation: fade-in 0.25s var(--ease) 0.2s both; }
+.photo:not(.is-loaded) .photo__wait { background: linear-gradient(90deg, rgba(245, 244, 240, 0.04) 25%, rgba(245, 244, 240, 0.1) 50%, rgba(245, 244, 240, 0.04) 75%); background-size: 200% 100%; animation: fade-in 0.25s var(--ease) 0.2s both, shimmer 1.4s ease-in-out 0.2s infinite; }
+.photo__wait .spinner { width: 22px; height: 22px; opacity: 1; box-shadow: 0 0 0 9px rgba(12, 12, 12, 0.45); }
+.photo--failed { display: grid; place-content: center; justify-items: center; gap: 6px; width: 100%; height: 100%; padding: 0; border: 0; color: var(--fg-3); font: inherit; font-size: 13px; background: #2a2927; }
+.photo--failed svg { width: 26px; height: 26px; }
 .file { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 200px; max-width: 260px; margin: 2px 0 4px; padding: 4px 0; border: 0; background: none; color: inherit; text-align: left; }
 .file__icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--clay); color: var(--black); }
 .file--mine .file__icon { background: var(--black); color: var(--clay); }
@@ -638,8 +651,12 @@ html:has(.shell--chat, .standalone-chat) :is(body, #app), .shell--chat { min-hei
 .viewer__bar { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 8px; }
 .viewer__count { color: var(--fg-2); font-size: 15px; }
 .viewer__stage { flex: 1; min-height: 0; display: grid; place-items: center; padding: 8px 8px calc(env(safe-area-inset-bottom, 0px) + 24px); }
-.viewer__stage img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; animation: pop-in 0.24s var(--ease-out) both; user-select: none; -webkit-user-drag: none; }
-.viewer__stage .sk { width: min(80vw, 480px); aspect-ratio: 1; }
+/* The photo at its own proportions, as large as the stage allows, from before it comes. */
+.viewer__stage { container-type: size; }
+.viewer__photo { display: block; width: min(100cqw, 100cqh * var(--aspect)); aspect-ratio: var(--aspect); border-radius: 4px; overflow: hidden; }
+.viewer__photo .photo { background: #1a1918; }
+.viewer__photo img { object-fit: contain; user-select: none; -webkit-user-drag: none; }
+.viewer__photo .photo.is-loaded img { animation: pop-in 0.24s var(--ease-out) both; }
 .viewer__nav { position: absolute; top: 50%; margin-top: -22px; }
 .viewer__nav--prev { left: 16px; }
 .viewer__nav--next { right: 16px; }

@@ -88,9 +88,13 @@ button.row, a.row { transition: background-color var(--quick); }
 button.row:active:not(:disabled), a.row:active { background: rgba(245, 244, 240, 0.08); }
 .row__main { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .row__title { overflow: hidden; text-overflow: ellipsis; }
+/* A row with a switch names a setting: the whole name, on two lines on a narrow phone, never cut short. */
+.row:has(> .toggle) .row__title { white-space: normal; overflow-wrap: anywhere; }
 .row__sub { color: var(--fg-3); font-size: 15px; overflow: hidden; text-overflow: ellipsis; }
 /* An explanation under a row's title wraps whole, unlike a value cut to one line. */
 .row__note, .row__sub.row__note { white-space: normal; }
+/* A row with a value: its name stays readable («Фамилия», not «Фами…») and a long value is what gets cut. */
+.row:has(> .row__value) .row__main { min-width: min(45%, 8em); }
 .row__value { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-2); text-align: right; font-variant-numeric: tabular-nums; }
 .row__icon { width: 30px; height: 30px; display: grid; place-items: center; flex: none; color: var(--fg); }
 .row__icon svg { width: 22px; height: 22px; }
@@ -192,6 +196,7 @@ select.input-solo { appearance: none; -webkit-appearance: none; background-image
 :is(.group, .threads, .admin-cards, .chat__skeleton)[aria-busy="true"] { animation: sk-in 0.3s var(--ease) 0.28s both; }
 @keyframes sk-in { from { opacity: 0; } to { opacity: 1; } }
 .sk--line { height: 14px; }
+.sk-line { display: flex; align-items: center; min-width: 0; }
 .sk--title { height: 28px; width: 60%; }
 
 /* ---------- States ---------- */
@@ -207,10 +212,17 @@ select.input-solo { appearance: none; -webkit-appearance: none; background-image
 
 /* ---------- Toast ---------- */
 .toasts { position: fixed; z-index: 120; left: 0; right: 0; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 24px); display: grid; justify-items: center; gap: 8px; pointer-events: none; padding: 0 16px; }
-.toast { max-width: 440px; display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-radius: 18px; background: rgba(36, 34, 32, 0.94); box-shadow: inset 0 0 0 1px var(--glass-line), 0 12px 40px rgba(0, 0, 0, 0.45); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); font-size: 15px; line-height: 1.35; pointer-events: auto; animation: rise-in 0.3s var(--ease-out) both; }
+.toast { max-width: 440px; display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-radius: 18px; background: rgba(36, 34, 32, 0.94); box-shadow: inset 0 0 0 1px var(--glass-line), 0 12px 40px rgba(0, 0, 0, 0.45); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); font-size: 15px; line-height: 1.35; animation: rise-in 0.3s var(--ease-out) both; }
 .toast.is-leaving { animation: fade-out 0.2s var(--ease) both; pointer-events: none; }
 .toast svg { width: 20px; height: 20px; flex: none; color: var(--clay-text); }
 @media (min-width: 900px) { .toasts { bottom: 28px; left: 260px; } }
+/* A sheet open: its buttons are where the toasts stand, and a toast over «Выбрать» took the tap meant for it. The
+   toasts that come while it is open come down from the top, and stay there (overlays.tsx). */
+.toasts--top { top: calc(env(safe-area-inset-top, 0px) + 12px); bottom: auto; left: 0; }
+.toasts--top .toast { animation-name: drop-in; }
+/* A toast holds nothing to press, so a tap on it goes to what is under it: on the smallest phones a sheet reaches the
+   top of the screen, and a toast there lay over its «Закрыть» and took the tap. */
+.toast { pointer-events: none; }
 
 /* ---------- Sheet & dialog ---------- */
 .overlay { position: fixed; inset: 0; z-index: 100; display: grid; grid-template-columns: minmax(0, 1fr); align-items: end; justify-items: center; }
@@ -231,6 +243,12 @@ select.input-solo { appearance: none; -webkit-appearance: none; background-image
   overscroll-behavior: contain;
 }
 .overlay.is-leaving .sheet { animation: sheet-down 0.24s var(--ease) both; }
+/* The keyboard up: the sheet stands over it, in the part of the screen still seen, its fields and its button within
+   reach. Pinned to the whole screen it kept its place under the keyboard: on an iPhone the court's «Адрес» lay under
+   Safari's bar over the keys and «Сохранить» under the keys, a tap on the address landing on Safari's bar. */
+.has-keyboard .overlay { bottom: auto; top: var(--viewport-top, 0px); height: var(--app-h, 100dvh); }
+.has-keyboard .sheet { max-height: calc(var(--app-h, 100dvh) - 12px); }
+.has-keyboard .sheet__foot { padding-bottom: 12px; }
 .sheet__grab { width: 36px; height: 5px; margin: 8px auto 0; border-radius: 3px; background: rgba(245, 244, 240, 0.25); flex: none; }
 .sheet__bar { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px; padding: 8px 12px 4px; flex: none; }
 .sheet__bar h2 { text-align: center; font-size: 17px; font-weight: 600; }
@@ -240,6 +258,7 @@ select.input-solo { appearance: none; -webkit-appearance: none; background-image
 @media (min-width: 700px) {
   .overlay { align-items: center; padding: 24px; }
   .sheet { width: min(520px, 100%); max-height: min(820px, calc(100dvh - 48px)); border-radius: 28px; animation: pop-in 0.32s var(--ease-out) both; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 30px 80px rgba(0, 0, 0, 0.6); }
+  .has-keyboard .sheet { max-height: min(820px, calc(var(--app-h, 100dvh) - 48px)); }
   .sheet--wide { width: min(720px, 100%); }
   .overlay.is-leaving .sheet { animation: fade-out 0.18s var(--ease) both; }
   .sheet__grab { display: none; }
@@ -380,7 +399,7 @@ button.link::after { content: ""; position: absolute; inset: -6px -8px; }
 .weekbar__arrows svg { width: 19px; height: 19px; stroke-width: 2.2; }
 .fade-in { animation: fade-in var(--quick) var(--ease) both; }
 
-.week { overflow: hidden; margin: 0 -2px 16px; padding: 0 2px; touch-action: pan-y; }
+.week { overflow: hidden; margin: 0 -2px 16px; padding: 0 2px; touch-action: pan-y pinch-zoom; }
 .week__days { position: relative; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
 .week__days.is-next { animation: week-next 0.42s var(--ease-smooth) both; }
 .week__days.is-prev { animation: week-prev 0.42s var(--ease-smooth) both; }

@@ -1,94 +1,20 @@
-import type { Locator, Page, TestInfo } from '@playwright/test';
 import { expect, openCabinet, test } from '../cabinet/fixtures';
+import { back, button, day, dialog, goTo, link, menu, tab, tapBeside, Walk } from './walk';
 
 /**
  * The whole cabinet walked through as a person does it, by taps and nothing else: every screen of the player's cabinet
  * and of the club's panel, every list, sheet, menu and dialog opened and closed again. After each step: the screen
- * asked for is there, the page does not scroll sideways, nothing on it has thrown.
+ * asked for is there, the page does not scroll sideways, nothing on it has thrown. Every action of the cabinets, done
+ * and its result checked, is in actions.spec.ts.
  *
  * The same walk runs on real devices from the app's repository (ios/QA/Web, `WebWalkthrough.swift`), with the screen
- * recorded. Here `TENNIS_WALK_SHOTS=1` keeps a screenshot of every step and `TENNIS_WALK_VIDEO=1` a video of the walk,
+ * recorded. Here `TENNIS_WALK_SHOTS=1` keeps a screenshot of every step in the report (`TENNIS_WALK_SHOTS_DIR=<folder>`: as files) and `TENNIS_WALK_VIDEO=1` a video of the walk,
  * to look through frame by frame.
  */
 
 test.use({ video: process.env.TENNIS_WALK_VIDEO ? 'on' : 'off' });
 // A walk is long: some 60 steps, each waiting for its screen to come. Each step keeps the usual 5 s for that.
 test.describe.configure({ timeout: 240_000 });
-
-class Walk {
-  private errors: string[] = [];
-  private count = 0;
-
-  constructor(
-    private page: Page,
-    private info: TestInfo,
-  ) {
-    page.on('pageerror', (error) => this.errors.push(String(error)));
-    page.on('console', (message) => {
-      if (message.type() === 'error') this.errors.push(message.text());
-    });
-  }
-
-  /** One step: what the finger does, then what has to be on the screen after it. */
-  async step(name: string, act: () => Promise<unknown>, then: () => Promise<unknown>) {
-    await test.step(name, async () => {
-      await act();
-      await then();
-      // Sheets and dialogs come and go with a motion: the checks below look at where it ends.
-      await this.page.waitForTimeout(350);
-      const sideways = await this.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      expect(sideways, `${name}: the page scrolls sideways by ${sideways}px`).toBeLessThanOrEqual(1);
-      expect(this.errors, `${name}: errors on the page`).toEqual([]);
-      if (process.env.TENNIS_WALK_SHOTS) {
-        this.count += 1;
-        await this.info.attach(`${String(this.count).padStart(2, '0')} ${name}`, {
-          body: await this.page.screenshot(),
-          contentType: 'image/png',
-        });
-      }
-    });
-  }
-}
-
-const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name }).first();
-const link = (page: Page, name: string | RegExp) => page.getByRole('link', { name }).first();
-const dialog = (page: Page) => page.locator('[role=dialog], [role=alertdialog]').last();
-const menu = (page: Page) => page.locator('.menu-pop').last();
-/** A day of the week strip: a tab in the club's panel, a button (or a tab) in the player's week. */
-const day = (page: Page, name: RegExp) => page.getByRole('tab', { name }).or(page.getByRole('button', { name })).first();
-
-/** A tab of the bar (or of the side column on a wide screen). */
-const tab = (page: Page, name: string) => page.getByRole('link', { name: new RegExp(`^${name}`) }).last();
-
-/**
- * A section, reached as a person reaches it: from a conversation open on a phone (no tab bar there) back first; the
- * settings on a wide screen from the profile's menu at the bottom of the side column, where they live.
- */
-async function goTo(page: Page, name: string) {
-  if (!(await tab(page, name).isVisible()) && (await link(page, 'Назад').isVisible())) {
-    await back(page);
-    // The list comes back with a motion; the tab bar with it.
-    await expect(page.getByRole('navigation').last()).toBeVisible();
-  }
-  const wide = (page.viewportSize()?.width ?? 0) >= 900;
-  if (!wide || name !== 'Настройки') return tab(page, name).click();
-  await page.getByRole('button', { name: /меню профиля/ }).click();
-  await page.getByRole('menuitem', { name }).click();
-}
-
-/** A menu goes away with a tap beside it, as on a phone. */
-async function tapBeside(page: Page, layer: Locator) {
-  const box = (await layer.boundingBox())!;
-  const viewport = page.viewportSize()!;
-  // The side with more room: never on the menu, never on what opened it.
-  const x = box.x > viewport.width - box.x - box.width ? 8 : viewport.width - 8;
-  const y = Math.min(viewport.height - 120, box.y + box.height + 40);
-  await page.mouse.click(x, y);
-}
-
-async function back(page: Page) {
-  await link(page, 'Назад').click();
-}
 
 test.describe('the player’s cabinet, walked through', () => {
   test('schedule, membership, payment, chats, settings', async ({ page }, info) => {
@@ -228,7 +154,7 @@ test.describe('the club’s panel, walked through', () => {
       expect(button(page, /30 нояб\. – 6 дек/)).toBeVisible(),
     );
     await walk.step('the calendar', () => button(page, /выбрать дату/).click(), () => expect(button(page, 'Следующий месяц')).toBeVisible());
-    await walk.step('the calendar: today', () => dialog(page).getByRole('button', { name: 'Сегодня' }).click(), () =>
+    await walk.step('the calendar: today', () => dialog(page).getByRole('button', { name: 'Сегодня', exact: true }).click(), () =>
       expect(button(page, 'Следующий месяц')).toBeHidden(),
     );
     await walk.step('Monday', () => page.getByRole('tab', { name: /^Пн, 30 ноября/ }).click(), () =>
@@ -312,9 +238,11 @@ test.describe('the club’s panel, walked through', () => {
     await walk.step('the authenticator: asked first', () => page.getByRole('switch', { name: 'Код из приложения-аутентификатора' }).click({ force: true }), () =>
       expect(dialog(page)).toBeVisible(),
     );
-    await walk.step('the authenticator: kept', () => dialog(page).getByRole('button', { name: 'Отмена' }).click(), () =>
-      expect(page.locator('[role=alertdialog]')).toHaveCount(0),
-    );
+    await walk.step('the authenticator: kept', () => dialog(page).getByRole('button', { name: 'Отмена' }).click(), async () => {
+      await expect(page.locator('[role=alertdialog]')).toHaveCount(0);
+      // Called off: the switch still shows the code from the app as on.
+      await expect(page.getByRole('switch', { name: 'Код из приложения-аутентификатора' })).toBeChecked();
+    });
     await walk.step('back to the schedule', () => goTo(page, 'Расписание'), () =>
       expect(button(page, 'Действия с расписанием')).toBeVisible(),
     );

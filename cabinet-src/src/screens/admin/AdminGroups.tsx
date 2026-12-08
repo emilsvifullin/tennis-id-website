@@ -69,9 +69,17 @@ export function GroupsPage() {
       {load.state === 'loading' ? (
         <>
           <SectionTitle>Группы</SectionTitle>
-          <div class="group">
-            {[0, 1, 2].map((i) => (
-              <PersonSkeleton key={i} index={i} />
+          {/* As the list will be: «Новая группа», then groups with their colour, slot and places. */}
+          <div class="group" aria-busy="true">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} class={`row${i ? ' row--skeleton' : ''}`} aria-hidden="true">
+                <Skeleton width={i ? 10 : 28} height={i ? 10 : 28} radius={i ? 5 : 14} />
+                <span class="row__main">
+                  <Skeleton width={[120, 130, 110, 150][i]} height={15} />
+                  {i > 0 && <Skeleton width={[0, 170, 150, 190][i]} height={12} />}
+                </span>
+                {i > 0 && <Skeleton width={28} height={13} />}
+              </div>
             ))}
           </div>
         </>
@@ -385,11 +393,11 @@ function GroupFormSheet({ group, onClose, onSaved }: { group: Group | null; onCl
       <div class="fields">
         <label class="field field--labeled">
           <span>Название</span>
-          <input type="text" value={form.title} placeholder="Например, «Начинающие»" maxLength={60} onInput={(e) => set('title', (e.currentTarget as HTMLInputElement).value)} />
+          <input type="text" autoComplete="off" value={form.title} placeholder="Например, «Начинающие»" maxLength={60} onInput={(e) => set('title', (e.currentTarget as HTMLInputElement).value)} />
         </label>
         <label class="field field--labeled">
           <span>Тренер</span>
-          <input type="text" value={form.coach} placeholder="Имя" autoCapitalize="words" maxLength={60} onInput={(e) => set('coach', (e.currentTarget as HTMLInputElement).value)} />
+          <input type="text" autoComplete="off" value={form.coach} placeholder="Имя" autoCapitalize="words" maxLength={60} onInput={(e) => set('coach', (e.currentTarget as HTMLInputElement).value)} />
         </label>
       </div>
       <div class="fields admin-gap">
@@ -450,11 +458,11 @@ function CourtFormSheet({ court, onClose }: { court: Court | null; onClose: () =
       <div class="fields">
         <label class="field field--labeled">
           <span>Название</span>
-          <input type="text" value={name} placeholder="Например, «VITASPORT»" maxLength={60} onInput={(e) => setName((e.currentTarget as HTMLInputElement).value)} />
+          <input type="text" autoComplete="off" value={name} placeholder="Например, «VITASPORT»" maxLength={60} onInput={(e) => setName((e.currentTarget as HTMLInputElement).value)} />
         </label>
         <label class="field field--labeled">
           <span>Адрес</span>
-          <input type="text" value={address} placeholder="Улица, дом" maxLength={160} onInput={(e) => setAddress((e.currentTarget as HTMLInputElement).value)} />
+          <input type="text" autoComplete="off" value={address} placeholder="Улица, дом" maxLength={160} onInput={(e) => setAddress((e.currentTarget as HTMLInputElement).value)} />
         </label>
       </div>
       {court && <DeleteCourt court={court} />}
@@ -599,7 +607,7 @@ function AddPlayersSheet({ group, onClose, onDone }: { group: GroupDetail; onClo
         </div>
       )}
       {loading ? (
-        <div class="group admin-gap">
+        <div class="group admin-gap" aria-busy="true">
           {[0, 1, 2].map((i) => (
             <PersonSkeleton key={i} index={i} />
           ))}

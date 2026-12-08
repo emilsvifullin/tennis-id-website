@@ -120,6 +120,47 @@ test.describe('a conversation over the keyboard', () => {
   });
 });
 
+test.describe('an iPad on its side: a conversation over the keyboard', () => {
+  test.skip(({ isMobile }) => !isMobile, 'phones and tablets');
+  test.beforeEach(async ({ page }) => page.setViewportSize({ width: 1194, height: 834 }));
+
+  /**
+   * Seen on an iPad Pro 11 on its side in Safari (7 Dec 2026, recorded frame by frame): the composer crept up some
+   * 100 pt over two and a half seconds after the keyboard was up. The keyboard height kept from before was 80 pt short
+   * and held on for 0.7 s after the keyboard's own measure had come, the field under the keyboard; and the side column,
+   * as tall as the screen, held the page that tall, so iOS and the page scrolled it slowly to the composer.
+   */
+  test('a kept keyboard height that is off gives way to the measure at once', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('tennis-keyboard', JSON.stringify({ [String(innerWidth)]: 250 })));
+    await openCabinet(page, 'chat/support');
+    const field = page.locator('.composer textarea');
+    await field.tap();
+    const app = () => page.evaluate(() => document.documentElement.style.getPropertyValue('--app-h'));
+    await expect.poll(app, { timeout: 300 }).toBe(`${834 - 250}px`);
+    const measured = await page.evaluate(() => {
+      const h = window.innerHeight - 330;
+      Object.defineProperty(window.visualViewport!, 'height', { configurable: true, get: () => h });
+      window.visualViewport!.dispatchEvent(new Event('resize'));
+      return h;
+    });
+    // Within a frame or two, not when the guess runs out 0.7 s after the tap.
+    await expect.poll(app, { timeout: 150, intervals: [16] }).toBe(`${measured}px`);
+  });
+
+  test('the page is no taller than the space above the keyboard, and is not scrolled', async ({ page }) => {
+    await openCabinet(page, 'chat/support');
+    const field = page.locator('.composer textarea');
+    await expect(page.locator('.sidebar')).toBeVisible();
+    await field.tap();
+    const above = await raiseKeyboard(page);
+    await page.waitForTimeout(400);
+    const state = await page.evaluate(() => ({ body: document.body.scrollHeight, scrolled: window.scrollY, field: document.querySelector('.composer textarea')!.getBoundingClientRect().bottom }));
+    expect(state.body, 'the page stands taller than the space above the keyboard').toBeLessThanOrEqual(above + 1);
+    expect(state.scrolled).toBe(0);
+    expect(state.field).toBeLessThanOrEqual(above);
+  });
+});
+
 test.describe('a field taken without a finger', () => {
   test.skip(({ isMobile }) => !isMobile, 'phones and tablets');
 
@@ -228,5 +269,66 @@ test.describe('from field to field with the keyboard up', () => {
     await password.tap();
     await expect(password).toBeFocused();
     expect(await page.evaluate(() => (window as unknown as { taken?: boolean }).taken)).toBe(false);
+  });
+});
+
+test.describe('a keyboard put away with its own key, the field still held', () => {
+  test.skip(({ isMobile }) => !isMobile, 'phones and tablets');
+
+  // An iPad's keyboard has a key that puts it away and leaves the field held. The finger on the field again brings
+  // the keyboard back with no focus event, and iOS scrolls the page to the field and cuts `innerHeight` down with the
+  // keyboard: measured against that, no keyboard showed, the page stayed scrolled 340 pt and the field hung in the
+  // middle of the screen, the chat's head off the top (a real iPad upright, 7 Dec 2026). What iOS reports is replayed.
+  test('the keyboard back on the held field is seen, and the page put back at the top', async ({ page }) => {
+    await openCabinet(page, 'chat/support');
+    const field = page.locator('.composer textarea');
+    await page.waitForFunction(() => performance.now() > 1000);
+    await field.tap();
+    await expect(field).toBeFocused();
+    await raiseKeyboard(page);
+    const full = await page.evaluate(() => window.innerHeight);
+    await page.evaluate(() => {
+      Object.defineProperty(window.visualViewport!, 'height', { configurable: true, get: () => window.innerHeight });
+      window.visualViewport!.dispatchEvent(new Event('resize'));
+    });
+    await expect(page.locator('html')).not.toHaveClass(/has-keyboard/);
+    await expect(field).toBeFocused();
+    // The keyboard back: iOS cuts the window down with it and scrolls the page by as much.
+    const above = await page.evaluate(() => {
+      const h = window.innerHeight - 340;
+      const w = window as unknown as { scrolledTo?: [number, number] };
+      Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => h });
+      Object.defineProperty(window.visualViewport!, 'height', { configurable: true, get: () => h });
+      Object.defineProperty(window, 'scrollY', { configurable: true, get: () => (w.scrolledTo ? w.scrolledTo[1] : 340) });
+      window.scrollTo = ((x: number, y: number) => (w.scrolledTo = [x, y])) as typeof window.scrollTo;
+      window.visualViewport!.dispatchEvent(new Event('resize'));
+      return h;
+    });
+    expect(above).toBeLessThan(full);
+    await expect(page.locator('html')).toHaveClass(/has-keyboard/);
+    await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--app-h'))).toBe(`${above}px`);
+    // Put back at the top: the chat's head on the screen, the field on the keyboard.
+    await expect.poll(() => page.evaluate(() => (window as unknown as { scrolledTo?: [number, number] }).scrolledTo)).toEqual([0, 0]);
+  });
+});
+
+test.describe('a sheet with fields over the keyboard', () => {
+  test.skip(({ isMobile }) => !isMobile, 'phones and tablets');
+
+  // A real iPhone (7 Dec 2026): the sheet «Новый корт» stayed pinned to the whole screen as the keyboard came up for
+  // its name, its address under Safari's bar over the keys and «Сохранить» under the keys; a tap on the address landed
+  // on Safari's bar and the address went into the name. With the keyboard up the sheet stands in the part still seen.
+  test('the court’s sheet: every field and «Сохранить» above the keyboard', async ({ page }) => {
+    await openCabinet(page, 'settings/groups', 'admin');
+    await page.getByRole('button', { name: 'Новый корт' }).click();
+    const sheet = page.getByRole('dialog');
+    const name = sheet.getByPlaceholder(/VITASPORT/);
+    await name.tap();
+    await expect(name).toBeFocused();
+    const above = await raiseKeyboard(page);
+    for (const part of [sheet.getByPlaceholder('Улица, дом'), sheet.getByRole('button', { name: 'Сохранить' }), name]) {
+      await expect.poll(async () => (await part.boundingBox())!.y + (await part.boundingBox())!.height, 'under the keyboard').toBeLessThanOrEqual(above);
+      expect((await part.boundingBox())!.y).toBeGreaterThanOrEqual(0);
+    }
   });
 });

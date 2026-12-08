@@ -13,6 +13,7 @@ const SCREENS: [string, string | undefined][] = [
   ['schedule', 'admin'],
   ['players/all', 'admin'],
   ['players/564bf2e0-9a03-4e80-ad22-000000000001', 'admin'],
+  ['settings', 'admin'],
   ['settings/transfer', 'admin'],
   ['', 'signin'],
   ['', 'admin-letter'],
@@ -32,6 +33,11 @@ for (const width of WIDTHS) {
       await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
       const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(sideways, `${route || demo} at ${width}px`).toBeLessThanOrEqual(0);
+      // A switch's name is the setting itself: it wraps, never cut short («Код из приложения-аутен…» at 390 px).
+      const cut = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('.row:has(> .toggle) .row__title')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent),
+      );
+      expect(cut, `${route || demo} at ${width}px: switches' names cut short`).toEqual([]);
     }
     // The week across two months, beside «Сегодня»: the arrows stay inside the screen.
     await openCabinet(page, 'schedule');

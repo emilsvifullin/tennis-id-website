@@ -41,6 +41,26 @@ test('Back closes an open sheet, not the page under it', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Настройки', level: 1 })).toBeAttached();
 });
 
+test('Forward after a closed alert lands on nothing, and one Back still leaves the page', async ({ page }) => {
+  await openCabinet(page, 'schedule');
+  const before = page.url();
+  await page.evaluate(() => { location.hash = '#/settings'; });
+  await expect(page.getByRole('heading', { name: 'Настройки', level: 1 })).toBeAttached();
+  await page.getByRole('button', { name: 'Почта для входа' }).click();
+  const alert = page.getByRole('alertdialog');
+  await alert.getByRole('button', { name: 'Отмена' }).click();
+  await expect(alert).toBeHidden();
+  await expect.poll(() => page.evaluate(() => (history.state as { layer?: number } | null)?.layer ?? 0)).toBe(0);
+  // Safari's Forward is lit now: the alert's entry is still the next one. Pressed, it shows nothing new and is stepped over.
+  await page.goForward();
+  await expect.poll(() => page.evaluate(() => (history.state as { layer?: number } | null)?.layer ?? 0)).toBe(0);
+  await expect(alert).toBeHidden();
+  await expect(page).toHaveURL(/#\/settings$/);
+  // One Back is the schedule again, none spent on the dead entry.
+  await page.goBack();
+  await expect(page).toHaveURL(before);
+});
+
 test('Esc closes the sheet and the page does not stay locked', async ({ page }) => {
   await openCabinet(page, 'settings');
   await page.getByRole('button', { name: 'Почта для входа' }).click();

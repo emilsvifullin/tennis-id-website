@@ -89,7 +89,10 @@ export function PhotoViewer({
         </button>
       </div>
       <div class="viewer__stage" onClick={(e) => e.target === e.currentTarget && !swiped.current && onClose()}>
-        <RemoteImage key={photo.id} path={photo.path} url={photo.url} alt="Фото" />
+        {/* The photo's own proportions from the start: nothing moves when it comes. */}
+        <span key={photo.id} class="viewer__photo" style={{ '--aspect': String(photo.aspect || 1) }}>
+          <RemoteImage path={photo.path} url={photo.url} alt="Фото" retry />
+        </span>
       </div>
       {photos.length > 1 && (
         <>

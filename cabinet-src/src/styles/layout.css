@@ -42,6 +42,14 @@
 .tabbar .badge { position: absolute; top: 4px; left: calc(50% + 6px); }
 
 .sidebar { display: none; }
+/* What is brought into view (a field reached by Tab, a control scrolled to) stops above the tab bar, not under it,
+   where a tap on it went to the tab bar instead. Only where the tab bar is: the sign-in and a conversation have none,
+   and their fields are kept over the keyboard by viewport.ts. */
+@media (max-width: 899px) {
+  html:has(.tabbar):not(:has(.shell--chat, .standalone-chat, .auth__viewport)) {
+    scroll-padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 16px);
+  }
+}
 
 @media (min-width: 900px) {
   .shell { display: grid; grid-template-columns: 248px 1fr; }

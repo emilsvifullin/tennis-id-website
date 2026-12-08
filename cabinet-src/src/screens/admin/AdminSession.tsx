@@ -287,7 +287,7 @@ function CancelSessionSheet({ session, candidates, onClose, onCancel }: { sessio
       </h3>
       <div class="fields">
         <div class="field">
-          <textarea rows={3} placeholder="Причина, её увидят игроки" value={note} maxLength={500} onInput={(e) => setNote((e.currentTarget as HTMLTextAreaElement).value)} />
+          <textarea rows={3} autoComplete="off" placeholder="Причина, её увидят игроки" value={note} maxLength={500} onInput={(e) => setNote((e.currentTarget as HTMLTextAreaElement).value)} />
         </div>
       </div>
       <h3 class="admin-section admin-section--sheet">Даты замены</h3>

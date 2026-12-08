@@ -352,6 +352,11 @@ function Bubble({
   };
   const startPress = (e: PointerEvent) => {
     if (e.pointerType !== 'touch' || selecting) return;
+    // A second finger: a pinch to zoom the page, neither a press nor a swipe to answer.
+    if (drag.current) {
+      releasePress(false);
+      return;
+    }
     drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId, active: false, dx: 0, armed: false };
     const point = { x: e.clientX, y: e.clientY };
     press.current = window.setTimeout(() => {
@@ -388,7 +393,7 @@ function Bubble({
       if (armed) navigator.vibrate?.(6);
     }
   };
-  const releasePress = () => {
+  const releasePress = (answer = true) => {
     endPress();
     const d = drag.current;
     drag.current = null;
@@ -398,7 +403,7 @@ function Bubble({
     node.style.transform = '';
     node.style.setProperty('--pull', '0');
     node.classList.remove('is-armed');
-    if (d.armed) onReply();
+    if (answer && d.armed) onReply();
   };
 
   return (
@@ -413,9 +418,9 @@ function Bubble({
         onActions({ x: e.clientX, y: e.clientY });
       }}
       onPointerDown={startPress}
-      onPointerUp={releasePress}
+      onPointerUp={() => releasePress()}
       onPointerMove={movePress}
-      onPointerCancel={releasePress}
+      onPointerCancel={() => releasePress()}
     >
       {!selecting && (
         <span class="msg__swipe" aria-hidden="true">
@@ -440,11 +445,11 @@ function Bubble({
             <span>{m.topic.detail}</span>
           </div>
         )}
-        {photos.length > 0 && <PhotoGrid photos={photos} onOpen={onPhoto} />}
+        {photos.length > 0 && <PhotoGrid photos={photos} sending={m.delivery === 'sending'} onOpen={onPhoto} />}
         {files.map((f) => (
           <FileRow key={f.id} file={f} mine={m.mine} local={m.localFiles?.find((l) => l.id === f.id)} />
         ))}
-        {m.text && <p class="bubble__text">{m.text}</p>}
+        {m.text && <p class="bubble__text">{withLinks(m.text)}</p>}
         {tail && (
           <svg class="bubble__tail" viewBox="-18 -16 23 16" aria-hidden="true">
             <path d="M0 -16V-9.6C0 -3 2.5 -0.5 5 0C0.5 0.5 -5 -0.5 -9 -3C-12 -0.8 -14 0 -18 0V-16Z" />
@@ -477,49 +482,164 @@ function Bubble({
   );
 }
 
-function PhotoGrid({ photos, onOpen }: { photos: { id: string; path?: string; url?: string; aspect: number }[]; onOpen: (index: number) => void }) {
+function PhotoGrid({ photos, sending, onOpen }: { photos: { id: string; path?: string; url?: string; aspect: number }[]; sending: boolean; onOpen: (index: number) => void }) {
   const single = photos.length === 1;
+  // A photo that did not come is tried again from its tile; the viewer opens only for one that is there.
+  const [failed, setFailed] = useState<Set<string>>(() => new Set());
+  const [tries, setTries] = useState<Record<string, number>>({});
   return (
     <div class={`photos photos--${Math.min(photos.length, 4)}`}>
-      {photos.slice(0, 4).map((p, i) => (
-        <button
-          key={p.id}
-          type="button"
-          class="photos__item"
-          style={single ? { aspectRatio: String(Math.min(2, Math.max(0.6, p.aspect || 1))) } : undefined}
-          aria-label={`Фото ${i + 1} из ${photos.length}`}
-          onClick={(e) => {
-            e.stopPropagation();
-            onOpen(i);
-          }}
-        >
-          <RemoteImage path={p.path} url={p.url} />
-          {i === 3 && photos.length > 4 && <span class="photos__more">+{photos.length - 4}</span>}
-        </button>
-      ))}
+      {photos.slice(0, 4).map((p, i) => {
+        const lost = failed.has(p.id);
+        return (
+          <button
+            key={p.id}
+            type="button"
+            class="photos__item"
+            style={single ? { aspectRatio: String(Math.min(2, Math.max(0.6, p.aspect || 1))) } : undefined}
+            aria-label={lost ? `Фото ${i + 1} из ${photos.length} не загрузилось, повторить` : `Фото ${i + 1} из ${photos.length}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (!lost) return onOpen(i);
+              setFailed((set) => new Set([...set].filter((id) => id !== p.id)));
+              setTries((t) => ({ ...t, [p.id]: (t[p.id] ?? 0) + 1 }));
+            }}
+          >
+            <RemoteImage
+              key={`${p.id}:${tries[p.id] ?? 0}`}
+              path={p.path}
+              url={p.url}
+              sending={sending}
+              onFailed={() => setFailed((set) => new Set(set).add(p.id))}
+            />
+            {i === 3 && photos.length > 4 && <span class="photos__more">+{photos.length - 4}</span>}
+          </button>
+        );
+      })}
     </div>
   );
 }
 
-export function RemoteImage({ path, url, alt = '' }: { path?: string; url?: string; alt?: string }) {
+/** An address in a message opens in a new tab, shown as a person reads it (Cyrillic, not percent codes). */
+const ADDRESS = /\bhttps?:\/\/[^\s<>«»"]+[^\s<>«»".,;:!?)\]]/gi;
+
+function withLinks(text: string): ComponentChildren {
+  const parts: ComponentChildren[] = [];
+  let at = 0;
+  for (const match of text.matchAll(ADDRESS)) {
+    const start = match.index ?? 0;
+    if (start > at) parts.push(text.slice(at, start));
+    const address = match[0];
+    let shown = address;
+    try {
+      shown = decodeURI(address);
+    } catch {
+      /* not well-formed: shown as written */
+    }
+    parts.push(
+      <a key={start} class="bubble__link" href={address} target="_blank" rel="noopener noreferrer">
+        {shown}
+      </a>,
+    );
+    at = start + address.length;
+  }
+  if (!parts.length) return text;
+  if (at < text.length) parts.push(text.slice(at));
+  return parts;
+}
+
+/**
+ * A photo from the club's storage (or a local one being sent). Until it is there: the box at the photo's own size
+ * with a soft shimmer and a small spinner, so nothing moves when it comes; then the photo fades in. A photo being
+ * sent shows blurred under a spinner until it is delivered. One that does not come shows a quiet «Повторить»: in a
+ * tile the tile retries (`onFailed`), elsewhere (`retry`) its own button does.
+ */
+export function RemoteImage({
+  path,
+  url,
+  alt = '',
+  sending = false,
+  retry = false,
+  onFailed,
+}: {
+  path?: string;
+  url?: string;
+  alt?: string;
+  sending?: boolean;
+  retry?: boolean;
+  onFailed?: () => void;
+}) {
+  const [attempt, setAttempt] = useState(0);
   const [src, setSrc] = useState<string | null>(url ?? null);
+  const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
+  const told = useRef(onFailed);
+  told.current = onFailed;
+  const fail = () => {
+    setFailed(true);
+    told.current?.();
+  };
   useEffect(() => {
+    setLoaded(false);
+    setFailed(false);
     if (url) {
       setSrc(url);
       return;
     }
+    setSrc(null);
     if (!path) return;
     let live = true;
     signedUrl(path)
       .then((u) => live && setSrc(u))
-      .catch(() => live && setFailed(true));
+      .catch(() => {
+        if (!live) return;
+        setFailed(true);
+        told.current?.();
+      });
     return () => {
       live = false;
     };
-  }, [path, url]);
-  if (failed) return <span class="photos__missing"><Icon name="photo" /></span>;
-  return src ? <img src={src} alt={alt} loading="lazy" decoding="async" /> : <span class="sk photos__sk" />;
+  }, [path, url, attempt]);
+  if (failed) {
+    const body = (
+      <>
+        <Icon name="photo" />
+        <span>Повторить</span>
+      </>
+    );
+    return retry ? (
+      <button type="button" class="photo photo--failed" aria-label="Фото не загрузилось, повторить" onClick={() => setAttempt((n) => n + 1)}>
+        {body}
+      </button>
+    ) : (
+      <span class="photo photo--failed">{body}</span>
+    );
+  }
+  const waiting = !loaded || sending;
+  return (
+    <span class={`photo${loaded ? ' is-loaded' : ''}${sending ? ' is-sending' : ''}`} aria-busy={waiting || undefined}>
+      {src && (
+        <img
+          key={src}
+          src={src}
+          alt={alt}
+          loading="lazy"
+          decoding="async"
+          ref={(img) => {
+            // Already there (from the cache, or a local file): its load event may have passed before this render.
+            if (img?.complete && img.naturalWidth > 0) setLoaded(true);
+          }}
+          onLoad={() => setLoaded(true)}
+          onError={fail}
+        />
+      )}
+      {waiting && (
+        <span class="photo__wait" aria-hidden="true">
+          <span class="spinner" />
+        </span>
+      )}
+    </span>
+  );
 }
 
 function FileRow({ file, mine, local }: { file: { id: string; name: string; size: number; path?: string }; mine: boolean; local?: LocalFile }) {
@@ -803,6 +923,7 @@ function Composer({
             Сообщение
           </label>
           <textarea
+            autoComplete="off"
             id={`composer-${thread.player}`}
             ref={area}
             rows={1}

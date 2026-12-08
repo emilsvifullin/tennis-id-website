@@ -6,7 +6,7 @@ import { href } from '../../lib/router';
 import { conversation, loadThreads, markThreadRead, threads, threadsQuery, valueOf } from '../../state/admin';
 import { ChatView } from '../../ui/chat/ChatView';
 import { Icon } from '../../ui/icons';
-import { Avatar, Skeleton } from '../../ui/kit';
+import { Avatar, Skeleton, SkeletonLine } from '../../ui/kit';
 import { Page } from '../../ui/shell';
 import { Empty, LoadFailed, SearchField, TabTitle, useDebounced, when } from './parts';
 
@@ -51,10 +51,13 @@ function ThreadList({ open }: { open: string | null }) {
         {[0, 1, 2, 3, 4, 5].map((i) => (
           <div key={i} class="thread" aria-hidden="true">
             <Skeleton width={58} height={58} radius={29} />
+            {/* The lines of a conversation: the name, then two lines of its last message. */}
             <span class="chat-row__main">
-              <Skeleton width={[150, 120, 170, 135, 110, 160][i]} height={16} />
-              <Skeleton width="90%" height={13} />
-              <Skeleton width="60%" height={13} />
+              <SkeletonLine line={23} width={[150, 120, 170, 135, 110, 160][i]} height={16} />
+              <span style={{ display: 'grid' }}>
+                <SkeletonLine line={20} width="90%" height={13} />
+                <SkeletonLine line={20} width="60%" height={13} />
+              </span>
             </span>
           </div>
         ))}

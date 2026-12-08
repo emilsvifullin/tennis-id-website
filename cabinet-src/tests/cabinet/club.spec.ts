@@ -113,3 +113,60 @@ test('the administrator deleting their account takes their profile photos from t
   expect(await page.evaluate(() => (window as { stay?: boolean }).stay)).toBe(true);
   expect(await stored()).toEqual([]);
 });
+
+test('a chat read and left at once: its badge does not come back while the server catches up', async ({ page }) => {
+  // The read mark takes effect on the server two seconds late; the list asked again on the way back must count the
+  // chat as read, as the screen already shows it (seen live: the badge went, came back and went again).
+  await page.goto('/cabinet/?demo=admin&slowrpc=tennis_support_read:2000#/chats');
+  const row = page.locator('a.thread').filter({ has: page.locator('.chat-row__badge') }).first();
+  await expect(row).toBeVisible();
+  const name = (await row.locator('b').textContent()) ?? '';
+  await row.click();
+  await expect(page.locator('[data-msg]').first()).toBeVisible();
+  await page.evaluate(() => (location.hash = '#/chats'));
+  const read = page.locator('a.thread').filter({ hasText: name });
+  await expect(read).toBeVisible();
+  const seen: number[] = [];
+  for (let i = 0; i < 30; i++) {
+    seen.push(await read.locator('.chat-row__badge').count());
+    await page.waitForTimeout(100);
+  }
+  expect(seen.filter((n) => n > 0), `the badge of «${name}» over three seconds`).toEqual([]);
+});
+
+test('the club’s demo opened after the player’s keeps the address it was given', async ({ page }) => {
+  // One demo user for every demo: the player's kept profile must not open the club's demo as a player's cabinet,
+  // which would put «#/players/all» back to the schedule (seen on an iPhone, 8 Dec 2026).
+  await openCabinet(page, 'schedule');
+  await expect(page.getByRole('heading', { name: 'Расписание', level: 1 })).toBeAttached();
+  await openCabinet(page, 'players/all', 'admin-full');
+  await expect(page.getByRole('heading', { name: 'Все игроки', level: 1 })).toBeAttached();
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(/#\/players\/all$/);
+});
+
+test('a notice coming while another is shown takes its place: the one before is not pushed up the screen', async ({ page }) => {
+  await openCabinet(page, 'settings/groups', 'admin');
+  const sheet = page.locator('[role=dialog]').last();
+  const toast = (text: string) => page.locator('.toast').filter({ hasText: text });
+  // Where it stands once it has come in (it rises in, moved by a transform on the way).
+  const place = async (text: string) => {
+    await toast(text).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    return (await toast(text).boundingBox())!.y;
+  };
+  await page.getByRole('button', { name: 'Новый корт' }).click();
+  await sheet.getByRole('textbox', { name: 'Название' }).fill('Север');
+  await sheet.getByRole('textbox', { name: 'Адрес' }).fill('ул. Северная, 1');
+  await sheet.getByRole('button', { name: 'Сохранить' }).click();
+  await expect(toast('Корт добавлен')).toBeVisible();
+  const first = await place('Корт добавлен');
+  await expect(page.locator('[role=dialog]')).toHaveCount(0);
+  await page.getByRole('button', { name: /^Север ул\. Северная/ }).click();
+  await sheet.getByRole('textbox', { name: 'Название' }).fill('Север-2');
+  await sheet.getByRole('button', { name: 'Сохранить' }).click();
+  // Well within the first one's 3 s on the screen: one notice, the new one, where the first one stood.
+  // Counted at once, not waited for: given time, the first one goes by itself and the new one drops into its place.
+  await expect(toast('Корт сохранён')).toBeVisible();
+  expect(await page.locator('.toast:not(.is-leaving)').count()).toBe(1);
+  expect(await place('Корт сохранён')).toBeCloseTo(first, 0);
+});

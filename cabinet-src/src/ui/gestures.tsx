@@ -483,8 +483,9 @@ function startPop(node: HTMLElement, target: string): Pop {
     },
     release(velocity) {
       if (!alive || leaving) return;
-      // Where the page would come to rest at this speed: past a quarter of the width, or flicked, it goes.
-      const go = velocity > -0.1 && ((velocity > 0.3 && x > 16) || x + velocity * 180 > width / 4);
+      // Where the page would come to rest at this speed: past half the width, or flicked, it goes, as iOS's own way
+      // back does. Past a quarter was too soon: a page drawn a third of the way to look under it and let go went.
+      const go = velocity > -0.1 && ((velocity > 0.3 && x > 16) || x + velocity * 180 > width / 2);
       if (!go) {
         stop = spring(x, 0, velocity, paint, clean);
         return;
@@ -713,7 +714,8 @@ type Turn = {
 function useTurn(turn: Turn) {
   const ref = useRef(turn);
   ref.current = turn;
-  const swipedAt = useRef(0);
+  // No swipe yet: never «just now». The page's clock starts at zero, so a 0 here took the first taps for a swipe's end.
+  const swipedAt = useRef(Number.NEGATIVE_INFINITY);
 
   useEffect(() => {
     const settle = () => {

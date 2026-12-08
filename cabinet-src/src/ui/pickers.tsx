@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { addDays, addMonths, monthStart, monthTitle, parts, startOfDay } from '../lib/moscow';
+import { addDays, addMonths, dayMonth, monthStart, monthTitle, parts, startOfDay, weekdayLong } from '../lib/moscow';
 import { Icon } from './icons';
 import { openMenu, openPopover } from './overlays';
 
@@ -176,7 +176,9 @@ function CalendarPanel({ value, week, onPick }: { value: number; week: boolean; 
           <span key={d}>{d}</span>
         ))}
       </div>
-      <div key={month} class={`calendar__grid${direction ? ` is-${direction}` : ''}`} role="grid">
+      {/* A group of buttons, not a grid: a grid without rows and cells is empty to Safari's VoiceOver (a real
+          iPhone gave the month no days at all). Each day says its whole date, the number alone tells nothing. */}
+      <div key={month} class={`calendar__grid${direction ? ` is-${direction}` : ''}`} role="group" aria-label={`${monthTitle(month)} ${first.year}`}>
         {days.slice(0, rows * 7).map((day, i) => {
           const p = parts(day);
           const outside = p.month !== first.month;
@@ -200,6 +202,7 @@ function CalendarPanel({ value, week, onPick }: { value: number; week: boolean; 
               data-day={day}
               data-autofocus={chosen ? true : undefined}
               aria-pressed={chosen}
+              aria-label={`${dayMonth(day)}, ${weekdayLong(day).toLowerCase()}${day === today ? ', сегодня' : ''}`}
               tabIndex={chosen ? 0 : -1}
               onClick={() => onPick(day)}
             >

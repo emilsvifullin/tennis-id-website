@@ -49,12 +49,22 @@ const HISTORY_LIMIT = 300;
 const POLL_LIMIT = 100;
 const HIDDEN_POLL_MS = 30000;
 
+/**
+ * Read marks sent, numbered across every conversation. A count of unread messages the server gave for a request made
+ * before a read mark, or while one is still on its way, can hold messages that are already read on the screen: taken
+ * as it is, the badge that just went came back and went again with the next poll.
+ */
+let readMarks = 0;
+export const readMarksSent = () => readMarks;
+
 export class ChatThread {
   readonly messages = signal<ChatMessage[]>([]);
   readonly phase = signal<'loading' | 'ready' | 'failed'>('loading');
   readonly error = signal('');
   readonly counterpartReadAt = signal(0);
   readonly unread = signal(0);
+  private lastRead = 0;
+  private readConfirmed = true;
   /** Whether the live feed is on; off, the chat polls. */
   readonly live = signal(false);
   readonly hasEarlier = signal(false);
@@ -66,6 +76,8 @@ export class ChatThread {
   private timer = 0;
   private running = false;
   private outgoing = new Map<string, ChatMessage>();
+  /** Told of each message once the server has it (the club's list of chats shows it at once). */
+  onSent: ((message: Message) => void) | null = null;
 
   constructor(
     /** The player whose conversation this is. */
@@ -107,6 +119,7 @@ export class ChatThread {
   // MARK: Loading
 
   async reload(): Promise<void> {
+    const asked = readMarks;
     try {
       const [history, state] = await Promise.all([
         rpc<Message[]>('tennis_support_history', { p_player: this.playerParam, p_limit: HISTORY_LIMIT }),
@@ -114,7 +127,7 @@ export class ChatThread {
       ]);
       this.replace(history, true);
       this.hasEarlier.value = history.length >= HISTORY_LIMIT;
-      this.applyState(state);
+      this.applyState(state, asked);
       this.phase.value = 'ready';
     } catch (error) {
       if (this.phase.value !== 'ready') {
@@ -126,13 +139,14 @@ export class ChatThread {
 
   /** The newest part of the history, merged in: what is gone from that stretch is gone here too. */
   private async poll(): Promise<void> {
+    const asked = readMarks;
     try {
       const [recent, state] = await Promise.all([
         rpc<Message[]>('tennis_support_history', { p_player: this.playerParam, p_limit: POLL_LIMIT }),
         rpc<SupportState>('tennis_support_state', { p_player: this.playerParam }),
       ]);
       this.replace(recent, recent.length < POLL_LIMIT);
-      this.applyState(state);
+      this.applyState(state, asked);
       if (this.phase.value !== 'ready') this.phase.value = 'ready';
     } catch {
       /* the next turn tries again */
@@ -170,9 +184,14 @@ export class ChatThread {
     this.messages.value = [...kept, ...incoming, ...outgoing].sort((a, b) => a.at - b.at);
   }
 
-  private applyState(state: SupportState): void {
+  private applyState(state: SupportState, asked: number): void {
     this.counterpartReadAt.value = ms(this.isClub ? state.player_read_at : state.club_read_at);
-    this.unread.value = state.unread;
+    this.unread.value = this.readSince(asked) ? Math.min(this.unread.value, state.unread) : state.unread;
+  }
+
+  /** This conversation was marked read after `asked` (a value of `readMarksSent`), or the mark is not confirmed yet. */
+  readSince(asked: number): boolean {
+    return this.lastRead > asked || !this.readConfirmed;
   }
 
   // MARK: The live feed
@@ -253,7 +272,14 @@ export class ChatThread {
   markRead(): void {
     if (this.unread.value === 0) return;
     this.unread.value = 0;
-    void rpc('tennis_support_read', { p_player: this.playerParam }).catch(() => undefined);
+    const mark = ++readMarks;
+    this.lastRead = mark;
+    this.readConfirmed = false;
+    // Confirmed or failed, the server's next count stands again.
+    const settled = () => {
+      if (this.lastRead === mark) this.readConfirmed = true;
+    };
+    void rpc('tennis_support_read', { p_player: this.playerParam }).then(settled, settled);
   }
 
   // MARK: Sending
@@ -339,6 +365,7 @@ export class ChatThread {
       this.messages.value = this.messages.value
         .map((m) => (m.id === message.id ? { ...local, localPhotos: message.localPhotos } : m))
         .sort((a, b) => a.at - b.at);
+      this.onSent?.(saved ?? { ...message, photos, files });
     } catch {
       this.update(message.id, { delivery: 'failed' });
     }

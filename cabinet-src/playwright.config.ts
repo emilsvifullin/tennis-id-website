@@ -13,7 +13,8 @@ import { defineConfig, devices } from '@playwright/test';
  *   npx playwright test                       every project
  *   npx playwright test --project=iphone      one of them
  */
-const PORT = 4300;
+// Another port (TENNIS_PORT) for a second staging beside the first: two runs at once each check their own build.
+const PORT = Number(process.env.TENNIS_PORT) || 4300;
 
 export default defineConfig({
   testDir: './tests',

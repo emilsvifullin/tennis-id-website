@@ -50,6 +50,11 @@
   .btn--clay:hover:not(:disabled) { box-shadow: 0 10px 34px -10px rgba(244, 117, 50, 0.75); transform: translateY(-1px); }
   .sidebar a { transition: color 0.3s var(--ease), background-color 0.3s var(--ease), transform 0.3s var(--ease-smooth); }
   .sidebar a:not([aria-current="page"]):hover { transform: translateX(2px); }
+  /* What lifts or slides on hover keeps the place it left under the pointer: a pointer resting on its edge was off it
+     once it moved and on it again once it came back, and it shook for as long as the mouse stayed (a request's
+     «Отправить запрос» under the pointer that had just pressed «Отменить запрос»). */
+  :is(.btn--clay:not(:disabled), .admin-session):hover::after { content: ""; position: absolute; inset: 0 0 -3px; }
+  .sidebar :is(nav a, .sidebar__brand):not([aria-current="page"]):hover::after { content: ""; position: absolute; inset: 0 0 0 -3px; }
 }
 
 /* Under a finger, everything that can be pressed gives a little. */

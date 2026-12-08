@@ -18,7 +18,7 @@ import {
 } from '../../state/admin';
 import { useDaySwipe, useWeekSwipe } from '../../ui/gestures';
 import { Icon } from '../../ui/icons';
-import { Button, Skeleton } from '../../ui/kit';
+import { Button, Skeleton, SkeletonLine } from '../../ui/kit';
 import { infoBox, openMenu, Sheet, useSheet } from '../../ui/overlays';
 import { openCalendar, Select } from '../../ui/pickers';
 import { Page } from '../../ui/shell';
@@ -255,15 +255,21 @@ function DayList({ week, sessions, onPlan }: { week?: AdminSession[]; sessions: 
       <div class="admin-cards" aria-busy="true" aria-label="Загрузка">
         {[0, 1, 2].map((i) => (
           <div key={i} class="admin-session admin-session--skeleton">
+            {/* Line for line as a training's card: the start and end times, the group, the coach and court. */}
             <div class="admin-session__clock">
-              <Skeleton width={52} height={20} />
-              <Skeleton width={40} height={14} />
+              <SkeletonLine line={25} width={52} height={20} />
+              <SkeletonLine line={20} width={40} height={14} />
             </div>
             <span class="admin-session__stripe" />
             <div class="admin-session__main">
-              <Skeleton width={[150, 120, 170][i]} height={17} />
-              <Skeleton width={[190, 160, 210][i]} height={14} />
+              <SkeletonLine line={26} width={[150, 120, 170][i]} height={17} />
+              <SkeletonLine line={20} width={[190, 160, 210][i]} height={14} />
             </div>
+            {/* The places, shown on a wide screen only (as the card's own). */}
+            <span class="admin-session__seats">
+              <Skeleton height={8} radius={4} width={150} />
+              <SkeletonLine line={18} width={44} height={11} />
+            </span>
           </div>
         ))}
       </div>
@@ -447,7 +453,7 @@ function CancelDaySheet({ day, sessions, rest, onClose }: { day: number; session
       <h3 class="admin-section admin-section--sheet">{capitalized(dayText(day))}</h3>
       <div class="fields">
         <div class="field">
-          <textarea rows={3} placeholder="Причина, её увидят игроки" value={note} maxLength={500} onInput={(e) => setNote((e.currentTarget as HTMLTextAreaElement).value)} />
+          <textarea rows={3} autoComplete="off" placeholder="Причина, её увидят игроки" value={note} maxLength={500} onInput={(e) => setNote((e.currentTarget as HTMLTextAreaElement).value)} />
         </div>
       </div>
       <p class="admin-foot">Игроки выберут замену или отработку.</p>

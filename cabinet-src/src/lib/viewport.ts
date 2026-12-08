@@ -78,6 +78,11 @@ export function followViewport(): void {
   let guessAuth = false;
   // A keyboard was guessed for a field just taken and has not been measured yet.
   let opening = false;
+  // The guess is the keyboard going down: it holds until iOS reports the bottom given back. On an iPhone the keyboard
+  // and Safari's bar after it took longer than the 700 ms of a guess, and in between the page read the keyboard's old
+  // height again: a sheet over the page jumped back up by the keyboard's height for a fifth of a second (a real
+  // iPhone, 8 Dec 2026, «Новый корт»).
+  let guessDown = false;
   // The last time a finger came off the page: a field taken within a moment of it was taken by the finger. Never,
   // until one does: 0 is the page's own first moment, and a field the page focuses as it opens is not tapped.
   let tappedAt = -Infinity;
@@ -105,12 +110,15 @@ export function followViewport(): void {
       /* private mode without storage: kept for this page only */
     }
   };
-  const expect = (height: number, auth = false) => {
+  const expect = (height: number, auth = false, down = false) => {
     guess = height;
     guessAuth = auth;
-    guessUntil = performance.now() + 700;
+    guessDown = down;
+    // Going down, the guess waits for iOS's own measure; two seconds at most, should none come.
+    const lasts = down ? 2000 : 700;
+    guessUntil = performance.now() + lasts;
     window.clearTimeout(guessCheck);
-    guessCheck = window.setTimeout(sync, 720);
+    guessCheck = window.setTimeout(sync, lasts + 20);
     // Sign-in moves in the same task: a frame's wait here is one the keyboard has already spent going down.
     if (auth) {
       cancelAnimationFrame(frame);
@@ -119,6 +127,9 @@ export function followViewport(): void {
     } else sync();
   };
   const moving = window.matchMedia('(width < 900px) and (prefers-reduced-motion: no-preference)');
+  // A conversation rides the keyboard down at any width: an iPad on its side is wider than the phone's layout, and its
+  // composer was left standing high for a frame and then dropped.
+  const calm = window.matchMedia('(prefers-reduced-motion: no-preference)');
   const uprightPhone = window.matchMedia('(orientation: portrait) and (width < 600px)');
   let frame = 0;
   const sync = () => {
@@ -132,9 +143,17 @@ export function followViewport(): void {
     measureFull();
     const auth = document.querySelector<HTMLElement>('.auth__viewport');
     const authZoomed = auth && vv.scale !== 1;
-    const guessing = (!auth || guessAuth) && performance.now() < guessUntil;
+    // The keyboard's going down is guessed only over a measure that still has the keyboard up: once iOS shows the
+    // bottom given back (Safari's bar may take some of it), the measure stands.
+    const guessing =
+      (!auth || guessAuth) && performance.now() < guessUntil && !(guessDown && window.innerHeight - vv.height <= 140);
     const height = Math.round(authZoomed ? window.innerHeight : guessing ? guess : vv.height);
-    const restingHeight = auth && standalone() ? full : window.innerHeight;
+    // A field held: against the screen's full height. The finger on a field already held, its keyboard put away with
+    // its own key (an iPad's), has iOS scroll the page to the field and cut `innerHeight` down with the keyboard: against
+    // that, no keyboard showed, the page was left scrolled 340 pt and the field hung in the middle of the screen, the
+    // chat's head off the top (a real iPad upright, 7 Dec 2026).
+    const fieldHeld = !!(document.activeElement as HTMLElement | null)?.matches(fields);
+    const restingHeight = auth && standalone() ? full : fieldHeld ? Math.max(window.innerHeight, full) : window.innerHeight;
     const keyboard = !authZoomed && restingHeight - height > 140;
     // Sign-in: the card is laid out at once in its new place (above the keyboard, or back at the bottom) and is
     // carried there by a transform from where it stood, on the compositor, as the keyboard itself moves.
@@ -143,6 +162,8 @@ export function followViewport(): void {
         ? auth.querySelector<HTMLElement>('.auth__content')
         : null;
     const from = content ? offsetIn(auth!, content) : 0;
+    // A conversation as the keyboard goes down: where its messages and composer stand now, to carry them down from.
+    const going = !auth && !keyboard && root.classList.contains('has-keyboard') && calm.matches ? riders() : null;
     root.style.setProperty('--app-h', `${height}px`);
     root.style.setProperty('--viewport-top', `${authZoomed ? 0 : vv.offsetTop}px`);
     if (keyboard && !auth && !guessing) keepKeyboard(restingHeight - height);
@@ -159,8 +180,12 @@ export function followViewport(): void {
       // A field taken with nothing coming up, or the bottom given back while a field is still held: a phone's own
       // keyboard stays as long as its field does, so what went was Safari's passwords' sheet, not a keyboard.
       else if (held && (opening || root.classList.contains('has-keyboard'))) {
-        noteSoftKeyboard(true);
-        doubt = false;
+        // Safari's passwords' sheet comes up for a single-line field only: a conversation's box that lost its keyboard
+        // had it put away (an iPad's own key), and is still a field with a keyboard on this device.
+        if (opening || !(document.activeElement instanceof HTMLTextAreaElement)) {
+          noteSoftKeyboard(true);
+          doubt = false;
+        }
       }
       opening = false;
     }
@@ -172,6 +197,7 @@ export function followViewport(): void {
       else revealField(auth);
       return;
     }
+    if (going) rideDown(going);
     if (keyboard) panned = true;
     const focused = document.activeElement as HTMLElement | null;
     const typing = !!focused?.matches(fields);
@@ -182,13 +208,20 @@ export function followViewport(): void {
       if (!touching && panned && (window.scrollY > 0 || vv.offsetTop > 0)) window.scrollTo(0, 0);
       if (!keyboard && !touching) panned = false;
     } else if (keyboard && typing) {
-      focused?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      // A sheet's field: the sheet already stands over the keyboard, only its own list is moved to the field.
+      if (focused?.closest('.overlay')) focused.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      else focused?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     }
   };
   vv.addEventListener('resize', () => {
     // A keyboard guessed for sign-in gives way to the first real measure: with a hardware keyboard none comes up, and
     // the card goes back at once instead of after the guess runs out.
     if (guessAuth && guess < window.innerHeight) guessUntil = 0;
+    // The keyboard measured: the measure stands at once. A kept height can be off (on an iPad on its side 80 pt short),
+    // and holding it on for the rest of the guess left the field under the keyboard, iOS panning the page to it.
+    if (!guessAuth && !guessDown && performance.now() < guessUntil && window.innerHeight - vv.height > 140 && Math.abs(vv.height - guess) > 2) guessUntil = 0;
+    // The keyboard gone, as measured: the guess of its going down has done its work.
+    if (guessDown && window.innerHeight - vv.height <= 140) guessUntil = 0;
     sync();
   });
   vv.addEventListener('scroll', () => sync());
@@ -208,7 +241,7 @@ export function followViewport(): void {
       (event.target as Element | null)?.closest?.('.auth__viewport') &&
       !(to instanceof HTMLElement && to.matches(fields))
     ) {
-      expect(standalone() ? full : window.innerHeight, true);
+      expect(standalone() ? full : window.innerHeight, true, true);
       return;
     }
     window.setTimeout(() => {
@@ -216,7 +249,7 @@ export function followViewport(): void {
       const next = document.activeElement as HTMLElement | null;
       const auth = !!document.querySelector('.auth__viewport');
       if (root.classList.contains('has-keyboard') && !next?.matches(fields)) {
-        expect(auth && standalone() ? full : window.innerHeight, auth);
+        expect(auth && standalone() ? full : window.innerHeight, auth, true);
       } else sync();
     }, 0);
   });
@@ -297,6 +330,45 @@ export function followViewport(): void {
   );
   sync();
   if (standalone()) settleLaunch(sync);
+}
+
+/**
+ * A conversation's list and composer, with where each stands now: the list by its last message, which stays where it
+ * is on the screen as the list grows when the list was showing the end (the conversation keeps its end in view).
+ */
+type Rider = { element: HTMLElement; mark: () => number; atEnd: boolean; from: number };
+function riders(): Rider[] | null {
+  const chat = document.querySelector<HTMLElement>('.chat');
+  const list = chat?.querySelector<HTMLElement>(':scope > .chat__list');
+  const foot = chat?.querySelector<HTMLElement>(':scope > .chat__foot');
+  if (!list || !foot) return null;
+  const last = () => (list.lastElementChild as HTMLElement | null) ?? list;
+  const rider = (element: HTMLElement, mark: () => number, atEnd: boolean): Rider => ({ element, mark, atEnd, from: mark() });
+  return [
+    rider(list, () => last().getBoundingClientRect().bottom, list.scrollHeight - list.scrollTop - list.clientHeight < 2),
+    rider(foot, () => foot.getBoundingClientRect().top, false),
+  ];
+}
+
+/**
+ * The keyboard going down: the conversation is laid out at once at the bottom of the screen, its messages and composer
+ * set back to where they were seen and let go, so they go down with the keyboard on the keyboard's own curve, as they
+ * stand on it while it is up. Transform only, on the compositor; the photo behind and the title stay where they are.
+ */
+function rideDown(going: Rider[]): void {
+  for (const rider of going) {
+    rider.element.getAnimations().forEach((motion) => motion.id === 'chat-keyboard' && motion.cancel());
+    // The list keeps its end in view as it grows (ChatView's observer does it before the next frame; done here
+    // already, to know where the last message lands).
+    if (rider.atEnd) rider.element.scrollTop = rider.element.scrollHeight;
+    const delta = rider.from - rider.mark();
+    if (Math.abs(delta) < 2) continue;
+    rider.element.animate([{ transform: `translateY(${delta}px)` }, { transform: 'none' }], {
+      id: 'chat-keyboard',
+      duration: 500,
+      easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
+    });
+  }
 }
 
 /** Where the element stands on the screen inside the scrolling layer, with any motion it is in the middle of. */

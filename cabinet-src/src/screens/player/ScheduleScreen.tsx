@@ -128,7 +128,8 @@ export function ScheduleScreen() {
               }}
             />
           ) : (
-            <FreeDay key={day} day={day} upcoming={trainings.find((t) => t.startsAt >= day) ?? null} onShow={goTraining} />
+            // The nearest one the player comes to: not one called off (the 16th, cancelled, was offered on the 15th).
+            <FreeDay key={day} day={day} upcoming={trainings.find((t) => t.startsAt >= day && s.status(t) === null) ?? null} onShow={goTraining} />
           )}
         </>
       )}

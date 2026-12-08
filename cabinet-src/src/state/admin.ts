@@ -12,6 +12,7 @@ import type {
   Catalog,
   ClosedGroups,
   GroupDetail,
+  Message,
   Roster,
   Thread,
   TransferDetails,
@@ -19,7 +20,7 @@ import type {
 } from '../lib/models';
 import { addDays, iso, isoDay, parts, startOfDay } from '../lib/moscow';
 import { infoBox } from '../ui/overlays';
-import { ChatThread } from './chat';
+import { ChatThread, readMarksSent } from './chat';
 
 /**
  * The club's view of everything, as the app's `AdminStore`: loaded on demand, shown at once from what is already
@@ -78,10 +79,16 @@ export async function loadThreads(search?: string): Promise<void> {
   const query = (search ?? threadsSearch).trim();
   threadsSearch = query;
   const run = ++threadsRun;
+  const asked = readMarksSent();
   try {
     const list = await rpc<Thread[]>('tennis_admin_threads', { p_search: query || null });
     if (run !== threadsRun) return;
-    threads.value = { state: 'loaded', value: list ?? [] };
+    // A chat read while the list was on its way is counted as the screen has it, not as the server had it.
+    const counted = (list ?? []).map((t) => {
+      const open = conversations.get(t.player.id);
+      return open?.readSince(asked) && t.unread > open.unread.value ? { ...t, unread: open.unread.value } : t;
+    });
+    threads.value = { state: 'loaded', value: counted };
     threadsQuery.value = query;
   } catch (error) {
     if (run !== threadsRun) return;
@@ -452,9 +459,22 @@ export function conversation(player: string): ChatThread {
   let thread = conversations.get(player);
   if (!thread) {
     thread = new ChatThread(player, true);
+    thread.onSent = (message) => showSent(player, message);
     conversations.set(player, thread);
   }
   return thread;
+}
+
+/** The club's answer is the chat's last message in the list at once, not when the feed or the next poll brings it. */
+function showSent(player: string, message: Message): void {
+  const list = valueOf(threads.value);
+  const row = list?.find((t) => t.player.id === player);
+  if (!list || !row) {
+    void loadThreads();
+    return;
+  }
+  const last = { ...row, last: message, last_at: message.created_at };
+  threads.value = { state: 'loaded', value: [last, ...list.filter((t) => t !== row)] };
 }
 
 let feed: RealtimeChannel | null = null;

@@ -113,7 +113,8 @@ function AuthFrame({ cardRef, children }: { cardRef?: Ref<HTMLDivElement>; child
       <div class="auth__photo" style={{ backgroundImage: `url(${wallUrl('welcome')})` }} aria-hidden="true" />
       <div class="auth__viewport">
         <div class="auth__panel">
-          <div class="auth__brand" aria-label="Tennis ID">
+          {/* A picture of the name to VoiceOver: a plain box's label is not read, and the capitals were spelt out. */}
+          <div class="auth__brand" role="img" aria-label="Tennis ID">
             TENNIS&nbsp;ID<i>.</i>
           </div>
           <div class="auth__content">

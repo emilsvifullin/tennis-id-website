@@ -352,7 +352,7 @@ export function WaitingList() {
         placeholder="Имя, почта или телефон"
       />
       {load.state === "loading" ? (
-        <div class="group">
+        <div class="group" aria-busy="true">
           {[0, 1, 2].map((i) => (
             <PersonSkeleton key={i} index={i} />
           ))}
@@ -391,7 +391,7 @@ export function PendingPayments() {
   return (
     <SubPage title="Ждут оплаты" back="players">
       {load.state === "loading" ? (
-        <div class="group">
+        <div class="group" aria-busy="true">
           {[0, 1].map((i) => (
             <PersonSkeleton key={i} index={i} />
           ))}
@@ -530,7 +530,7 @@ export function TrialRequests() {
   return (
     <SubPage title="Заявки на пробное" back="players">
       {load.state === "loading" ? (
-        <div class="group">
+        <div class="group" aria-busy="true">
           {[0, 1, 2, 3].map((i) => (
             <PersonSkeleton key={i} index={i} />
           ))}
@@ -1005,6 +1005,7 @@ function DeletePlayerSheet({
       <div class="fields">
         <div class="field">
           <textarea
+            autoComplete="off"
             rows={2}
             aria-label="Основание"
             placeholder="Необязательно: например, «Письмо от 04.12 с почты аккаунта»"
@@ -1345,7 +1346,7 @@ export function FrequencyRequests() {
   return (
     <SubPage title="Смена частоты" back="players">
       {load.state === "loading" ? (
-        <div class="group">
+        <div class="group" aria-busy="true">
           {[0, 1, 2].map((i) => (
             <PersonSkeleton key={i} index={i} />
           ))}
@@ -1451,6 +1452,7 @@ export function FrequencyRequestPage({ id }: { id: string }) {
           <div class="fields">
             <div class="field">
               <textarea
+                autoComplete="off"
                 rows={3}
                 placeholder="Необязательно: группа, время или причина"
                 value={reply}

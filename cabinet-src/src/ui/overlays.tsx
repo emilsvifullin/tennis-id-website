@@ -66,7 +66,16 @@ window.addEventListener('popstate', (event) => {
   }
   const at = layerOf(event.state);
   backHandlers.filter((h) => h.id > at).forEach((h) => h.close());
-  if (!stepOverOrphan(event.state)) pushWaiting();
+  if (stepOverOrphan(event.state)) return;
+  // An entry of a layer no longer open, come to by Forward (closing a layer takes its entry away, and Safari keeps it
+  // as the next one) or by Back after a reload: nothing to show there, so it is stepped over at once, and the next
+  // Back is not spent on it.
+  if (at > 0 && !backHandlers.some((h) => h.id === at)) {
+    ownPops += 1;
+    history.back();
+    return;
+  }
+  pushWaiting();
 });
 
 /** Gives a layer its history entry: Back closes it, and closing it otherwise takes the entry away. */
@@ -472,15 +481,25 @@ interface Toast {
   text: string;
   icon: IconName;
   leaving: boolean;
+  /** Down from the top: a sheet was open when it came, its buttons where the toasts stand. */
+  top: boolean;
 }
 
 const toasts = signal<Toast[]>([]);
 let toastId = 0;
 
-/** A short line at the bottom that goes away by itself: «Скопировано», «Сохранено». */
+/** A short line at the bottom that goes away by itself: «Скопировано», «Сохранено». One at a time. */
 export function toast(text: string, icon: IconName = 'check'): void {
   const id = ++toastId;
-  toasts.value = [...toasts.value.slice(-2), { id, text, icon, leaving: false }];
+  // Where it stands is settled once, when it comes, and kept: a toast that went from the top to the bottom the moment
+  // its sheet closed jumped across the screen while it was being read. Looked at after the page has taken in what
+  // was done with the toast (a sheet closed on «Сохранить» is leaving by then, not open).
+  window.setTimeout(() => {
+    const top = !!document.querySelector('.overlay:not(.is-leaving) > .sheet');
+    // The new one takes the place of any still shown, as iOS's own notices do: stacked, the one before was pushed
+    // up by the new one under it, a jump across the screen while it was being read.
+    toasts.value = [{ id, text, icon, leaving: false, top }];
+  }, 0);
   window.setTimeout(() => {
     toasts.value = toasts.value.map((t) => (t.id === id ? { ...t, leaving: true } : t));
     window.setTimeout(() => {
@@ -514,11 +533,17 @@ export function OverlayHost() {
     <>
       {openMenuRequest && <MenuView key={openMenuRequest.id} request={openMenuRequest} />}
       {top && <AlertView key={top.title} request={top} />}
-      <div class="toasts" role="status" aria-live="polite">
-        {toasts.value.map((t) => (
-          <div key={t.id} class={`toast${t.leaving ? ' is-leaving' : ''}`}>
-            <Icon name={t.icon} />
-            <span>{t.text}</span>
+      <div role="status" aria-live="polite">
+        {[false, true].map((top) => (
+          <div key={String(top)} class={top ? 'toasts toasts--top' : 'toasts'}>
+            {toasts.value
+              .filter((t) => t.top === top)
+              .map((t) => (
+                <div key={t.id} class={`toast${t.leaving ? ' is-leaving' : ''}`}>
+                  <Icon name={t.icon} />
+                  <span>{t.text}</span>
+                </div>
+              ))}
           </div>
         ))}
       </div>

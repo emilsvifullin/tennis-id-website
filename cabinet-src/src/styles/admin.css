@@ -92,7 +92,7 @@
 @keyframes page-next { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
 @keyframes page-prev { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
 
-.admin-day { overflow: hidden; margin: 0 -4px; padding: 0 4px 4px; touch-action: pan-y; }
+.admin-day { overflow: hidden; margin: 0 -4px; padding: 0 4px 4px; touch-action: pan-y pinch-zoom; }
 .admin-day__page.is-next { animation: day-next 0.36s var(--ease-smooth) both; }
 .admin-day__page.is-prev { animation: day-prev 0.36s var(--ease-smooth) both; }
 /* A day's list comes in a short way with a fade: a calm turn, not a jolt of the whole column. */
@@ -126,7 +126,7 @@
 @keyframes seat-in { from { opacity: 0; transform: scaleY(0.4); } to { opacity: 1; transform: none; } }
 
 .admin-session {
-  display: flex; align-items: center; gap: 14px; width: 100%;
+  position: relative; display: flex; align-items: center; gap: 14px; width: 100%;
   padding: 14px; border: 0; border-radius: 22px;
   background: var(--carbon); color: var(--fg); text-align: left;
   transition: background-color var(--quick), transform 0.16s var(--ease);
@@ -324,6 +324,7 @@ button.link:active { opacity: 0.6; }
 .stat-tile.is-hot .stat-tile__hint { color: rgba(244, 117, 50, 0.8); }
 .stat-tile.is-hot::before { content: ""; position: absolute; z-index: -1; right: -40px; top: -40px; width: 180px; height: 180px; border-radius: 50%; background: radial-gradient(closest-side, rgba(244, 117, 50, 0.22), transparent); }
 @media (hover: hover) {
+  .stat-tile:hover::after { content: ""; position: absolute; inset: 0 0 -4px; }
   .stat-tile:hover { transform: translateY(-3px); box-shadow: 0 18px 44px -20px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 0 0 1px rgba(245, 244, 240, 0.1); }
   .stat-tile:hover .stat-tile__chevron { transform: translateX(3px); opacity: 0.8; }
 }

@@ -53,7 +53,14 @@ export function Toggle({ checked, onChange, label, disabled }: { checked: boolea
         checked={checked}
         disabled={disabled}
         aria-label={label}
-        onChange={(event) => onChange((event.currentTarget as HTMLInputElement).checked)}
+        // The switch shows the setting, not the last tap: the box goes back at once, and the setting moves it when it
+        // changes. A change asked about first and called off («Отмена») left the switch off with the setting still on.
+        onChange={(event) => {
+          const box = event.currentTarget as HTMLInputElement;
+          const next = box.checked;
+          box.checked = checked;
+          onChange(next);
+        }}
       />
       <span aria-hidden="true" />
     </span>
@@ -168,6 +175,18 @@ export function Row({
 export function Skeleton({ width, height = 14, radius, style }: { width?: string | number; height?: number; radius?: number; style?: CSSProperties }) {
   // A span, block by its class: it may stand where only phrasing content is allowed (a line of text, a heading).
   return <span class="sk" aria-hidden="true" style={{ width: width ?? '100%', height: `${height}px`, borderRadius: radius ? `${radius}px` : undefined, ...style }} />;
+}
+
+/**
+ * A skeleton bar in a box as tall as the line of text it stands for (`line`): the card keeps the height it will have
+ * with the text in it, and nothing moves when the text comes.
+ */
+export function SkeletonLine({ line, width, height = 14 }: { line: number; width?: string | number; height?: number }) {
+  return (
+    <span class="sk-line" style={{ height: `${line}px` }}>
+      <Skeleton width={width} height={height} />
+    </span>
+  );
 }
 
 /** Initials on clay, or the person's photo from the club's storage once it loads. */
