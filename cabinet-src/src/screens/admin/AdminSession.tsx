@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { isBlankPhone, telLink } from '../../lib/format';
 import { fullName, type AdminPlayerGroup, type AdminSession, type Roster, type RosterPerson } from '../../lib/models';
 import { dayMonth, ms, time } from '../../lib/moscow';
@@ -57,6 +57,8 @@ function SessionSheet({ session, all, fromPlayer, onChange, onSettled, onClose }
   const [changing, setChanging] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [makeupFor, setMakeupFor] = useState<RosterPerson | null>(null);
+  const training = useRef<HTMLDivElement>(null);
+  const returnToRoster = useRef<{ personId: string; scroll: number } | null>(null);
   const at = ms(session.starts_at);
   const begun = started(session);
   const off = session.club_cancelled;
@@ -73,6 +75,15 @@ function SessionSheet({ session, all, fromPlayer, onChange, onSettled, onClose }
     void reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useLayoutEffect(() => {
+    const saved = returnToRoster.current;
+    if (makeupFor || !saved) return;
+    returnToRoster.current = null;
+    const body = training.current?.closest('.sheet__body');
+    if (!body) return;
+    body.scrollTop = saved.scroll;
+    body.querySelector<HTMLButtonElement>(`[data-roster-person="${CSS.escape(saved.personId)}"]`)?.focus();
+  }, [makeupFor]);
 
   const coming = roster ? roster.members.filter((m) => !m.status).length + roster.guests.length : session.load;
 
@@ -107,7 +118,17 @@ function SessionSheet({ session, all, fromPlayer, onChange, onSettled, onClose }
       });
     }
     if (!isBlankPhone(person.phone)) items.push({ label: 'Позвонить', icon: 'phone', run: () => (location.href = telLink(person.phone)) });
-    if (owesMakeup(person, guest)) items.push({ label: 'Записать на отработку', icon: 'calendarPlus', separated: true, run: () => setMakeupFor(person) });
+    if (owesMakeup(person, guest)) {
+      items.push({
+        label: 'Записать на отработку',
+        icon: 'calendarPlus',
+        separated: true,
+        run: () => {
+          returnToRoster.current = { personId: person.id, scroll: training.current?.closest('.sheet__body')?.scrollTop ?? 0 };
+          setMakeupFor(person);
+        },
+      });
+    }
     if (!guest && !off) {
       let first = true;
       const add = (label: string, icon: MenuItem['icon'], status: string | null, danger = false) => {
@@ -156,6 +177,7 @@ function SessionSheet({ session, all, fromPlayer, onChange, onSettled, onClose }
             key={person.id}
             type="button"
             class="roster__person"
+            data-roster-person={person.id}
             disabled={changing === person.id || !items.length}
             aria-haspopup="menu"
             onClick={(e) => openMenu(e.currentTarget, items)}
@@ -194,6 +216,22 @@ function SessionSheet({ session, all, fromPlayer, onChange, onSettled, onClose }
   const total = session.roster_size ?? session.load;
   const awayEntries = roster ? roster.members.filter((m) => m.status).map((m) => [m, false] as [RosterPerson, boolean]) : null;
 
+  // Safari on iOS 26 can leave the roster inaccessible when another modal closes over it.
+  if (makeupFor) {
+    return (
+      <MakeupSheet
+        person={makeupFor}
+        source={session}
+        all={pool}
+        onClose={() => setMakeupFor(null)}
+        onDone={() => {
+          void reload();
+          onSettled?.();
+        }}
+      />
+    );
+  }
+
   return (
     <Sheet
       title="Занятие"
@@ -211,7 +249,7 @@ function SessionSheet({ session, all, fromPlayer, onChange, onSettled, onClose }
         ))
       }
     >
-      <div class="training admin-training">
+      <div ref={training} class="training admin-training">
         <div class="training__date">
           <h3 class={off ? 'is-struck' : undefined}>{dayMonth(at)}</h3>
           <p>
@@ -257,18 +295,6 @@ function SessionSheet({ session, all, fromPlayer, onChange, onSettled, onClose }
           candidates={pool.filter((s) => s.id !== session.id && !s.club_cancelled && ms(s.starts_at) > Date.now() && s.load < s.group.capacity)}
           onClose={() => setCancelling(false)}
           onCancel={(note, replacements) => finish({ ...session, club_cancelled: true, cancel_note: note || null, replacement_ids: replacements }, () => cancelSession(session.id, note, replacements))}
-        />
-      )}
-      {makeupFor && (
-        <MakeupSheet
-          person={makeupFor}
-          source={session}
-          all={pool}
-          onClose={() => setMakeupFor(null)}
-          onDone={() => {
-            void reload();
-            onSettled?.();
-          }}
         />
       )}
     </Sheet>

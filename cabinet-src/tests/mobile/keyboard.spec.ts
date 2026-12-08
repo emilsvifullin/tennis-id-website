@@ -183,6 +183,38 @@ test.describe('an iPad on its side: a conversation over the keyboard', () => {
   });
 });
 
+test.describe('an installed conversation on iPad', () => {
+  test.skip(({ isMobile }) => !isMobile, 'phones and tablets');
+
+  test('the installed chat recovers the window height when the hardware keyboard bar is gone', async ({ page }) => {
+    await page.setViewportSize({ width: 834, height: 1210 });
+    await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+    await openCabinet(page, 'chat/support');
+    const composer = page.locator('.composer textarea');
+    await expect(composer).toBeVisible();
+    const measure = (viewport: number, frame: number) => page.evaluate(({ viewport, frame }) => {
+      Object.defineProperties(window, {
+        innerHeight: { configurable: true, value: viewport },
+        outerHeight: { configurable: true, value: frame },
+        outerWidth: { configurable: true, value: window.innerWidth },
+      });
+      Object.defineProperty(window.visualViewport!, 'height', { configurable: true, value: viewport });
+      (viewport === frame ? window : window.visualViewport!).dispatchEvent(new Event('resize'));
+    }, { viewport, frame });
+    const app = () => page.evaluate(() => document.documentElement.style.getPropertyValue('--app-h'));
+
+    await composer.focus();
+    await measure(1178, 1210);
+    await expect.poll(app).toBe('1178px');
+    await composer.blur();
+    await expect.poll(app).toBe('1210px');
+
+    // A real window resize updates the frame as well.
+    await measure(1178, 1178);
+    await expect.poll(app).toBe('1178px');
+  });
+});
+
 test.describe('a field taken without a finger', () => {
   test.skip(({ isMobile }) => !isMobile, 'phones and tablets');
 

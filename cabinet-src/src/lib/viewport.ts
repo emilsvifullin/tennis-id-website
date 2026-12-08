@@ -44,6 +44,7 @@ const contentHeight = () => document.body.scrollHeight;
 export function followViewport(): void {
   const vv = window.visualViewport;
   if (!vv) return;
+  const iosHomeScreen = (navigator as Navigator & { standalone?: boolean }).standalone === true;
   let touching = false;
   window.addEventListener('touchstart', () => (touching = true), { passive: true });
   const lift = (event: TouchEvent) => {
@@ -83,6 +84,7 @@ export function followViewport(): void {
   // height again: a sheet over the page jumped back up by the keyboard's height for a fifth of a second (a real
   // iPhone, 8 Dec 2026, «Новый корт»).
   let guessDown = false;
+  let blurredComposer: HTMLElement | null = null;
   // The last time a finger came off the page: a field taken within a moment of it was taken by the finger. Never,
   // until one does: 0 is the page's own first moment, and a field the page focuses as it opens is not tapped.
   let tappedAt = -Infinity;
@@ -147,12 +149,18 @@ export function followViewport(): void {
     // bottom given back (Safari's bar may take some of it), the measure stands.
     const guessing =
       (!auth || guessAuth) && performance.now() < guessUntil && !(guessDown && window.innerHeight - vv.height <= 140);
-    const height = Math.round(authZoomed ? window.innerHeight : guessing ? guess : vv.height);
     // A field held: against the screen's full height. The finger on a field already held, its keyboard put away with
     // its own key (an iPad's), has iOS scroll the page to the field and cut `innerHeight` down with the keyboard: against
     // that, no keyboard showed, the page was left scrolled 340 pt and the field hung in the middle of the screen, the
     // chat's head off the top (a real iPad upright, 7 Dec 2026).
     const fieldHeld = !!(document.activeElement as HTMLElement | null)?.matches(fields);
+    // On iPadOS, the installed chat can keep the hardware keyboard's 32 pt suggestion bar in its viewport after
+    // the composer loses focus. Its WebKit frame still reports the current window size via outerHeight.
+    const closedAccessory = iosHomeScreen && blurredComposer?.isConnected && !fieldHeld && vv.scale === 1 &&
+      vv.offsetTop === 0 && Math.abs(vv.height - window.innerHeight) < 1 &&
+      window.innerWidth === window.outerWidth && window.outerHeight - window.innerHeight === 32;
+    const measured = closedAccessory ? window.outerHeight : vv.height;
+    const height = Math.round(authZoomed ? window.innerHeight : guessing ? guess : measured);
     const restingHeight = auth && standalone() ? full : fieldHeld ? Math.max(window.innerHeight, full) : window.innerHeight;
     const keyboard = !authZoomed && restingHeight - height > 140;
     // Sign-in: the card is laid out at once in its new place (above the keyboard, or back at the bottom) and is
@@ -225,9 +233,13 @@ export function followViewport(): void {
     sync();
   });
   vv.addEventListener('scroll', () => sync());
+  if (iosHomeScreen) window.addEventListener('resize', sync);
   document.addEventListener('input', () => (doubt = false), true);
   // The keyboard closed with nothing in its place: the page comes back to where it belongs.
   document.addEventListener('focusout', (event) => {
+    if (event.target instanceof HTMLElement && event.target.matches('.chat .composer textarea')) {
+      blurredComposer = event.target;
+    }
     // Gone with nothing typed and no other field taking over: that was the passwords' sheet, the note stands again.
     if (doubt && !(event.relatedTarget instanceof HTMLElement && event.relatedTarget.matches(fields))) {
       doubt = false;
@@ -261,6 +273,7 @@ export function followViewport(): void {
   document.addEventListener('focusin', (event) => {
     const field = event.target;
     if (!(field instanceof HTMLElement) || !field.matches(fields)) return;
+    blurredComposer = null;
     pageFocused = performance.now() - tappedAt > 600 ? field : null;
     if (root.classList.contains('has-keyboard') || performance.now() - tappedAt > 600 || noSoftKeyboard) return;
     // Sign-in: iOS reports the keyboard only once it is up, and the card would wait there under it. The card stands

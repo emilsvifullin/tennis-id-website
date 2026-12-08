@@ -197,13 +197,23 @@ test.describe('the club’s panel, every action', () => {
     await walk.step('…dates offered to her', async () => {
       await dialog(page).getByRole('button', { name: /Анна Смирнова/ }).click();
       await menuItem(page, 'Записать на отработку').click();
+      // iOS 26 can lose the roster in its accessibility tree when the date picker closes over it.
+      await expect(page.getByRole('dialog')).toHaveCount(1);
+      await expect(page.getByRole('dialog', { name: 'Отработка' })).toBeVisible();
+      await page.goBack();
+      await expect(page.getByRole('dialog', { name: 'Занятие' }).getByRole('button', { name: /Анна Смирнова/ })).toBeFocused();
+      await dialog(page).getByRole('button', { name: /Анна Смирнова/ }).click();
+      await menuItem(page, 'Записать на отработку').click();
       // Her own groups are not offered: the dates are other groups' trainings with room.
       await expect(dialog(page).getByRole('button', { name: /Дети 7–10|Утренняя группа/ })).toHaveCount(0);
       await dialog(page).getByRole('button', { name: /^Ср, 16 декабря, 20:00 Продвинутые/ }).click();
       await dialog(page).getByRole('button', { name: /^Ср, 23 декабря, 20:00 Продвинутые/ }).click();
       await expect(dialog(page).getByRole('button', { name: 'Записать', exact: true })).toBeDisabled();
       await dialog(page).getByRole('button', { name: 'Предложить' }).click();
-    }, () => toast(page, 'Даты отправлены игроку'));
+    }, async () => {
+      await toast(page, 'Даты отправлены игроку');
+      await expect(page.getByRole('dialog', { name: 'Занятие' }).getByRole('button', { name: /Анна Смирнова/ })).toBeFocused();
+    });
     await walk.step('…a makeup booked for her', async () => {
       await dialog(page).getByRole('button', { name: /Анна Смирнова/ }).click();
       await menuItem(page, 'Записать на отработку').click();
